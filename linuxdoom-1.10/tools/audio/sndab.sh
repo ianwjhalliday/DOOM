@@ -39,6 +39,7 @@ build_dir() {
   if [ -f "$1/build.zig" ]; then
     (cd "$1" && zig build >&2) && echo "$1/zig-out/bin/doomzig"
   else
+    mkdir -p "$1/linux"
     (cd "$1" && make >&2) && echo "$1/linux/linuxxdoom"
   fi
 }
@@ -73,15 +74,18 @@ for v in A B; do
   echo "== $v: $bin"
   if [ -n "$out" ]; then
     mkdir -p "$out"
-    "$bin" -sndtest "$scenario" "$@" -wavdump "$out/$v-$scenario.wav" 2>&1 | grep -E "^-sndtest|^$scenario:"
+    "$bin" -sndtest "$scenario" "$@" -wavdump "$out/$v-$scenario.wav" 2>&1 | grep -E "^-sndtest|^$scenario:|Error" || true
   else
-    "$bin" -sndtest "$scenario" "$@" 2>&1 | grep -E "^-sndtest|^$scenario:"
+    "$bin" -sndtest "$scenario" "$@" 2>&1 | grep -E "^-sndtest|^$scenario:|Error" || true
     sleep 1
   fi
 done
 
 if [ -n "$out" ]; then
-  if cmp -s "$out/A-$scenario.wav" "$out/B-$scenario.wav"; then
+  if [ ! -f "$out/A-$scenario.wav" ] || [ ! -f "$out/B-$scenario.wav" ]; then
+    echo "a render is missing, see the errors above"
+    exit 1
+  elif cmp -s "$out/A-$scenario.wav" "$out/B-$scenario.wav"; then
     echo "A and B are identical"
   else
     echo "A and B differ"
