@@ -42,7 +42,8 @@
 #define TSF_IMPLEMENTATION
 #include "tsf.h"
 
-#define SAMPLERATE 11025
+// The device runs at its native rate, so sounds are resampled as they mix.
+static uint32_t outputRate;
 
 typedef struct {
     int handle;
@@ -51,7 +52,8 @@ typedef struct {
     uint8_t* samples;
     uint16_t sampleRate;
     uint32_t sampleCount;
-    uint32_t samplesPlayed;
+    uint64_t position; // source samples played, 32.32 fixed point
+    uint64_t step;     // source samples per output frame, 32.32 fixed point
 } playingsfx_t;
 
 #define NUMPLAYINGSOUNDS 16
@@ -117,20 +119,24 @@ void I_MADataCallback(ma_device* device, void* output, const void* input, ma_uin
 
         int16_t* out = (int16_t*)output;
         uint8_t* samples = playingSound.samples;
-        uint16_t sampleRate = playingSound.sampleRate;
         uint32_t sampleCount = playingSound.sampleCount;
-        uint32_t samplesPlayed = playingSound.samplesPlayed;
-        uint32_t framesToCopy = min(frameCount, sampleCount - samplesPlayed);
-
-        uint8_t* samplesStart = samples + samplesPlayed;
-        uint8_t* samplesEnd = samplesStart + framesToCopy;
+        uint64_t position = playingSound.position;
+        uint64_t step = playingSound.step;
+        uint64_t end = (uint64_t)sampleCount << 32;
 
         uint8_t volL = playingSound.volL;
         uint8_t volR = playingSound.volR;
 
-        for (uint8_t* sample = samplesStart; sample < samplesEnd; sample++)
+        for (uint32_t frame = 0; frame < frameCount && position < end; frame += 1)
         {
-            int16_t sample16 = (*sample - 128) << 8;
+            // Interpolate linearly between the source samples either side of
+            // the position. Before, miniaudio upsampled the 11025 Hz output
+            // with linear interpolation too, so sounds keep their character.
+            uint32_t index = position >> 32;
+            int frac = (position >> 16) & 0xffff;
+            int s0 = samples[index] - 128;
+            int s1 = (index + 1 < sampleCount ? samples[index + 1] : 128) - 128;
+            int16_t sample16 = s0 * 256 + (s1 - s0) * frac / 256;
             // volumes are values 0 through 15 hence divide by 15
             // FIX: Clipping can occur with 8 simultaneous sounds
             // It might be better to mix to a int32 buffer to allow
@@ -142,17 +148,13 @@ void I_MADataCallback(ma_device* device, void* output, const void* input, ma_uin
             *out++ += (int16_t)(sample16 * ((float)volL / 15) * 0.65);
             *out++ += (int16_t)(sample16 * ((float)volR / 15) * 0.65);
 
-            // HACK: a few sound effects are double sample rate so
-            // drop every other sample to match 11025
-            if (sampleRate == 22050)
-                sample++;
+            position += step;
         }
 
-        samplesPlayed += framesToCopy;
-        if (samplesPlayed >= sampleCount)
+        if (position >= end)
             playingSounds[i].handle = -1; // Sound finished playing, free the slot
         else
-            playingSounds[i].samplesPlayed = samplesPlayed; // Else update the slot
+            playingSounds[i].position = position; // Else update the slot
     }
 
     if (wavRecord)
@@ -172,15 +174,17 @@ void I_InitSound(void)
     deviceConfig = ma_device_config_init(ma_device_type_playback);
     deviceConfig.playback.format   = ma_format_s16;
     deviceConfig.playback.channels = 2;
-    deviceConfig.sampleRate        = SAMPLERATE;
+    deviceConfig.sampleRate        = 0; // the device's native rate
     deviceConfig.dataCallback      = I_MADataCallback;
 
     if (ma_device_init(NULL, &deviceConfig, &device) != MA_SUCCESS) {
         I_Error("I_InitSound: Failed to open playback device.\n");
     }
 
-    fprintf(stderr, "I_InitSound: %s backend, device '%s'\n",
-        ma_get_backend_name(device.pContext->backend), device.playback.name);
+    outputRate = device.sampleRate;
+
+    fprintf(stderr, "I_InitSound: %s backend, device '%s' at %u Hz\n",
+        ma_get_backend_name(device.pContext->backend), device.playback.name, outputRate);
 
     I_SoundDebugInit();
 
@@ -229,7 +233,8 @@ int I_StartSound(int id, int vol, int sep, int pitch, int priority)
             &playingSound->sampleRate,
             &playingSound->sampleCount,
             &playingSound->samples);
-        playingSound->samplesPlayed = 0;
+        playingSound->position = 0;
+        playingSound->step = ((uint64_t)playingSound->sampleRate << 32) / outputRate;
         panVolumeToLR(sep, vol, &playingSound->volL, &playingSound->volR);
         // priority is ignored here; it is used in s_sound.c
 
@@ -301,7 +306,7 @@ void I_InitMusic(void)
     }
 
     // Volume start at zero but it will be immediately updated by I_SetMusicVolume via S_Init
-    tsf_set_output(soundfont, TSF_STEREO_INTERLEAVED, SAMPLERATE, 0);
+    tsf_set_output(soundfont, TSF_STEREO_INTERLEAVED, outputRate, 0);
 }
 
 void I_ShutdownMusic(void)
@@ -499,7 +504,7 @@ void MUS_RenderSongSamples(int16_t* output, ma_uint32 frameCount)
                     break;
             }
 
-            song.delayFrames = event.delayTicks / 140.0 * SAMPLERATE;
+            song.delayFrames = event.delayTicks / 140.0 * outputRate;
 
             if (event.type == mus_scoreend)
             {
