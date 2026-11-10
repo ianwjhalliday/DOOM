@@ -88,6 +88,14 @@ static int nextSoundHandle = 0;
 
 static ma_device device;
 
+// The audio callback runs on its own thread. It holds this lock while it
+// mixes, and every function the game thread calls to change sounds or music
+// holds it while it does, so neither side sees the other's changes half made.
+// The game thread holds it for a few field writes, and the callback for one
+// buffer's mixing, so a spinlock waits less than a mutex would to sleep and
+// wake.
+static volatile ma_spinlock soundLock;
+
 // Sound debugging state, see I_SoundDebugInit at the end of the file.
 static int16_t* wavRecord;          // -wavdump during play: everything the device played
 static uint32_t wavRecordFrames;
@@ -215,24 +223,22 @@ static void I_MixSounds(int16_t* output, uint32_t frameCount)
 
     for (uint32_t i = 0; i < NUMPLAYINGSOUNDS; i += 1)
     {
-        if (playingSounds[i].handle == -1)
+        playingsfx_t* playingSound = &playingSounds[i];
+        if (playingSound->handle == -1)
             continue;
 
-        // To avoid issues with multi-threading read/write we use a copy here
-        playingsfx_t playingSound = playingSounds[i];
-
         int32_t* out = mix;
-        uint8_t* samples = playingSound.samples;
-        uint32_t sampleCount = playingSound.sampleCount;
-        uint64_t position = playingSound.position;
-        uint64_t step = playingSound.step;
+        uint8_t* samples = playingSound->samples;
+        uint32_t sampleCount = playingSound->sampleCount;
+        uint64_t position = playingSound->position;
+        uint64_t step = playingSound->step;
         uint64_t end = (uint64_t)sampleCount << 32;
 
-        float gainL = playingSound.gainL;
-        float gainR = playingSound.gainR;
-        float mixGainL = playingSound.mixGainL;
-        float mixGainR = playingSound.mixGainR;
-        uint32_t framesMixed = playingSound.framesMixed;
+        float gainL = playingSound->gainL;
+        float gainR = playingSound->gainR;
+        float mixGainL = playingSound->mixGainL;
+        float mixGainR = playingSound->mixGainR;
+        uint32_t framesMixed = playingSound->framesMixed;
         uint64_t fadeSpan = step * edgeFadeFrames;
         uint64_t fadeOutStart = end > fadeSpan ? end - fadeSpan : 0;
 
@@ -263,18 +269,18 @@ static void I_MixSounds(int16_t* output, uint32_t frameCount)
             position += step;
         }
 
-        boolean faded = playingSound.handle == SOUND_FADING &&
+        boolean faded = playingSound->handle == SOUND_FADING &&
             mixGainL < SILENT_GAIN && mixGainR < SILENT_GAIN;
 
         if (position >= end || faded)
-            playingSounds[i].handle = -1; // Sound finished playing, free the slot
+            playingSound->handle = -1; // Sound finished playing, free the slot
         else
         {
             // Else update the slot
-            playingSounds[i].position = position;
-            playingSounds[i].mixGainL = mixGainL;
-            playingSounds[i].framesMixed = framesMixed;
-            playingSounds[i].mixGainR = mixGainR;
+            playingSound->position = position;
+            playingSound->mixGainL = mixGainL;
+            playingSound->framesMixed = framesMixed;
+            playingSound->mixGainR = mixGainR;
         }
     }
 
@@ -291,10 +297,14 @@ void I_MADataCallback(ma_device* device, void* output, const void* input, ma_uin
         return;
     }
 
+    ma_spinlock_lock(&soundLock);
+
     MUS_RenderSongSamples(output, frameCount);
 
     for (uint32_t done = 0; done < frameCount; done += MIXFRAMES)
         I_MixSounds((int16_t*)output + done * 2, min(MIXFRAMES, frameCount - done));
+
+    ma_spinlock_unlock(&soundLock);
 
     if (wavRecord)
         I_RecordOutput(output, frameCount);
@@ -328,14 +338,16 @@ void I_InitSound(void)
     fprintf(stderr, "I_InitSound: %s backend, device '%s' at %u Hz\n",
         ma_get_backend_name(device.pContext->backend), device.playback.name, outputRate);
 
+    // Music is set up before the device starts, so the callback never sees
+    // it half made.
+    I_InitMusic();
+
     I_SoundDebugInit();
 
     if (ma_device_start(&device) != MA_SUCCESS) {
         ma_device_uninit(&device);
         I_Error("I_InitSound: Failed to start playback device.\n");
     }
-
-    I_InitMusic();
 }
 
 static void I_WriteWav(const char* path, const int16_t* samples, uint32_t frames, uint32_t rate);
@@ -375,6 +387,10 @@ static playingsfx_t* I_FindSoundSlot(int handle)
 
 int I_StartSound(int id, int vol, int sep, int pitch, int priority)
 {
+    int handle = -1;
+
+    ma_spinlock_lock(&soundLock);
+
     // Look for an available slot. If every slot is busy, take one that is
     // fading out, which cuts the rest of its fade short.
     playingsfx_t* playingSound = I_FindSoundSlot(-1);
@@ -394,40 +410,49 @@ int I_StartSound(int id, int vol, int sep, int pitch, int priority)
         playingSound->mixGainL = playingSound->gainL; // no ramp at the start
         playingSound->mixGainR = playingSound->gainR;
         // priority is ignored here; it is used in s_sound.c
-
-        // Set handle last to avoid callback picking up the new sound before it
-        // is fully initialized (because callback is on a separate thread).
-        playingSound->handle = nextSoundHandle++;
-
-        return playingSound->handle;
+        playingSound->handle = handle = nextSoundHandle++;
     }
 
+    ma_spinlock_unlock(&soundLock);
+
     // Failed to find an available slot. Sound is dropped.
-    fprintf(stderr, "I_StartSound: Failed to get playingSounds slot\n");
-    return -1;
+    if (handle == -1)
+        fprintf(stderr, "I_StartSound: Failed to get playingSounds slot\n");
+    return handle;
 }
 
 void I_StopSound(int handle)
 {
-    playingsfx_t* playingSound = handle >= 0 ? I_FindSoundSlot(handle) : NULL;
-    if (!playingSound)
-        return;
+    ma_spinlock_lock(&soundLock);
 
-    playingSound->gainL = 0;
-    playingSound->gainR = 0;
-    playingSound->handle = SOUND_FADING;
+    playingsfx_t* playingSound = handle >= 0 ? I_FindSoundSlot(handle) : NULL;
+    if (playingSound)
+    {
+        playingSound->gainL = 0;
+        playingSound->gainR = 0;
+        playingSound->handle = SOUND_FADING;
+    }
+
+    ma_spinlock_unlock(&soundLock);
 }
 
 int I_SoundIsPlaying(int handle)
 {
-    return handle >= 0 && I_FindSoundSlot(handle) != NULL;
+    ma_spinlock_lock(&soundLock);
+    int playing = handle >= 0 && I_FindSoundSlot(handle) != NULL;
+    ma_spinlock_unlock(&soundLock);
+    return playing;
 }
 
 void I_UpdateSoundParams(int handle, int vol, int sep, int pitch)
 {
+    ma_spinlock_lock(&soundLock);
+
     playingsfx_t* playingSound = handle >= 0 ? I_FindSoundSlot(handle) : NULL;
     if (playingSound)
         panVolumeToLR(sep, vol, &playingSound->gainL, &playingSound->gainR);
+
+    ma_spinlock_unlock(&soundLock);
 }
 
 //
@@ -475,7 +500,10 @@ void I_SetMusicVolume(int volume)
 {
     if (!soundfont)
         return;
+
+    ma_spinlock_lock(&soundLock);
     tsf_set_volume(soundfont, volume / 15.0 * 0.65);
+    ma_spinlock_unlock(&soundLock);
 }
 
 typedef struct {
@@ -601,18 +629,15 @@ void MUS_RenderSongSamples(int16_t* output, ma_uint32 frameCount)
     if (!soundfont || currentSong.handle == -1 || !currentSong.playing)
         return;
 
-    // copy song and channel volumes locally because of multithreading
-    song_t song = currentSong;
-    int chVol[MUS_NUM_CHANNELS];
-    memcpy(chVol, channelVol, MUS_NUM_CHANNELS*sizeof(int));
+    song_t* song = &currentSong;
 
     // While still playing and still more frames to output
-    while (song.playing && frameCount)
+    while (song->playing && frameCount)
     {
         // Process events until one has a non-zero time delay
-        while (song.delayFrames == 0)
+        while (song->delayFrames == 0)
         {
-            musevent_t event = MUS_ParseEvent(&song.nextEvent);
+            musevent_t event = MUS_ParseEvent(&song->nextEvent);
             int channel = MUS_MapChannel(event.channel);
 
             switch (event.type)
@@ -623,8 +648,8 @@ void MUS_RenderSongSamples(int16_t* output, ma_uint32 frameCount)
 
                 case mus_playnote:
                     if (event.data2 >= 0)
-                        chVol[event.channel] = event.data2;
-                    tsf_channel_note_on(soundfont, channel, event.data1, chVol[event.channel] / 127.0);
+                        channelVol[event.channel] = event.data2;
+                    tsf_channel_note_on(soundfont, channel, event.data1, channelVol[event.channel] / 127.0);
                     break;
 
                 case mus_pitchwheel:
@@ -634,7 +659,7 @@ void MUS_RenderSongSamples(int16_t* output, ma_uint32 frameCount)
                 case mus_sysevent:
                     if (event.data1 >= 10 && event.data1 <= 14)
                     {
-                        int numChannels = song.musheader->channelsPrimary + song.musheader->channelsSecondary;
+                        int numChannels = song->musheader->channelsPrimary + song->musheader->channelsSecondary;
                         int val = event.data1 == 12 ? numChannels : 0;
                         tsf_channel_midi_control(soundfont, channel, controllerMap[event.data1], val);
                     }
@@ -661,87 +686,83 @@ void MUS_RenderSongSamples(int16_t* output, ma_uint32 frameCount)
                     break;
             }
 
-            song.delayFrames = event.delayTicks / 140.0 * outputRate;
+            song->delayFrames = event.delayTicks / 140.0 * outputRate;
 
             if (event.type == mus_scoreend)
             {
-                if (song.loop)
-                    song.nextEvent = song.firstEvent;
+                if (song->loop)
+                    song->nextEvent = song->firstEvent;
                 else
-                    song.playing = false;
+                    song->playing = false;
                 break;
             }
         }
 
         // Render out current state until delayTicks worth of frames is rendered or output is full
-        int renderCount = min(song.delayFrames, frameCount);
+        int renderCount = min(song->delayFrames, frameCount);
         tsf_render_short(soundfont, output, renderCount, 0);
 
         frameCount -= renderCount;
-        song.delayFrames -= renderCount;
+        song->delayFrames -= renderCount;
         output += renderCount * 2;
-    }
-
-    if (currentSong.handle == song.handle)
-    {
-        // still the same song, update globals
-        currentSong.playing = song.playing;
-        currentSong.nextEvent = song.nextEvent;
-        currentSong.delayFrames = song.delayFrames;
-        memcpy(channelVol, chVol, MUS_NUM_CHANNELS*sizeof(int));
     }
 }
 
 void I_PlaySong(int handle, int looping)
 {
-    if (currentSong.handle == -1)
-        return;
+    ma_spinlock_lock(&soundLock);
 
-    currentSong.playing = false;
+    if (currentSong.handle != -1)
+    {
+        for (int i = 0; i < MUS_NUM_CHANNELS; i += 1)
+            channelVol[i] = 127; // start channels at max volume
 
-    for (int i = 0; i < MUS_NUM_CHANNELS; i += 1)
-        channelVol[i] = 127; // start channels at max volume
+        currentSong.nextEvent = currentSong.firstEvent;
+        currentSong.loop = looping ? true : false;
+        currentSong.delayFrames = 0;
+        currentSong.playing = true;
+    }
 
-    currentSong.nextEvent = currentSong.firstEvent;
-    currentSong.loop = looping ? true : false;
-    currentSong.delayFrames = 0;
-    currentSong.playing = true;
+    ma_spinlock_unlock(&soundLock);
+}
+
+static void I_SetSongPlaying(boolean playing)
+{
+    ma_spinlock_lock(&soundLock);
+    if (currentSong.handle != -1)
+        currentSong.playing = playing;
+    ma_spinlock_unlock(&soundLock);
 }
 
 void I_PauseSong(int handle)
 {
-    if (currentSong.handle == -1)
-        return;
-
-    currentSong.playing = false;
+    I_SetSongPlaying(false);
 }
 
 void I_ResumeSong(int handle)
 {
-    if (currentSong.handle == -1)
-        return;
-
-    currentSong.playing = true;
+    I_SetSongPlaying(true);
 }
 
 void I_StopSong(int handle)
 {
-    if (currentSong.handle == -1)
-        return;
-
-    currentSong.playing = false;
+    I_SetSongPlaying(false);
 }
 
 void I_UnRegisterSong(int handle)
 {
-    if (currentSong.handle != handle)
-        return;
+    ma_spinlock_lock(&soundLock);
 
-    currentSong.playing = false;
-    currentSong.handle = -1;
-    currentSong.musheader = NULL;
-    currentSong.firstEvent = NULL;
-    currentSong.nextEvent = NULL;
+    if (currentSong.handle == handle)
+    {
+        currentSong.playing = false;
+        currentSong.handle = -1;
+        currentSong.musheader = NULL;
+        currentSong.firstEvent = NULL;
+        currentSong.nextEvent = NULL;
+    }
+
+    ma_spinlock_unlock(&soundLock);
 }
 
 int I_RegisterSong(byte* data)
@@ -753,6 +774,8 @@ int I_RegisterSong(byte* data)
         musheader->id[3] != 0x1A)
         return -1;
 
+    ma_spinlock_lock(&soundLock);
+
     int handle = nextSongHandle++;
     currentSong.playing = false;
     currentSong.loop = false;
@@ -761,6 +784,8 @@ int I_RegisterSong(byte* data)
     currentSong.firstEvent = data + musheader->scoreStart;
     currentSong.nextEvent = currentSong.firstEvent;
     currentSong.handle = handle;
+
+    ma_spinlock_unlock(&soundLock);
 
     return handle;
 }
@@ -962,7 +987,6 @@ static void I_RunSoundTest(const char* name)
     if (p && p < myargc - 1)
         snd_MusicVolume = atoi(myargv[p + 1]);
 
-    I_InitMusic();
     if (sc->music)
         I_StartTestMusic();
 
