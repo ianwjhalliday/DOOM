@@ -53,6 +53,13 @@ static uint32_t outputRate;
 #define GAIN_SMOOTHING_MS 5
 static float gainSmoothing;
 
+// Some sounds start or end well away from silence (128): the rocket
+// explosion starts a third of full scale out. Starting or ending one jumps
+// the waveform, which clicks. The mixer fades each sound in over its first
+// millisecond and out over its last, too short to soften its attack.
+#define EDGE_FADE_MS 1
+static uint32_t edgeFadeFrames;
+
 typedef struct {
     int handle;
     float gainL;    // target gains, set by the game thread
@@ -64,6 +71,7 @@ typedef struct {
     uint32_t sampleCount;
     uint64_t position; // source samples played, 32.32 fixed point
     uint64_t step;     // source samples per output frame, 32.32 fixed point
+    uint32_t framesMixed; // counts up to edgeFadeFrames for the fade in
 } playingsfx_t;
 
 #define NUMPLAYINGSOUNDS 16
@@ -169,6 +177,9 @@ static void I_MixSounds(int16_t* output, uint32_t frameCount)
         float gainR = playingSound.gainR;
         float mixGainL = playingSound.mixGainL;
         float mixGainR = playingSound.mixGainR;
+        uint32_t framesMixed = playingSound.framesMixed;
+        uint64_t fadeSpan = step * edgeFadeFrames;
+        uint64_t fadeOutStart = end > fadeSpan ? end - fadeSpan : 0;
 
         for (uint32_t frame = 0; frame < frameCount && position < end; frame += 1)
         {
@@ -179,7 +190,16 @@ static void I_MixSounds(int16_t* output, uint32_t frameCount)
             int frac = (position >> 16) & 0xffff;
             int s0 = samples[index] - 128;
             int s1 = (index + 1 < sampleCount ? samples[index + 1] : 128) - 128;
-            int16_t sample16 = s0 * 256 + (s1 - s0) * frac / 256;
+            int sample16 = s0 * 256 + (s1 - s0) * frac / 256;
+
+            if (framesMixed < edgeFadeFrames)
+            {
+                framesMixed += 1;
+                sample16 = sample16 * (int)framesMixed / (int)edgeFadeFrames;
+            }
+            if (position > fadeOutStart)
+                sample16 = sample16 * (int)((end - position) / step) / (int)edgeFadeFrames;
+
             mixGainL += (gainL - mixGainL) * gainSmoothing;
             mixGainR += (gainR - mixGainR) * gainSmoothing;
             *out++ += (int32_t)(sample16 * mixGainL);
@@ -198,6 +218,7 @@ static void I_MixSounds(int16_t* output, uint32_t frameCount)
             // Else update the slot
             playingSounds[i].position = position;
             playingSounds[i].mixGainL = mixGainL;
+            playingSounds[i].framesMixed = framesMixed;
             playingSounds[i].mixGainR = mixGainR;
         }
     }
@@ -247,6 +268,7 @@ void I_InitSound(void)
 
     outputRate = device.sampleRate;
     gainSmoothing = 1 - expf(-1000.0f / (GAIN_SMOOTHING_MS * outputRate));
+    edgeFadeFrames = outputRate * EDGE_FADE_MS / 1000;
 
     fprintf(stderr, "I_InitSound: %s backend, device '%s' at %u Hz\n",
         ma_get_backend_name(device.pContext->backend), device.playback.name, outputRate);
@@ -311,6 +333,7 @@ int I_StartSound(int id, int vol, int sep, int pitch, int priority)
             &playingSound->sampleCount,
             &playingSound->samples);
         playingSound->position = 0;
+        playingSound->framesMixed = 0;
         playingSound->step = ((uint64_t)playingSound->sampleRate << 32) / outputRate;
         panVolumeToLR(sep, vol, &playingSound->gainL, &playingSound->gainR);
         playingSound->mixGainL = playingSound->gainL; // no ramp at the start
