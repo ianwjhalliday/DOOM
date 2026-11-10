@@ -16,6 +16,8 @@ check for refactors and for the Zig conversion of `i_sound.c`. `-wavdump`
 during a game records live, so those recordings vary a little between runs.
 
 The commands below run from `linuxdoom-1.10`, where doom finds the soundfont.
+The doom binary is `zig-out/bin/doomzig` on zigbuild (`zig build`) and
+`linux/linuxxdoom` on master (`make`).
 
 ## sndab.sh
 
