@@ -67,6 +67,14 @@ typedef struct {
 } playingsfx_t;
 
 #define NUMPLAYINGSOUNDS 16
+
+// Stopping a sound mid-waveform jumps it straight to silence, which clicks.
+// I_StopSound instead ramps the sound's gain to zero through the gain
+// smoother and marks its slot as fading. s_sound sees the handle as stopped
+// at once, and the mixer frees the slot when the sound is inaudible: when
+// even a full-scale sample would round to zero.
+#define SOUND_FADING -2
+#define SILENT_GAIN (1.0f / 32768)
 static playingsfx_t playingSounds[NUMPLAYINGSOUNDS];
 static int nextSoundHandle = 0;
 
@@ -180,7 +188,10 @@ static void I_MixSounds(int16_t* output, uint32_t frameCount)
             position += step;
         }
 
-        if (position >= end)
+        boolean faded = playingSound.handle == SOUND_FADING &&
+            mixGainL < SILENT_GAIN && mixGainR < SILENT_GAIN;
+
+        if (position >= end || faded)
             playingSounds[i].handle = -1; // Sound finished playing, free the slot
         else
         {
@@ -273,16 +284,28 @@ void I_SubmitSound(void) {}
 
 void I_SetSfxVolume(int volume) {}
 
-int I_StartSound(int id, int vol, int sep, int pitch, int priority)
+// Free and fading slots have negative handles. s_sound keeps the -1 that a
+// failed I_StartSound returns as a channel's handle, so the functions taking
+// a handle from s_sound check it first. Before, a -1 matched any free slot:
+// I_SoundIsPlaying reported the failed sound as playing.
+static playingsfx_t* I_FindSoundSlot(int handle)
 {
     for (uint32_t i = 0; i < NUMPLAYINGSOUNDS; i += 1)
+        if (playingSounds[i].handle == handle)
+            return &playingSounds[i];
+    return NULL;
+}
+
+int I_StartSound(int id, int vol, int sep, int pitch, int priority)
+{
+    // Look for an available slot. If every slot is busy, take one that is
+    // fading out, which cuts the rest of its fade short.
+    playingsfx_t* playingSound = I_FindSoundSlot(-1);
+    if (!playingSound)
+        playingSound = I_FindSoundSlot(SOUND_FADING);
+
+    if (playingSound)
     {
-        playingsfx_t* playingSound = &playingSounds[i];
-
-        // Look for available slot
-        if (playingSound->handle != -1)
-            continue;
-
         sfx_data(S_sfx[id].data,
             &playingSound->sampleRate,
             &playingSound->sampleCount,
@@ -308,25 +331,25 @@ int I_StartSound(int id, int vol, int sep, int pitch, int priority)
 
 void I_StopSound(int handle)
 {
-    for (uint32_t i = 0; i < NUMPLAYINGSOUNDS; i += 1)
-        if (playingSounds[i].handle == handle)
-            playingSounds[i].handle = -1;
+    playingsfx_t* playingSound = handle >= 0 ? I_FindSoundSlot(handle) : NULL;
+    if (!playingSound)
+        return;
+
+    playingSound->gainL = 0;
+    playingSound->gainR = 0;
+    playingSound->handle = SOUND_FADING;
 }
 
 int I_SoundIsPlaying(int handle)
 {
-    for (uint32_t i = 0; i < NUMPLAYINGSOUNDS; i += 1)
-        if (playingSounds[i].handle == handle)
-            return 1;
-
-    return 0;
+    return handle >= 0 && I_FindSoundSlot(handle) != NULL;
 }
 
 void I_UpdateSoundParams(int handle, int vol, int sep, int pitch)
 {
-    for (uint32_t i = 0; i < NUMPLAYINGSOUNDS; i += 1)
-        if (playingSounds[i].handle == handle)
-            panVolumeToLR(sep, vol, &playingSounds[i].gainL, &playingSounds[i].gainR);
+    playingsfx_t* playingSound = handle >= 0 ? I_FindSoundSlot(handle) : NULL;
+    if (playingSound)
+        panVolumeToLR(sep, vol, &playingSound->gainL, &playingSound->gainR);
 }
 
 //
