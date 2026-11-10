@@ -942,7 +942,8 @@ static void I_SoundDebugInit(void)
         wavRecordPath = myargv[p + 1];
         wavRecordCap = device.sampleRate * 60 * 10; // ten minutes
         wavRecord = malloc((size_t)wavRecordCap * 2 * sizeof(int16_t));
-        fprintf(stderr, "-wavdump: recording up to ten minutes to %s\n", wavRecordPath);
+        fprintf(stderr, "-wavdump: recording up to ten minutes at %u Hz in %u frame callbacks to %s\n",
+            device.sampleRate, device.playback.intermediaryBufferCap, wavRecordPath);
     }
 }
 
