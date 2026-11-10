@@ -545,6 +545,10 @@ typedef struct {
     boolean loop;
     boolean playing;
     int delayFrames;
+    // Leftover of the last delay converted to frames, in 1/140ths of a
+    // frame. Carrying it keeps the tempo exact, where truncating each delay
+    // lost up to a frame per event and ran the song fast.
+    int delayRemainder;
 } song_t;
 
 static int nextSongHandle = 0;
@@ -667,15 +671,7 @@ void MUS_RenderSongSamples(int16_t* output, ma_uint32 frameCount)
 
                 case mus_changectrllr:
                     if (event.data1 == 0)
-                    {
-                        // HACK: when channels are setup, clear all sounds to turn off notes still playing
-                        // from previous looping track. Do this for every channel since not every song uses
-                        // the same number of channels.
-                        for (int ch = 0; ch < MUS_NUM_CHANNELS; ch += 1)
-                            tsf_channel_midi_control(soundfont, ch, 120, 0);
-
                         tsf_channel_set_bank_preset(soundfont, channel, channel == 9 ? 128 : 0, event.data2);
-                    }
                     else if (event.data1 >= 1 && event.data1 <= 9)
                         tsf_channel_midi_control(soundfont, channel, controllerMap[event.data1], event.data2);
                     break;
@@ -686,12 +682,19 @@ void MUS_RenderSongSamples(int16_t* output, ma_uint32 frameCount)
                     break;
             }
 
-            song->delayFrames = event.delayTicks / 140.0 * outputRate;
+            int64_t delay = (int64_t)event.delayTicks * outputRate + song->delayRemainder;
+            song->delayFrames = (int)(delay / 140);
+            song->delayRemainder = (int)(delay % 140);
 
             if (event.type == mus_scoreend)
             {
+                // Some songs end with notes still held, e.g. D_THE_DA and
+                // D_DDTBL2. Release them so they don't hang into the next pass.
                 if (song->loop)
+                {
+                    tsf_note_off_all(soundfont);
                     song->nextEvent = song->firstEvent;
+                }
                 else
                     song->playing = false;
                 break;
@@ -714,12 +717,18 @@ void I_PlaySong(int handle, int looping)
 
     if (currentSong.handle != -1)
     {
+        // Start from fresh channels, so the previous song's notes,
+        // instruments, pitch bends and controllers don't carry over.
+        if (soundfont)
+            tsf_reset(soundfont);
+
         for (int i = 0; i < MUS_NUM_CHANNELS; i += 1)
             channelVol[i] = 127; // start channels at max volume
 
         currentSong.nextEvent = currentSong.firstEvent;
         currentSong.loop = looping ? true : false;
         currentSong.delayFrames = 0;
+        currentSong.delayRemainder = 0;
         currentSong.playing = true;
     }
 
@@ -780,6 +789,7 @@ int I_RegisterSong(byte* data)
     currentSong.playing = false;
     currentSong.loop = false;
     currentSong.delayFrames = 0;
+    currentSong.delayRemainder = 0;
     currentSong.musheader = musheader;
     currentSong.firstEvent = data + musheader->scoreStart;
     currentSong.nextEvent = currentSong.firstEvent;
