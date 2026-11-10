@@ -1546,7 +1546,11 @@ TSFDEF int tsf_note_on(tsf* f, int preset_index, int key, float vel)
 		voice->playingPreset = preset_index;
 		voice->playingKey = key;
 		voice->playIndex = voicePlayIndex;
-		voice->noteGainDB = f->globalGainDB - region->attenuation - tsf_gainToDecibels(1.0f / vel);
+		// DOOM: SoundFonts are voiced for E-mu hardware, which applied initial
+		// attenuation at 0.4 times its stated value, and FluidSynth does the
+		// same. Applying it in full made presets with large attenuation, like
+		// the organ in D_RUNNIN, about 10 dB too quiet.
+		voice->noteGainDB = f->globalGainDB - 0.4f * region->attenuation - tsf_gainToDecibels(1.0f / vel);
 
 		if (f->channels)
 		{
