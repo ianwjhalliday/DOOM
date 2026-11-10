@@ -47,8 +47,8 @@ static uint32_t outputRate;
 
 typedef struct {
     int handle;
-    uint8_t volL;
-    uint8_t volR;
+    float gainL;
+    float gainR;
     uint8_t* samples;
     uint16_t sampleRate;
     uint32_t sampleCount;
@@ -85,12 +85,33 @@ uint32_t min(uint32_t a, uint32_t b)
     return a < b ? a : b;
 }
 
-void panVolumeToLR(int sep, int vol, uint8_t* volL, uint8_t* volR)
+// Turns s_sound's volume (0-15) and separation (1-255, 128 centered, low
+// values to the left) into a gain for each channel.
+//
+// Perceived loudness follows power, the square of amplitude. The old linear
+// split gave a centered sound 0.5 per side, a quarter of the power each, so
+// it carried half the power of a hard panned sound at 1.0 on one side. A
+// sine/cosine split keeps left^2 + right^2 constant, so a sound is equally
+// loud wherever it sits.
+//
+// The curve is scaled so a centered sound keeps the 0.5 per side it had.
+// Sounds at the sides come out quieter instead, which also takes load off a
+// channel when a crowd stands to one side.
+//
+// Chocolate Doom scales sounds by 0.65 to leave headroom for overlapping
+// sounds, at the cost of a quieter game.
+void panVolumeToLR(int sep, int vol, float* gainL, float* gainR)
 {
-    int left = (254 - sep) * vol / 127 / 2;
-    int right = sep * vol / 127 / 2;
-    *volL = (uint8_t)left;
-    *volR = (uint8_t)right;
+    float pan = (sep - 1) / 254.0f;
+    if (pan < 0)
+        pan = 0;
+    if (pan > 1)
+        pan = 1;
+
+    float angle = pan * (float)M_PI_2;
+    float gain = vol / 15.0f * 0.65f;
+    *gainL = gain * cosf(angle) * (float)M_SQRT1_2;
+    *gainR = gain * sinf(angle) * (float)M_SQRT1_2;
 }
 
 void MUS_RenderSongSamples(int16_t* output, ma_uint32 frameCount);
@@ -126,8 +147,8 @@ static void I_MixSounds(int16_t* output, uint32_t frameCount)
         uint64_t step = playingSound.step;
         uint64_t end = (uint64_t)sampleCount << 32;
 
-        uint8_t volL = playingSound.volL;
-        uint8_t volR = playingSound.volR;
+        float gainL = playingSound.gainL;
+        float gainR = playingSound.gainR;
 
         for (uint32_t frame = 0; frame < frameCount && position < end; frame += 1)
         {
@@ -139,11 +160,8 @@ static void I_MixSounds(int16_t* output, uint32_t frameCount)
             int s0 = samples[index] - 128;
             int s1 = (index + 1 < sampleCount ? samples[index + 1] : 128) - 128;
             int16_t sample16 = s0 * 256 + (s1 - s0) * frac / 256;
-            // volumes are values 0 through 15 hence divide by 15
-            // Chocolate Doom scales sounds by 0.65 to leave headroom
-            // for overlapping sounds, at the cost of a quieter game.
-            *out++ += (int32_t)(sample16 * ((float)volL / 15) * 0.65);
-            *out++ += (int32_t)(sample16 * ((float)volR / 15) * 0.65);
+            *out++ += (int32_t)(sample16 * gainL);
+            *out++ += (int32_t)(sample16 * gainR);
 
             position += step;
         }
@@ -251,7 +269,7 @@ int I_StartSound(int id, int vol, int sep, int pitch, int priority)
             &playingSound->samples);
         playingSound->position = 0;
         playingSound->step = ((uint64_t)playingSound->sampleRate << 32) / outputRate;
-        panVolumeToLR(sep, vol, &playingSound->volL, &playingSound->volR);
+        panVolumeToLR(sep, vol, &playingSound->gainL, &playingSound->gainR);
         // priority is ignored here; it is used in s_sound.c
 
         // Set handle last to avoid callback picking up the new sound before it
@@ -286,7 +304,7 @@ void I_UpdateSoundParams(int handle, int vol, int sep, int pitch)
 {
     for (uint32_t i = 0; i < NUMPLAYINGSOUNDS; i += 1)
         if (playingSounds[i].handle == handle)
-            panVolumeToLR(sep, vol, &playingSounds[i].volL, &playingSounds[i].volR);
+            panVolumeToLR(sep, vol, &playingSounds[i].gainL, &playingSounds[i].gainR);
 }
 
 //
