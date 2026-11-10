@@ -97,17 +97,19 @@ void MUS_RenderSongSamples(int16_t* output, ma_uint32 frameCount);
 
 static void I_RecordOutput(const int16_t* output, ma_uint32 frameCount);
 
-void I_MADataCallback(ma_device* device, void* output, const void* input, ma_uint32 frameCount)
-{
-    if (testPlayback)
-    {
-        uint32_t n = min(frameCount, testPlaybackFrames - testPlaybackPos);
-        memcpy(output, testPlayback + testPlaybackPos * 2, n * 4);
-        testPlaybackPos += n;
-        return;
-    }
+// Frames mixed at a time, which sizes the mix buffer.
+#define MIXFRAMES 1024
 
-    MUS_RenderSongSamples(output, frameCount);
+// Adds the playing sounds to the music already in output. Sounds sum into an
+// int32 buffer that is clamped to int16 once at the end. Summing straight into
+// int16 wrapped on overflow, so a loud peak jumped to the opposite extreme and
+// cracked. Clamping flattens the peak instead, which is far less audible.
+static void I_MixSounds(int16_t* output, uint32_t frameCount)
+{
+    int32_t mix[MIXFRAMES * 2];
+
+    for (uint32_t i = 0; i < frameCount * 2; i += 1)
+        mix[i] = output[i];
 
     for (uint32_t i = 0; i < NUMPLAYINGSOUNDS; i += 1)
     {
@@ -117,7 +119,7 @@ void I_MADataCallback(ma_device* device, void* output, const void* input, ma_uin
         // To avoid issues with multi-threading read/write we use a copy here
         playingsfx_t playingSound = playingSounds[i];
 
-        int16_t* out = (int16_t*)output;
+        int32_t* out = mix;
         uint8_t* samples = playingSound.samples;
         uint32_t sampleCount = playingSound.sampleCount;
         uint64_t position = playingSound.position;
@@ -138,15 +140,10 @@ void I_MADataCallback(ma_device* device, void* output, const void* input, ma_uin
             int s1 = (index + 1 < sampleCount ? samples[index + 1] : 128) - 128;
             int16_t sample16 = s0 * 256 + (s1 - s0) * frac / 256;
             // volumes are values 0 through 15 hence divide by 15
-            // FIX: Clipping can occur with 8 simultaneous sounds
-            // It might be better to mix to a int32 buffer to allow
-            // overlapping sounds the chance to cancel out and then
-            // copy it over to the output buffer with a clip pass.
-            // Alternatively could try scaling down the volume overall.
-            // Chocolate Doom scales sounds by 0.65 to avoid clipping.
-            // Use that here for now albeit it makes the game quieter.
-            *out++ += (int16_t)(sample16 * ((float)volL / 15) * 0.65);
-            *out++ += (int16_t)(sample16 * ((float)volR / 15) * 0.65);
+            // Chocolate Doom scales sounds by 0.65 to leave headroom
+            // for overlapping sounds, at the cost of a quieter game.
+            *out++ += (int32_t)(sample16 * ((float)volL / 15) * 0.65);
+            *out++ += (int32_t)(sample16 * ((float)volR / 15) * 0.65);
 
             position += step;
         }
@@ -156,6 +153,25 @@ void I_MADataCallback(ma_device* device, void* output, const void* input, ma_uin
         else
             playingSounds[i].position = position; // Else update the slot
     }
+
+    for (uint32_t i = 0; i < frameCount * 2; i += 1)
+        output[i] = mix[i] < -32768 ? -32768 : mix[i] > 32767 ? 32767 : mix[i];
+}
+
+void I_MADataCallback(ma_device* device, void* output, const void* input, ma_uint32 frameCount)
+{
+    if (testPlayback)
+    {
+        uint32_t n = min(frameCount, testPlaybackFrames - testPlaybackPos);
+        memcpy(output, testPlayback + testPlaybackPos * 2, n * 4);
+        testPlaybackPos += n;
+        return;
+    }
+
+    MUS_RenderSongSamples(output, frameCount);
+
+    for (uint32_t done = 0; done < frameCount; done += MIXFRAMES)
+        I_MixSounds((int16_t*)output + done * 2, min(MIXFRAMES, frameCount - done));
 
     if (wavRecord)
         I_RecordOutput(output, frameCount);
