@@ -25,11 +25,16 @@
 // rcsid[] = "$Id: i_unix.c,v 1.5 1997/02/03 22:45:10 b1 Exp $";
 
 #include <stdio.h>
+#include <stdlib.h>
+#include <unistd.h>
+#include <math.h>
 
 #include "i_system.h"
 #include "sounds.h"
 #include "w_wad.h"
 #include "doomstat.h"
+#include "m_argv.h"
+#include "z_zone.h"
 
 #define MINIAUDIO_IMPLEMENTATION
 #include "miniaudio.h"
@@ -55,6 +60,16 @@ static int nextSoundHandle = 0;
 
 static ma_device device;
 
+// Sound debugging state, see I_SoundDebugInit at the end of the file.
+static int16_t* wavRecord;          // -wavdump during play: everything the device played
+static uint32_t wavRecordFrames;
+static uint32_t wavRecordCap;
+static const char* wavRecordPath;
+static const int16_t* testPlayback; // -sndtest: a prerendered scenario to play instead of mixing
+static uint32_t testPlaybackFrames;
+static uint32_t testPlaybackPos;
+static void I_SoundDebugInit(void);
+
 void sfx_data(void* data, uint16_t* sampleRate, uint32_t* sampleCount, uint8_t** samples)
 {
     // *formatNum = ((uint16*)data)[0]; // always 3, not needed
@@ -78,8 +93,18 @@ void panVolumeToLR(int sep, int vol, uint8_t* volL, uint8_t* volR)
 
 void MUS_RenderSongSamples(int16_t* output, ma_uint32 frameCount);
 
+static void I_RecordOutput(const int16_t* output, ma_uint32 frameCount);
+
 void I_MADataCallback(ma_device* device, void* output, const void* input, ma_uint32 frameCount)
 {
+    if (testPlayback)
+    {
+        uint32_t n = min(frameCount, testPlaybackFrames - testPlaybackPos);
+        memcpy(output, testPlayback + testPlaybackPos * 2, n * 4);
+        testPlaybackPos += n;
+        return;
+    }
+
     MUS_RenderSongSamples(output, frameCount);
 
     for (uint32_t i = 0; i < NUMPLAYINGSOUNDS; i += 1)
@@ -129,6 +154,9 @@ void I_MADataCallback(ma_device* device, void* output, const void* input, ma_uin
         else
             playingSounds[i].samplesPlayed = samplesPlayed; // Else update the slot
     }
+
+    if (wavRecord)
+        I_RecordOutput(output, frameCount);
 }
 
 void I_InitMusic(void);
@@ -154,6 +182,8 @@ void I_InitSound(void)
     fprintf(stderr, "I_InitSound: %s backend, device '%s'\n",
         ma_get_backend_name(device.pContext->backend), device.playback.name);
 
+    I_SoundDebugInit();
+
     if (ma_device_start(&device) != MA_SUCCESS) {
         ma_device_uninit(&device);
         I_Error("I_InitSound: Failed to start playback device.\n");
@@ -162,9 +192,20 @@ void I_InitSound(void)
     I_InitMusic();
 }
 
+static void I_WriteWav(const char* path, const int16_t* samples, uint32_t frames, uint32_t rate);
+static void I_PrintSoundStats(const char* label, const int16_t* samples, uint32_t frames, uint32_t rate);
+
 void I_ShutdownSound(void)
 {
+    uint32_t rate = device.sampleRate;
     ma_device_uninit(&device);
+
+    // The audio thread is stopped now, so the recording is safe to read.
+    if (wavRecord)
+    {
+        I_PrintSoundStats(wavRecordPath, wavRecord, wavRecordFrames, rate);
+        I_WriteWav(wavRecordPath, wavRecord, wavRecordFrames, rate);
+    }
 }
 
 // I_SetChannels I_UpdateSound and I_SubmitSound are unused in this implementation
@@ -560,4 +601,329 @@ int I_RegisterSong(byte* data)
     currentSong.handle = handle;
 
     return handle;
+}
+
+
+//
+// SOUND DEBUGGING
+//
+// -wavdump <file>
+//   Records everything the device plays during a game and writes it to a WAV
+//   file on quit. Pair it with -playdemo, which quits when the demo ends.
+//
+// -sndtest <scenario>
+//   Renders a scripted scenario through the mixer, prints statistics about the
+//   output and plays it, then exits. With -wavdump <file> it writes the WAV
+//   instead of playing it. Run without a scenario name to list them.
+//   It uses the configured volumes, which -sfxvol <0-15> and -musicvol <0-15>
+//   override.
+//
+// Scenarios render offline in chunks the size of the device callback, with
+// game tics mapped onto the output frames. A build renders the same samples on
+// every run, so two builds' WAVs can be compared sample for sample.
+//
+
+#define SND_NUMVOICES 8
+#define NORM_PITCH 128      // s_sound passes this; the mixer ignores pitch
+
+// Each voice behaves like one sound origin in s_sound: starting a new sound
+// on a voice stops the one it was playing.
+static int voices[SND_NUMVOICES];
+
+// Scenarios give volumes out of 15 for a sound at the listener. s_sound scales
+// those to the sfx volume setting, as this does.
+static int Snd_Volume(int vol)
+{
+    return vol * snd_SfxVolume / 15;
+}
+
+static void Snd_Play(int voice, int sfx, int vol, int sep)
+{
+    sfxinfo_t* info = &S_sfx[sfx];
+    char lumpname[9];
+
+    snprintf(lumpname, sizeof(lumpname), "ds%s", info->link ? info->link->name : info->name);
+    if (W_CheckNumForName(lumpname) == -1)
+        I_Error("-sndtest: this WAD has no %s lump\n", lumpname);
+
+    if (!info->data)
+        info->data = W_CacheLumpNum(I_GetSfxLumpNum(info), PU_STATIC);
+
+    if (voices[voice] != -1)
+        I_StopSound(voices[voice]);
+    voices[voice] = I_StartSound(sfx, Snd_Volume(vol), sep, NORM_PITCH, 0);
+}
+
+// Super shotgun firing three times. The reload sounds (dsdbopn, dsdbload,
+// dsdbcls) are 22050 Hz and fall at their tics in the DSGUN states. Each one
+// cuts off the sound before it, as sounds from one origin do in s_sound.
+static void Snd_ScenarioSSG(int tic)
+{
+    int t = tic % 62; // DSGUN1 through DSGUN10 take 62 tics
+
+    if (tic >= 3 * 62)
+        return;
+    if (t == 0)
+        Snd_Play(0, sfx_dshtgn, 15, 128);
+    else if (t == 21)
+        Snd_Play(0, sfx_dbopn, 15, 128);
+    else if (t == 35)
+        Snd_Play(0, sfx_dbload, 15, 128);
+    else if (t == 48)
+        Snd_Play(0, sfx_dbcls, 15, 128);
+}
+
+// Item respawn twice. dsitmbk is the other 22050 Hz sound.
+static void Snd_ScenarioRespawn(int tic)
+{
+    if (tic == 0 || tic == 70)
+        Snd_Play(0, sfx_itmbk, 15, 128);
+}
+
+// A room of demons and cacodemons growling at once over music.
+// Each burst starts eight loud sounds four tics apart, panned around.
+static void Snd_ScenarioCrowd(int tic)
+{
+    static const int sfx[SND_NUMVOICES] = {
+        sfx_sgtsit, sfx_cacsit, sfx_dmact, sfx_sgtatk,
+        sfx_cacsit, sfx_sgtsit, sfx_dmact, sfx_dmpain,
+    };
+    static const int sep[SND_NUMVOICES] = { 128, 64, 192, 96, 160, 40, 216, 128 };
+    int t = tic % 50;
+
+    if (tic < 4 * 50 && t % 4 == 0 && t / 4 < SND_NUMVOICES)
+        Snd_Play(t / 4, sfx[t / 4], 15, sep[t / 4]);
+}
+
+// One demon growling while it circles the listener and walks toward and away
+// from it. s_sound updates the volume and separation every tic, as here.
+static void Snd_ScenarioMoving(int tic)
+{
+    int phase = tic % 70;
+    int vol = 1 + 14 * (phase < 35 ? phase : 70 - phase) / 35;
+    int sep = 128 + (int)(96 * sin(tic * 2 * 3.14159265 / 105));
+
+    if (tic >= 6 * TICRATE)
+        return;
+    if (voices[0] == -1 || !I_SoundIsPlaying(voices[0]))
+        Snd_Play(0, sfx_dmact, vol, sep);
+    else
+        I_UpdateSoundParams(voices[0], Snd_Volume(vol), sep, NORM_PITCH);
+}
+
+// One demon that keeps restarting its growl. s_sound stops an origin's
+// playing sound when it starts a new one, so each restart cuts the last one.
+static void Snd_ScenarioCutoff(int tic)
+{
+    if (tic < 3 * TICRATE && tic % 9 == 0)
+        Snd_Play(0, sfx_dmact, 15, 128);
+}
+
+// Pinkies waking together. Each group plays the demon sight sound on n voices
+// in the same tic, so the copies add up sample for sample. 50 tics later it
+// plays the group again with the starts one tic apart. Groups of 2, 3, 4, 6
+// and 8 start 100 tics apart.
+static void Snd_ScenarioPinkies(int tic)
+{
+    static const int counts[] = { 2, 3, 4, 6, 8 };
+    static const int sep[SND_NUMVOICES] = { 128, 112, 144, 100, 156, 120, 136, 128 };
+    int group = tic / 100;
+    int t = tic % 100;
+
+    if (group >= 5)
+        return;
+    for (int v = 0; v < counts[group]; v += 1)
+        if (t == 0 || t == 50 + v)
+            Snd_Play(v, sfx_sgtsit, 15, sep[v]);
+}
+
+static void Snd_ScenarioMusic(int tic)
+{
+}
+
+typedef struct {
+    const char* name;
+    const char* about;
+    int tics;
+    boolean music;
+    void (*tic)(int tic);
+} sndscenario_t;
+
+static const sndscenario_t scenarios[] = {
+    { "ssg",     "super shotgun fired three times (doom2)",    3 * 62 + TICRATE, false, Snd_ScenarioSSG },
+    { "respawn", "item respawn sound twice",                   4 * TICRATE,      false, Snd_ScenarioRespawn },
+    { "crowd",   "eight demons growling at once, over music",  8 * TICRATE,      true,  Snd_ScenarioCrowd },
+    { "moving",  "a growl moving around the listener",         7 * TICRATE,      false, Snd_ScenarioMoving },
+    { "cutoff",  "a growl that keeps restarting",              4 * TICRATE,      false, Snd_ScenarioCutoff },
+    { "pinkies", "2, 3, 4, 6, 8 demon sight sounds in phase, then a tic apart", 15 * TICRATE, false, Snd_ScenarioPinkies },
+    { "music",   "the first level's music",                    20 * TICRATE,     true,  Snd_ScenarioMusic },
+};
+#define NUMSCENARIOS (sizeof(scenarios) / sizeof(scenarios[0]))
+
+static void I_StartTestMusic(void)
+{
+    const char* names[] = { "D_E1M1", "D_RUNNIN" };
+
+    for (int i = 0; i < 2; i += 1)
+    {
+        if (W_CheckNumForName((char*)names[i]) == -1)
+            continue;
+        I_SetMusicVolume(snd_MusicVolume);
+        I_PlaySong(I_RegisterSong(W_CacheLumpName((char*)names[i], PU_STATIC)), true);
+        return;
+    }
+}
+
+static void I_RunSoundTest(const char* name)
+{
+    const sndscenario_t* sc = NULL;
+
+    for (int i = 0; i < NUMSCENARIOS; i += 1)
+        if (name && !strcmp(name, scenarios[i].name))
+            sc = &scenarios[i];
+
+    if (!sc)
+    {
+        fprintf(stderr, "-sndtest scenarios:\n");
+        for (int i = 0; i < NUMSCENARIOS; i += 1)
+            fprintf(stderr, "  %-8s %s\n", scenarios[i].name, scenarios[i].about);
+        exit(1);
+    }
+
+    for (int i = 0; i < SND_NUMVOICES; i += 1)
+        voices[i] = -1;
+
+    int p = M_CheckParm("-sfxvol");
+    if (p && p < myargc - 1)
+        snd_SfxVolume = atoi(myargv[p + 1]);
+    p = M_CheckParm("-musicvol");
+    if (p && p < myargc - 1)
+        snd_MusicVolume = atoi(myargv[p + 1]);
+
+    I_InitMusic();
+    if (sc->music)
+        I_StartTestMusic();
+
+    uint32_t rate = device.sampleRate;
+    uint32_t chunk = device.playback.intermediaryBufferCap;
+    uint32_t frames = (uint32_t)((uint64_t)sc->tics * rate / TICRATE);
+    int16_t* out = calloc((size_t)frames * 2, sizeof(int16_t));
+    int tic = 0;
+
+    fprintf(stderr, "-sndtest %s: sfx volume %d, music volume %d, rendering at %u Hz in %u frame chunks\n",
+        sc->name, snd_SfxVolume, snd_MusicVolume, rate, chunk);
+
+    // Mix chunk by chunk, as the device would, running each tic's script
+    // before the chunk that its time falls in.
+    for (uint32_t done = 0; done < frames; )
+    {
+        uint32_t n = min(chunk, frames - done);
+
+        while (tic < sc->tics && (uint64_t)tic * rate / TICRATE <= done)
+            sc->tic(tic++);
+
+        I_MADataCallback(&device, out + done * 2, NULL, n);
+        done += n;
+    }
+
+    I_PrintSoundStats(sc->name, out, frames, rate);
+
+    p = M_CheckParm("-wavdump");
+    if (p && p < myargc - 1)
+    {
+        I_WriteWav(myargv[p + 1], out, frames, rate);
+    }
+    else
+    {
+        testPlayback = out;
+        testPlaybackFrames = frames;
+        if (ma_device_start(&device) != MA_SUCCESS)
+            I_Error("-sndtest: failed to start playback device\n");
+        usleep((useconds_t)((uint64_t)frames * 1000000 / rate) + 250000);
+    }
+
+    ma_device_uninit(&device);
+    exit(0);
+}
+
+static void I_SoundDebugInit(void)
+{
+    int p = M_CheckParm("-sndtest");
+    if (p)
+        I_RunSoundTest(p < myargc - 1 ? myargv[p + 1] : NULL);
+
+    p = M_CheckParm("-wavdump");
+    if (p && p < myargc - 1)
+    {
+        wavRecordPath = myargv[p + 1];
+        wavRecordCap = device.sampleRate * 60 * 10; // ten minutes
+        wavRecord = malloc((size_t)wavRecordCap * 2 * sizeof(int16_t));
+        fprintf(stderr, "-wavdump: recording up to ten minutes to %s\n", wavRecordPath);
+    }
+}
+
+// Runs on the audio thread. The buffer is allocated up front because
+// allocating or writing files here could stall the device.
+static void I_RecordOutput(const int16_t* output, ma_uint32 frameCount)
+{
+    uint32_t n = min(frameCount, wavRecordCap - wavRecordFrames);
+    memcpy(wavRecord + wavRecordFrames * 2, output, n * 2 * sizeof(int16_t));
+    wavRecordFrames += n;
+}
+
+static void I_WriteWav(const char* path, const int16_t* samples, uint32_t frames, uint32_t rate)
+{
+    // A canonical 44 byte header for 16-bit stereo PCM. WAV is little-endian,
+    // like every host this builds for, so the fields are written as they are.
+    struct {
+        char riff[4];
+        uint32_t riffSize;
+        char wave[4];
+        char fmt[4];
+        uint32_t fmtSize;
+        uint16_t format;
+        uint16_t channels;
+        uint32_t sampleRate;
+        uint32_t byteRate;
+        uint16_t blockAlign;
+        uint16_t bitsPerSample;
+        char data[4];
+        uint32_t dataSize;
+    } header = {
+        { 'R', 'I', 'F', 'F' }, 36 + frames * 4, { 'W', 'A', 'V', 'E' },
+        { 'f', 'm', 't', ' ' }, 16, 1, 2, rate, rate * 4, 4, 16,
+        { 'd', 'a', 't', 'a' }, frames * 4,
+    };
+    _Static_assert(sizeof(header) == 44, "WAV header has padding");
+
+    FILE* f = fopen(path, "wb");
+    if (!f)
+        I_Error("I_WriteWav: can't open %s\n", path);
+    fwrite(&header, sizeof(header), 1, f);
+    fwrite(samples, 4, frames, f);
+    fclose(f);
+    fprintf(stderr, "Wrote %s\n", path);
+}
+
+// A wraparound shows up as a jump of more than half the full range between
+// neighbouring samples on one channel, which real audio doesn't do.
+static void I_PrintSoundStats(const char* label, const int16_t* samples, uint32_t frames, uint32_t rate)
+{
+    int peak = 0;
+    uint32_t atFullScale = 0;
+    uint32_t wraps = 0;
+
+    for (uint32_t i = 0; i < frames * 2; i += 1)
+    {
+        int v = samples[i];
+        if (abs(v) > peak)
+            peak = abs(v);
+        if (v >= 32767 || v <= -32767)
+            atFullScale += 1;
+        if (i >= 2 && abs(v - samples[i - 2]) > 32768)
+            wraps += 1;
+    }
+
+    fprintf(stderr, "%s: %.2f s at %u Hz, peak %d, %u samples at full scale, %u wraparounds\n",
+        label, (double)frames / rate, rate, peak, atFullScale, wraps);
 }

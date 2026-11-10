@@ -70,10 +70,10 @@ var channels: []Channel = undefined;
 // These are not used, but should be (menu).
 // Maximum volume of a sound effect.
 // Internal default is max out of 0-15.
-pub var snd_SfxVolume: c_int = 15;
+pub export var snd_SfxVolume: c_int = 15;
 
 // Maximum volume of music. Useless so far.
-pub var snd_MusicVolume: c_int = 15;
+pub export var snd_MusicVolume: c_int = 15;
 
 
 
