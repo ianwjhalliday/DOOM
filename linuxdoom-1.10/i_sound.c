@@ -803,7 +803,8 @@ int I_RegisterSong(byte* data)
 //   output and plays it, then exits. With -wavdump <file> it writes the WAV
 //   instead of playing it. Run without a scenario name to list them.
 //   It uses the configured volumes, which -sfxvol <0-15> and -musicvol <0-15>
-//   override.
+//   override. Scenarios with music play the first level's song, or the one
+//   -song <lump> names, e.g. -song D_DOOM.
 //
 // Scenarios render offline in chunks the size of the device callback, with
 // game tics mapped onto the output frames. A build renders the same samples on
@@ -943,22 +944,29 @@ static const sndscenario_t scenarios[] = {
     { "moving",  "a growl moving around the listener",         7 * TICRATE,      false, Snd_ScenarioMoving },
     { "cutoff",  "a growl that keeps restarting",              4 * TICRATE,      false, Snd_ScenarioCutoff },
     { "pinkies", "2, 3, 4, 6, 8 demon sight sounds in phase, then a tic apart", 15 * TICRATE, false, Snd_ScenarioPinkies },
-    { "music",   "the first level's music",                    20 * TICRATE,     true,  Snd_ScenarioMusic },
+    { "music",   "30 seconds of the first level's music",      30 * TICRATE,     true,  Snd_ScenarioMusic },
 };
 #define NUMSCENARIOS (sizeof(scenarios) / sizeof(scenarios[0]))
 
 static void I_StartTestMusic(void)
 {
     const char* names[] = { "D_E1M1", "D_RUNNIN" };
+    const char* name = NULL;
 
-    for (int i = 0; i < 2; i += 1)
-    {
-        if (W_CheckNumForName((char*)names[i]) == -1)
-            continue;
-        I_SetMusicVolume(snd_MusicVolume);
-        I_PlaySong(I_RegisterSong(W_CacheLumpName((char*)names[i], PU_STATIC)), true);
-        return;
-    }
+    int p = M_CheckParm("-song");
+    if (p && p < myargc - 1)
+        name = myargv[p + 1];
+
+    for (int i = 0; i < 2 && !name; i += 1)
+        if (W_CheckNumForName((char*)names[i]) != -1)
+            name = names[i];
+
+    if (!name || W_CheckNumForName((char*)name) == -1)
+        I_Error("-sndtest: no song %s in this WAD\n", name ? name : "D_E1M1 or D_RUNNIN");
+
+    fprintf(stderr, "-sndtest: playing %s\n", name);
+    I_SetMusicVolume(snd_MusicVolume);
+    I_PlaySong(I_RegisterSong(W_CacheLumpName((char*)name, PU_STATIC)), true);
 }
 
 static void I_RunSoundTest(const char* name)
