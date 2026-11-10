@@ -147,10 +147,65 @@ static void I_RecordOutput(const int16_t* output, ma_uint32 frameCount);
 // Frames mixed at a time, which sizes the mix buffer.
 #define MIXFRAMES 1024
 
+// The limiter keeps the final mix within int16 by turning the whole mix down
+// when it would go over, instead of clipping the peaks. When a frame's peak
+// times the current gain would pass LIMITER_CEILING, the gain drops at once
+// to just fit it. The gain then recovers toward 1 with a time constant of
+// LIMITER_RELEASE_MS, slow enough that the mix doesn't pump up and down
+// within each cycle of a waveform. Both channels share the gain, so a loud
+// sound on one side doesn't shift everything else toward the other.
+//
+// The first peak over the ceiling is flattened over a frame or two while the
+// gain drops. A lookahead limiter would avoid that by delaying the output
+// and lowering the gain before the peak arrives.
+//
+// The limiter tracks how far its gain is below 1 and shrinks that each frame.
+// Tracking the gain itself and moving it toward 1 stalls just short of 1,
+// where the step rounds away in float, and the mix never quite recovers.
+#define LIMITER_CEILING 32000
+#define LIMITER_RELEASE_MS 200
+static float limiterRelease;
+static float limiterCut;
+
+// For -sndtest and -wavdump statistics: frames turned down by over 0.1 dB.
+static uint32_t limiterFramesActive;
+static float limiterMinGain = 1;
+
+static void I_LimitMix(int16_t* output, const int32_t* mix, uint32_t frameCount)
+{
+    for (uint32_t frame = 0; frame < frameCount; frame += 1)
+    {
+        int32_t left = mix[frame * 2];
+        int32_t right = mix[frame * 2 + 1];
+        int32_t peak = abs(left) > abs(right) ? abs(left) : abs(right);
+
+        limiterCut *= limiterRelease;
+        float gain = 1 - limiterCut;
+        if (peak * gain > LIMITER_CEILING)
+        {
+            gain = (float)LIMITER_CEILING / peak;
+            limiterCut = 1 - gain;
+        }
+
+        if (gain < 0.9886f) // -0.1 dB
+        {
+            limiterFramesActive += 1;
+            if (gain < limiterMinGain)
+                limiterMinGain = gain;
+        }
+
+        // The clamp only catches float rounding now.
+        int32_t l = (int32_t)(left * gain);
+        int32_t r = (int32_t)(right * gain);
+        output[frame * 2] = l < -32768 ? -32768 : l > 32767 ? 32767 : l;
+        output[frame * 2 + 1] = r < -32768 ? -32768 : r > 32767 ? 32767 : r;
+    }
+}
+
 // Adds the playing sounds to the music already in output. Sounds sum into an
-// int32 buffer that is clamped to int16 once at the end. Summing straight into
-// int16 wrapped on overflow, so a loud peak jumped to the opposite extreme and
-// cracked. Clamping flattens the peak instead, which is far less audible.
+// int32 buffer, which the limiter brings back within int16. Summing straight
+// into int16 wrapped on overflow, so a loud peak jumped to the opposite
+// extreme and cracked.
 static void I_MixSounds(int16_t* output, uint32_t frameCount)
 {
     int32_t mix[MIXFRAMES * 2];
@@ -223,8 +278,7 @@ static void I_MixSounds(int16_t* output, uint32_t frameCount)
         }
     }
 
-    for (uint32_t i = 0; i < frameCount * 2; i += 1)
-        output[i] = mix[i] < -32768 ? -32768 : mix[i] > 32767 ? 32767 : mix[i];
+    I_LimitMix(output, mix, frameCount);
 }
 
 void I_MADataCallback(ma_device* device, void* output, const void* input, ma_uint32 frameCount)
@@ -269,6 +323,7 @@ void I_InitSound(void)
     outputRate = device.sampleRate;
     gainSmoothing = 1 - expf(-1000.0f / (GAIN_SMOOTHING_MS * outputRate));
     edgeFadeFrames = outputRate * EDGE_FADE_MS / 1000;
+    limiterRelease = expf(-1000.0f / (LIMITER_RELEASE_MS * outputRate));
 
     fprintf(stderr, "I_InitSound: %s backend, device '%s' at %u Hz\n",
         ma_get_backend_name(device.pContext->backend), device.playback.name, outputRate);
@@ -1034,4 +1089,6 @@ static void I_PrintSoundStats(const char* label, const int16_t* samples, uint32_
 
     fprintf(stderr, "%s: %.2f s at %u Hz, peak %d, %u samples at full scale, %u wraparounds\n",
         label, (double)frames / rate, rate, peak, atFullScale, wraps);
+    fprintf(stderr, "%s: limiter turned the mix down for %.0f ms, at most by %.1f dB\n",
+        label, limiterFramesActive * 1000.0 / rate, 20 * log10(limiterMinGain));
 }
