@@ -7,9 +7,12 @@
 CC=  gcc  # gcc or g++
 
 CWARNINGS=-Wall # -Wextra -Wmissing-prototypes -Wshadow -Wcast-align -Wwrite-strings -Wconversion
-CFLAGS=-g $(CWARNINGS) $(shell pkg-config --cflags glfw3) -DNORMALUNIX -DLINUX # -DUSEASM 
+# miniaudio's default runtime linking dlopens "CoreFoundation.framework/CoreFoundation"
+# by relative path, which newer macOS no longer resolves, so it silently falls back
+# to the Null backend (no sound). Link the audio frameworks directly instead.
+CFLAGS=-g $(CWARNINGS) $(shell pkg-config --cflags glfw3) -DNORMALUNIX -DLINUX -DMA_NO_RUNTIME_LINKING # -DUSEASM 
 LDFLAGS=
-LIBS=-lm $(shell pkg-config --static --libs glfw3) -framework OpenGL
+LIBS=-lm $(shell pkg-config --static --libs glfw3) -framework OpenGL -framework CoreAudio -framework AudioToolbox
 
 # subdirectory for objects
 O=linux
