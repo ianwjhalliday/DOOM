@@ -45,10 +45,20 @@
 // The device runs at its native rate, so sounds are resampled as they mix.
 static uint32_t outputRate;
 
+// s_sound sends a moving sound new volume and separation every tic. Jumping
+// straight to the new gain puts a step in the waveform, which clicks. The
+// mixer instead moves each sound's gain a fraction of the way to its target
+// every frame, a one-pole smoother. The fraction gives a time constant of
+// about 5 ms, short enough that the change isn't heard as a fade.
+#define GAIN_SMOOTHING_MS 5
+static float gainSmoothing;
+
 typedef struct {
     int handle;
-    float gainL;
+    float gainL;    // target gains, set by the game thread
     float gainR;
+    float mixGainL; // gains the mixer is applying, moving toward the targets
+    float mixGainR;
     uint8_t* samples;
     uint16_t sampleRate;
     uint32_t sampleCount;
@@ -149,6 +159,8 @@ static void I_MixSounds(int16_t* output, uint32_t frameCount)
 
         float gainL = playingSound.gainL;
         float gainR = playingSound.gainR;
+        float mixGainL = playingSound.mixGainL;
+        float mixGainR = playingSound.mixGainR;
 
         for (uint32_t frame = 0; frame < frameCount && position < end; frame += 1)
         {
@@ -160,8 +172,10 @@ static void I_MixSounds(int16_t* output, uint32_t frameCount)
             int s0 = samples[index] - 128;
             int s1 = (index + 1 < sampleCount ? samples[index + 1] : 128) - 128;
             int16_t sample16 = s0 * 256 + (s1 - s0) * frac / 256;
-            *out++ += (int32_t)(sample16 * gainL);
-            *out++ += (int32_t)(sample16 * gainR);
+            mixGainL += (gainL - mixGainL) * gainSmoothing;
+            mixGainR += (gainR - mixGainR) * gainSmoothing;
+            *out++ += (int32_t)(sample16 * mixGainL);
+            *out++ += (int32_t)(sample16 * mixGainR);
 
             position += step;
         }
@@ -169,7 +183,12 @@ static void I_MixSounds(int16_t* output, uint32_t frameCount)
         if (position >= end)
             playingSounds[i].handle = -1; // Sound finished playing, free the slot
         else
-            playingSounds[i].position = position; // Else update the slot
+        {
+            // Else update the slot
+            playingSounds[i].position = position;
+            playingSounds[i].mixGainL = mixGainL;
+            playingSounds[i].mixGainR = mixGainR;
+        }
     }
 
     for (uint32_t i = 0; i < frameCount * 2; i += 1)
@@ -216,6 +235,7 @@ void I_InitSound(void)
     }
 
     outputRate = device.sampleRate;
+    gainSmoothing = 1 - expf(-1000.0f / (GAIN_SMOOTHING_MS * outputRate));
 
     fprintf(stderr, "I_InitSound: %s backend, device '%s' at %u Hz\n",
         ma_get_backend_name(device.pContext->backend), device.playback.name, outputRate);
@@ -270,6 +290,8 @@ int I_StartSound(int id, int vol, int sep, int pitch, int priority)
         playingSound->position = 0;
         playingSound->step = ((uint64_t)playingSound->sampleRate << 32) / outputRate;
         panVolumeToLR(sep, vol, &playingSound->gainL, &playingSound->gainR);
+        playingSound->mixGainL = playingSound->gainL; // no ramp at the start
+        playingSound->mixGainR = playingSound->gainR;
         // priority is ignored here; it is used in s_sound.c
 
         // Set handle last to avoid callback picking up the new sound before it
