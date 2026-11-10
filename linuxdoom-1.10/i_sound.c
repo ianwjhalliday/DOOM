@@ -122,15 +122,15 @@ uint32_t min(uint32_t a, uint32_t b)
 // Turns s_sound's volume (0-15) and separation (1-255, 128 centered, low
 // values to the left) into a gain for each channel.
 //
-// Perceived loudness follows power, the square of amplitude. The old linear
-// split gave a centered sound 0.5 per side, a quarter of the power each, so
-// it carried half the power of a hard panned sound at 1.0 on one side. A
-// sine/cosine split keeps left^2 + right^2 constant, so a sound is equally
-// loud wherever it sits.
+// Perceived loudness follows power, the square of amplitude. A linear split
+// would give a centered sound 0.5 per side, a quarter of the power each, so
+// half the power of a hard panned sound at 1.0 on one side. The sine/cosine
+// split keeps left^2 + right^2 constant, so a sound is equally loud wherever
+// it sits.
 //
-// The curve is scaled so a centered sound keeps the 0.5 per side it had.
-// Sounds at the sides come out quieter instead, which also takes load off a
-// channel when a crowd stands to one side.
+// The curve is scaled to give a centered sound 0.5 per side, which keeps
+// sounds at the sides below full gain and takes load off a channel when a
+// crowd stands to one side.
 //
 // Chocolate Doom scales sounds by 0.65 to leave headroom for overlapping
 // sounds, at the cost of a quieter game.
@@ -202,7 +202,8 @@ static void I_LimitMix(int16_t* output, const int32_t* mix, uint32_t frameCount)
                 limiterMinGain = gain;
         }
 
-        // The clamp only catches float rounding now.
+        // The gain keeps the peak within the ceiling, so the clamp only
+        // catches float rounding.
         int32_t l = (int32_t)(left * gain);
         int32_t r = (int32_t)(right * gain);
         output[frame * 2] = l < -32768 ? -32768 : l > 32767 ? 32767 : l;
@@ -212,8 +213,8 @@ static void I_LimitMix(int16_t* output, const int32_t* mix, uint32_t frameCount)
 
 // Adds the playing sounds to the music already in output. Sounds sum into an
 // int32 buffer, which the limiter brings back within int16. Summing straight
-// into int16 wrapped on overflow, so a loud peak jumped to the opposite
-// extreme and cracked.
+// into int16 would wrap on overflow, jumping a loud peak to the opposite
+// extreme, which cracks.
 static void I_MixSounds(int16_t* output, uint32_t frameCount)
 {
     int32_t mix[MIXFRAMES * 2];
@@ -245,8 +246,8 @@ static void I_MixSounds(int16_t* output, uint32_t frameCount)
         for (uint32_t frame = 0; frame < frameCount && position < end; frame += 1)
         {
             // Interpolate linearly between the source samples either side of
-            // the position. Before, miniaudio upsampled the 11025 Hz output
-            // with linear interpolation too, so sounds keep their character.
+            // the position, which smooths the steps between the 11025 Hz
+            // samples without the cost of a longer resampling filter.
             uint32_t index = position >> 32;
             int frac = (position >> 16) & 0xffff;
             int s0 = samples[index] - 128;
@@ -375,8 +376,8 @@ void I_SetSfxVolume(int volume) {}
 
 // Free and fading slots have negative handles. s_sound keeps the -1 that a
 // failed I_StartSound returns as a channel's handle, so the functions taking
-// a handle from s_sound check it first. Before, a -1 matched any free slot:
-// I_SoundIsPlaying reported the failed sound as playing.
+// a handle from s_sound check it first. Otherwise a -1 would match a free
+// slot, and I_SoundIsPlaying would report the failed sound as playing.
 static playingsfx_t* I_FindSoundSlot(int handle)
 {
     for (uint32_t i = 0; i < NUMPLAYINGSOUNDS; i += 1)
@@ -983,14 +984,14 @@ static void I_RunSoundTest(const char* name)
 {
     const sndscenario_t* sc = NULL;
 
-    for (int i = 0; i < NUMSCENARIOS; i += 1)
+    for (size_t i = 0; i < NUMSCENARIOS; i += 1)
         if (name && !strcmp(name, scenarios[i].name))
             sc = &scenarios[i];
 
     if (!sc)
     {
         fprintf(stderr, "-sndtest scenarios:\n");
-        for (int i = 0; i < NUMSCENARIOS; i += 1)
+        for (size_t i = 0; i < NUMSCENARIOS; i += 1)
             fprintf(stderr, "  %-8s %s\n", scenarios[i].name, scenarios[i].about);
         exit(1);
     }
