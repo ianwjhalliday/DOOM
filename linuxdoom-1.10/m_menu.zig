@@ -16,6 +16,7 @@ const G_SaveGame = g_game.G_SaveGame;
 const G_ScreenShot = g_game.G_ScreenShot;
 const hu_stuff = @import("hu_stuff.zig");
 const HU_FONTSIZE = hu_stuff.HU_FONTSIZE;
+const HU_FONTSTART = hu_stuff.HU_FONTSTART;
 const i_system = @import("i_system.zig");
 const I_GetTime = i_system.I_GetTime;
 const I_Quit = i_system.I_Quit;
@@ -1092,7 +1093,7 @@ fn M_StringWidth(string: [*:0]const u8) u16 {
     var w: u16 = 0;
 
     for (mem.span(string)) |ch| {
-        const fc = @as(i32, std.ascii.toUpper(ch)) - c.HU_FONTSTART;
+        const fc = @as(i32, std.ascii.toUpper(ch)) - HU_FONTSTART;
         w +=
             if (fc < 0 or fc >= HU_FONTSIZE)
                 4
@@ -1136,7 +1137,7 @@ fn M_WriteText(x: u16, y: u16, string: [*:0]const u8) void {
             continue;
         }
 
-        const fch = @as(i32, std.ascii.toUpper(ch)) - c.HU_FONTSTART;
+        const fch = @as(i32, std.ascii.toUpper(ch)) - HU_FONTSTART;
         if (fch < 0 or fch >= HU_FONTSIZE) {
             cx += 4;
             continue;
@@ -1269,7 +1270,7 @@ pub fn M_Responder(ev: *Event) bool {
 
           else => {
             ch = @as(c_int, std.ascii.toUpper(@intCast(ch)));
-            if (ch != 32 and (ch-c.HU_FONTSTART < 0 or ch-c.HU_FONTSTART >= HU_FONTSIZE)) {
+            if (ch != 32 and (ch-HU_FONTSTART < 0 or ch-HU_FONTSTART >= HU_FONTSIZE)) {
                 // do nothing but eat the event still
             } else if (ch >= 32 and ch <= 127 and
                 saveCharIndex < SAVESTRINGSIZE-1 and

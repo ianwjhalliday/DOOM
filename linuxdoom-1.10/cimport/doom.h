@@ -8,7 +8,6 @@
 #include "doomdef.h"
 #include "doomstat.h"
 #include "doomtype.h"
-#include "hu_stuff.h"
 #include "info.h"
 #include "m_bbox.h"
 #include "p_local.h"
