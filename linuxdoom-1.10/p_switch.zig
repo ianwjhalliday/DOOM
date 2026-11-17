@@ -160,7 +160,7 @@ pub fn P_ChangeSwitchTexture(line: *c.line_t, useAgain: bool) void {
         // BUG: Vanilla plays the sound at buttonlist[0]'s origin, not this
         // line's sector. It is usually null (full volume, unpositioned) or a
         // stale sector from an earlier button.
-        s_sound.S_StartSound_Zig(@ptrCast(buttonlist[0].soundorg), sound);
+        s_sound.S_StartSound(@ptrCast(buttonlist[0].soundorg), sound);
 
         part.tex.* = @intCast(switchlist[i ^ 1]);
 

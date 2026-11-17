@@ -57,13 +57,13 @@ pub fn T_MoveCeiling(ceil: *Ceiling) callconv(.c) void {
             const res = p_floor.T_MovePlane(ceil.sector, ceil.speed, ceil.topheight, c.false, .Ceiling, .Up);
 
             if (@mod(p_tick.leveltime, 8) == 0 and ceil.type != .silentCrushAndRaise) {
-                s_sound.S_StartSound_Zig(@ptrCast(&ceil.sector.soundorg), .stnmov);
+                s_sound.S_StartSound(@ptrCast(&ceil.sector.soundorg), .stnmov);
             }
 
             if (res == .PastDest) pastdest: switch (ceil.type) {
                 .raiseToHighest => P_RemoveActiveCeiling(ceil),
                 .silentCrushAndRaise => {
-                    s_sound.S_StartSound_Zig(@ptrCast(&ceil.sector.soundorg), .pstop);
+                    s_sound.S_StartSound(@ptrCast(&ceil.sector.soundorg), .pstop);
                     continue :pastdest .crushAndRaise;
                 },
                 .fastCrushAndRaise, .crushAndRaise => ceil.direction = .Down,
@@ -74,12 +74,12 @@ pub fn T_MoveCeiling(ceil: *Ceiling) callconv(.c) void {
             const res = p_floor.T_MovePlane(ceil.sector, ceil.speed, ceil.bottomheight, ceil.crush, .Ceiling, .Down);
 
             if (@mod(p_tick.leveltime, 8) == 0 and ceil.type != .silentCrushAndRaise) {
-                s_sound.S_StartSound_Zig(@ptrCast(&ceil.sector.soundorg), .stnmov);
+                s_sound.S_StartSound(@ptrCast(&ceil.sector.soundorg), .stnmov);
             }
 
             if (res == .PastDest) pastdest: switch (ceil.type) {
                 .silentCrushAndRaise => {
-                    s_sound.S_StartSound_Zig(@ptrCast(&ceil.sector.soundorg), .pstop);
+                    s_sound.S_StartSound(@ptrCast(&ceil.sector.soundorg), .pstop);
                     continue :pastdest .crushAndRaise;
                 },
                 .crushAndRaise => {

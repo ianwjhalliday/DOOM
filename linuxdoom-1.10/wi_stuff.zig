@@ -18,8 +18,7 @@ const M_Random = m_random.M_Random;
 const m_swap = @import("m_swap.zig");
 const SHORT = m_swap.SHORT;
 const s_sound = @import("s_sound.zig");
-const S_ChangeMusic = s_sound.S_ChangeMusicEnum;
-const S_StartSound = s_sound.S_StartSound_Zig;
+const S_StartSound = s_sound.S_StartSound;
 const v_video = @import("v_video.zig");
 const V_DrawPatch = v_video.V_DrawPatchSigned;
 const w_wad = @import("w_wad.zig");
@@ -1320,9 +1319,9 @@ pub fn WI_Ticker() void {
     if (bcnt == 1) {
         // intermission music
         if (doomstat.gamemode == .Commercial) {
-            S_ChangeMusic(.dm2int, true);
+            s_sound.S_ChangeMusic(.dm2int, true);
         } else {
-            S_ChangeMusic(.inter, true);
+            s_sound.S_ChangeMusic(.inter, true);
         }
     }
 

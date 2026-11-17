@@ -62,7 +62,7 @@ comptime {
 fn setPlatStatus(plat: *Plat, count: c_int, status: PlatStatus, sfx: Sfx) void {
     plat.count = count;
     plat.status = status;
-    s_sound.S_StartSound_Zig(@ptrCast(&plat.sector.soundorg), sfx);
+    s_sound.S_StartSound(@ptrCast(&plat.sector.soundorg), sfx);
 }
 
 pub fn T_PlatRaise(plat: *Plat) callconv(.c) void {
@@ -72,7 +72,7 @@ pub fn T_PlatRaise(plat: *Plat) callconv(.c) void {
 
             if (plat.type == .raiseAndChange or plat.type == .raiseToNearestAndChange) {
                 if (@mod(p_tick.leveltime, 8) == 0) {
-                    s_sound.S_StartSound_Zig(@ptrCast(&plat.sector.soundorg), .stnmov);
+                    s_sound.S_StartSound(@ptrCast(&plat.sector.soundorg), .stnmov);
                 }
             }
 
@@ -130,7 +130,7 @@ fn initPlat(plat: *Plat, init: PlatInit) void {
     plat.high = init.high;
     plat.wait = init.wait;
     plat.status = init.status;
-    s_sound.S_StartSound_Zig(@ptrCast(&plat.sector.soundorg), init.sfx);
+    s_sound.S_StartSound(@ptrCast(&plat.sector.soundorg), init.sfx);
 }
 
 pub fn EV_DoPlat(line: *c.line_t, plattype: PlatType, amount: c_int) bool {

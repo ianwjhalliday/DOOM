@@ -47,7 +47,7 @@ const p_switch = @import("p_switch.zig");
 const p_tick = @import("p_tick.zig");
 const r_sky = @import("r_sky.zig");
 const s_sound = @import("s_sound.zig");
-const S_StartSound = s_sound.S_StartSound_Zig;
+const S_StartSound = s_sound.S_StartSound;
 
 var tmbbox: BBox = undefined;
 var tmthing: *MObj = undefined;

@@ -9,8 +9,6 @@ const ST_Drawer = @import("st_stuff.zig").ST_Drawer;
 extern fn NetUpdate() void;
 
 extern fn G_Ticker() void;
-extern fn I_UpdateSound() void;
-extern fn I_SubmitSound() void;
 
 const std = @import("std");
 const fmt = std.fmt;
@@ -372,9 +370,6 @@ fn D_DoomLoop() noreturn {
 
         // Update display, next frame, with current state.
         D_Display();
-
-        I_UpdateSound();
-        I_SubmitSound();
     }
 }
 

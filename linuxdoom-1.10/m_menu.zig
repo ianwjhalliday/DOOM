@@ -30,7 +30,7 @@ const SHORT = m_swap.SHORT;
 const s_sound = @import("s_sound.zig");
 const S_SetMusicVolume = s_sound.S_SetMusicVolume;
 const S_SetSfxVolume = s_sound.S_SetSfxVolume;
-const S_StartSound = s_sound.S_StartSound_Zig;
+const S_StartSound = s_sound.S_StartSound;
 const v_video = @import("v_video.zig");
 const W_CacheLumpName = @import("w_wad.zig").W_CacheLumpNameZig;
 

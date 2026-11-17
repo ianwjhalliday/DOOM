@@ -26,6 +26,11 @@ const cht_GetParam = m_cheat.cht_GetParam;
 
 const M_Random = @import("m_random.zig").M_Random;
 
+const s_sound = @import("s_sound.zig");
+
+const sounds = @import("sounds.zig");
+const Music = sounds.Music;
+
 const st_lib = @import("st_lib.zig");
 const StNumber = st_lib.StNumber;
 const StPercent = st_lib.StPercent;
@@ -477,24 +482,26 @@ pub fn ST_Responder(ev: *const Event) bool {
         plyr.message = d_strings.text.STSTR_MUS;
         cht_GetParam(&cheat_mus, &buf);
 
+        const e = @as(c_int, buf[0]) - '0'; // episode, or tens digit for doom 2
+        const m = @as(c_int, buf[1]) - '0'; // map, or ones digit for doom 2
         if (doomstat.gamemode == .Commercial)
         {
-          const musnum = c.mus_runnin + @as(c_int, buf[0]-'0')*10 + buf[1]-'0' - 1;
-
-          if ((@as(c_int, buf[0]-'0')*10 + buf[1]-'0') > 35) {
+          const musnum = 10 * e + m - 1;
+          if (e < 0 or e > 9 or m < 0 or m > 9 or musnum < 0 or musnum > 34) {
             plyr.message = d_strings.text.STSTR_NOMUS;
           } else {
-            c.S_ChangeMusic(musnum, 1);
+            const music = Music.runnin.offset(musnum);
+            s_sound.S_ChangeMusic(music, true);
           }
         }
         else
         {
-          const musnum = c.mus_e1m1 + @as(c_int, buf[0]-'1')*9 + (buf[1]-'1');
-
-          if ((@as(c_int, buf[0]-'1')*9 + buf[1]-'1') > 31) {
+          const musnum = 9 * (e - 1) + m - 1;
+          if (e < 1 or e > 4 or m < 1 or m > 9 or musnum > 31) {
             plyr.message = d_strings.text.STSTR_NOMUS;
           } else {
-            c.S_ChangeMusic(musnum, 1);
+            const music = Music.e1m1.offset(musnum);
+            s_sound.S_ChangeMusic(music, true);
           }
         }
       }

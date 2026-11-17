@@ -52,7 +52,6 @@ const p_switch = @import("p_switch.zig");
 const p_tick = @import("p_tick.zig");
 const s_sound = @import("s_sound.zig");
 const sounds = @import("sounds.zig");
-const sfxOffset = sounds.sfxOffset;
 const Sfx = sounds.Sfx;
 
 //
@@ -442,16 +441,16 @@ pub export fn A_Look(actor: *MObj) void {
     // go into chase state
     if (actor.info.seesound != .None) {
         const sound = switch (actor.info.seesound) {
-            .posit1, .posit2, .posit3 => sfxOffset(Sfx.posit1, @mod(P_Random(), 3)),
-            .bgsit1, .bgsit2 => sfxOffset(Sfx.bgsit1, @mod(P_Random(), 2)),
+            .posit1, .posit2, .posit3 => Sfx.posit1.offset(@mod(P_Random(), 3)),
+            .bgsit1, .bgsit2 => Sfx.bgsit1.offset(@mod(P_Random(), 2)),
             else => actor.info.seesound,
         };
 
         if (actor.type == .SPIDER or actor.type == .CYBORG) {
             // full volume
-            s_sound.S_StartSound_Zig(null, sound);
+            s_sound.S_StartSound(null, sound);
         } else {
-            s_sound.S_StartSound_Zig(actor, sound);
+            s_sound.S_StartSound(actor, sound);
         }
     }
 
@@ -510,7 +509,7 @@ pub export fn A_Chase(actor: *MObj) void {
     // check for melee attack
     if (actor.info.meleestate != .NULL and P_CheckMeleeRange(actor)) {
         if (actor.info.attacksound != .None) {
-            s_sound.S_StartSound_Zig(actor, actor.info.attacksound);
+            s_sound.S_StartSound(actor, actor.info.attacksound);
         }
 
         _ = p_mobj.P_SetMobjState(actor, actor.info.meleestate);
@@ -544,7 +543,7 @@ pub export fn A_Chase(actor: *MObj) void {
 
     // make active sound
     if (actor.info.activesound != .None and P_Random() < 3) {
-        s_sound.S_StartSound_Zig(actor, actor.info.activesound);
+        s_sound.S_StartSound(actor, actor.info.activesound);
     }
 }
 
@@ -570,7 +569,7 @@ pub export fn A_PosAttack(actor: *MObj) void {
     var angle = actor.angle;
     const slope = p_map.P_AimLineAttack(actor, angle, c.MISSILERANGE);
 
-    s_sound.S_StartSound_Zig(actor, .pistol);
+    s_sound.S_StartSound(actor, .pistol);
     const spread = (P_Random() - P_Random()) << 20;
     angle +%= @bitCast(spread);
     const damage = (@mod(P_Random(), 5) + 1) * 3;
@@ -582,7 +581,7 @@ pub export fn A_SPosAttack(actor: *MObj) void {
         return;
     }
 
-    s_sound.S_StartSound_Zig(actor, .shotgn);
+    s_sound.S_StartSound(actor, .shotgn);
     A_FaceTarget(actor);
     const bangle = actor.angle;
     const slope = p_map.P_AimLineAttack(actor, bangle, c.MISSILERANGE);
@@ -600,7 +599,7 @@ pub export fn A_CPosAttack(actor: *MObj) void {
         return;
     }
 
-    s_sound.S_StartSound_Zig(actor, .shotgn);
+    s_sound.S_StartSound(actor, .shotgn);
     A_FaceTarget(actor);
     const bangle = actor.angle;
     const slope = p_map.P_AimLineAttack(actor, bangle, c.MISSILERANGE);
@@ -656,7 +655,7 @@ pub export fn A_TroopAttack(actor: *MObj) void {
 
     A_FaceTarget(actor);
     if (P_CheckMeleeRange(actor)) {
-        s_sound.S_StartSound_Zig(actor, .claw);
+        s_sound.S_StartSound(actor, .claw);
         const damage = (@mod(P_Random(), 8) + 1) * 3;
         p_inter.P_DamageMobj(target, actor, actor, damage);
         return;
@@ -701,7 +700,7 @@ pub export fn A_BruisAttack(actor: *MObj) void {
     const target = actor.target orelse return;
 
     if (P_CheckMeleeRange(actor)) {
-        s_sound.S_StartSound_Zig(actor, .claw);
+        s_sound.S_StartSound(actor, .claw);
         const damage = (@mod(P_Random(), 8) + 1) * 10;
 
         p_inter.P_DamageMobj(target, actor, actor, damage);
@@ -790,7 +789,7 @@ pub export fn A_SkelWhoosh(actor: *MObj) void {
     }
 
     A_FaceTarget(actor);
-    s_sound.S_StartSound_Zig(actor, .skeswg);
+    s_sound.S_StartSound(actor, .skeswg);
 }
 
 pub export fn A_SkelFist(actor: *MObj) void {
@@ -800,7 +799,7 @@ pub export fn A_SkelFist(actor: *MObj) void {
 
     if (P_CheckMeleeRange(actor)) {
         const damage = (@mod(P_Random(), 10) + 1) * 6;
-        s_sound.S_StartSound_Zig(actor, .skepch);
+        s_sound.S_StartSound(actor, .skepch);
         p_inter.P_DamageMobj(target, actor, actor, damage);
     }
 }
@@ -873,7 +872,7 @@ pub export fn A_VileChase(actor: *MObj) void {
                     actor.target = temp;
 
                     _ = p_mobj.P_SetMobjState(actor, .VILE_HEAL1);
-                    s_sound.S_StartSound_Zig(corpsehit, .slop);
+                    s_sound.S_StartSound(corpsehit, .slop);
                     const info = corpsehit.info;
 
                     // BUG: crushed corpses (gibs) have height and radius 0,
@@ -896,16 +895,16 @@ pub export fn A_VileChase(actor: *MObj) void {
 }
 
 pub export fn A_VileStart(actor: *MObj) void {
-    s_sound.S_StartSound_Zig(actor, .vilatk);
+    s_sound.S_StartSound(actor, .vilatk);
 }
 
 pub export fn A_StartFire(actor: *MObj) void {
-    s_sound.S_StartSound_Zig(actor, .flamst);
+    s_sound.S_StartSound(actor, .flamst);
     A_Fire(actor);
 }
 
 pub export fn A_FireCrackle(actor: *MObj) void {
-    s_sound.S_StartSound_Zig(actor, .flame);
+    s_sound.S_StartSound(actor, .flame);
     A_Fire(actor);
 }
 
@@ -951,7 +950,7 @@ pub export fn A_VileAttack(actor: *MObj) void {
         return;
     }
 
-    s_sound.S_StartSound_Zig(actor, .barexp);
+    s_sound.S_StartSound(actor, .barexp);
     p_inter.P_DamageMobj(target, actor, actor, 20);
     target.momz = @divTrunc(1000 * FRACUNIT, target.info.mass);
 
@@ -967,7 +966,7 @@ pub export fn A_VileAttack(actor: *MObj) void {
 
 pub export fn A_FatRaise(actor: *MObj) void {
     A_FaceTarget(actor);
-    s_sound.S_StartSound_Zig(actor, .manatk);
+    s_sound.S_StartSound(actor, .manatk);
 }
 
 /// Fire a mancubus missile at target, turned from its aim by spread.
@@ -1022,7 +1021,7 @@ pub export fn A_SkullAttack(actor: *MObj) void {
 
     actor.flags |= MF_SKULLFLY;
 
-    s_sound.S_StartSound_Zig(actor, actor.info.attacksound);
+    s_sound.S_StartSound(actor, actor.info.attacksound);
     A_FaceTarget(actor);
 
     const fine = actor.angle >> ANGLETOFINESHIFT;
@@ -1087,27 +1086,24 @@ pub export fn A_PainDie(actor: *MObj) void {
 pub export fn A_Scream(actor: *MObj) void {
     const sound = switch (actor.info.deathsound) {
         .None => return,
-        .podth1, .podth2, .podth3 => sfxOffset(.podth1, @mod(P_Random(), 3)),
-        .bgdth1, .bgdth2 => sfxOffset(.bgdth1, @mod(P_Random(), 2)),
+        .podth1, .podth2, .podth3 => Sfx.podth1.offset(@mod(P_Random(), 3)),
+        .bgdth1, .bgdth2 => Sfx.bgdth1.offset(@mod(P_Random(), 2)),
         else => actor.info.deathsound,
     };
-
-    // Check for bosses.
-    if (actor.type == .SPIDER or actor.type == .CYBORG) {
-        // full volume
-        s_sound.S_StartSound_Zig(null, sound);
-    } else {
-        s_sound.S_StartSound_Zig(actor, sound);
-    }
+    const origin = switch (actor.type) {
+        .SPIDER, .CYBORG => null, // Bosses at full volume (no relative origin)
+        else => actor,
+    };
+    s_sound.S_StartSound(origin, sound);
 }
 
 pub export fn A_XScream(actor: *MObj) void {
-    s_sound.S_StartSound_Zig(actor, .slop);
+    s_sound.S_StartSound(actor, .slop);
 }
 
 pub export fn A_Pain(actor: *MObj) void {
     if (actor.info.painsound != .None) {
-        s_sound.S_StartSound_Zig(actor, actor.info.painsound);
+        s_sound.S_StartSound(actor, actor.info.painsound);
     }
 }
 
@@ -1179,30 +1175,30 @@ pub export fn A_BossDeath(actor: *MObj) void {
 }
 
 pub export fn A_Hoof(actor: *MObj) void {
-    s_sound.S_StartSound_Zig(actor, .hoof);
+    s_sound.S_StartSound(actor, .hoof);
     A_Chase(actor);
 }
 
 pub export fn A_Metal(actor: *MObj) void {
-    s_sound.S_StartSound_Zig(actor, .metal);
+    s_sound.S_StartSound(actor, .metal);
     A_Chase(actor);
 }
 
 pub export fn A_BabyMetal(actor: *MObj) void {
-    s_sound.S_StartSound_Zig(actor, .bspwlk);
+    s_sound.S_StartSound(actor, .bspwlk);
     A_Chase(actor);
 }
 
 pub export fn A_OpenShotgun2(player: *Player, _: *PspDef) void {
-    s_sound.S_StartSound_Zig(player.mo, .dbopn);
+    s_sound.S_StartSound(player.mo, .dbopn);
 }
 
 pub export fn A_LoadShotgun2(player: *Player, _: *PspDef) void {
-    s_sound.S_StartSound_Zig(player.mo, .dbload);
+    s_sound.S_StartSound(player.mo, .dbload);
 }
 
 pub export fn A_CloseShotgun2(player: *Player, psp: *PspDef) void {
-    s_sound.S_StartSound_Zig(player.mo, .dbcls);
+    s_sound.S_StartSound(player.mo, .dbcls);
     p_pspr.A_ReFire(player, psp);
 }
 
@@ -1222,11 +1218,11 @@ pub export fn A_BrainAwake(_: *MObj) void {
         }
     }
 
-    s_sound.S_StartSound_Zig(null, .bossit);
+    s_sound.S_StartSound(null, .bossit);
 }
 
 pub export fn A_BrainPain(_: *MObj) void {
-    s_sound.S_StartSound_Zig(null, .bospn);
+    s_sound.S_StartSound(null, .bospn);
 }
 
 pub export fn A_BrainScream(mo: *MObj) void {
@@ -1246,7 +1242,7 @@ pub export fn A_BrainScream(mo: *MObj) void {
         }
     }
 
-    s_sound.S_StartSound_Zig(null, .bosdth);
+    s_sound.S_StartSound(null, .bosdth);
 }
 
 pub export fn A_BrainExplode(mo: *MObj) void {
@@ -1287,11 +1283,11 @@ pub export fn A_BrainSpit(mo: *MObj) void {
     newmobj.target = target;
     newmobj.reactiontime = @intCast(@divTrunc(@divTrunc(target.y - mo.y, newmobj.momy), newmobj.state.?.tics));
 
-    s_sound.S_StartSound_Zig(null, .bospit);
+    s_sound.S_StartSound(null, .bospit);
 }
 
 pub export fn A_SpawnSound(mo: *MObj) void {
-    s_sound.S_StartSound_Zig(mo, .boscub);
+    s_sound.S_StartSound(mo, .boscub);
     A_SpawnFly(mo);
 }
 
@@ -1307,7 +1303,7 @@ pub export fn A_SpawnFly(mo: *MObj) void {
 
     // First spawn teleport fog.
     const fog = p_mobj.P_SpawnMobj(target.x, target.y, target.z, .SPAWNFIRE);
-    s_sound.S_StartSound_Zig(fog, .telept);
+    s_sound.S_StartSound(fog, .telept);
 
     // Randomly select monster to spawn
     const r = P_Random();
@@ -1356,5 +1352,5 @@ pub export fn A_PlayerScream(mo: *MObj) void {
     else
         .pldeth;
 
-    s_sound.S_StartSound_Zig(mo, sound);
+    s_sound.S_StartSound(mo, sound);
 }

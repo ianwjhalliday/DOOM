@@ -19,9 +19,9 @@ const SHORT = m_swap.SHORT;
 const sounds = @import("sounds.zig");
 const Sfx = sounds.Sfx;
 const s_sound = @import("s_sound.zig");
-const S_ChangeMusicEnum = s_sound.S_ChangeMusicEnum;
+const S_ChangeMusic = s_sound.S_ChangeMusic;
 const S_StartMusic = s_sound.S_StartMusic;
-const S_StartSound = s_sound.S_StartSound_Zig;
+const S_StartSound = s_sound.S_StartSound;
 const v_video = @import("v_video.zig");
 const V_DrawPatch = v_video.c.V_DrawPatch;
 const V_DrawPatchFlipped = v_video.V_DrawPatchFlipped;
@@ -65,7 +65,7 @@ pub fn F_StartFinale() void {
         .Shareware,
         .Registered,
         .Retail => {
-            S_ChangeMusicEnum(.victor, true);
+            S_ChangeMusic(.victor, true);
 
             switch (g_game.gameepisode) {
                 1 => {
@@ -90,7 +90,7 @@ pub fn F_StartFinale() void {
 
         // DOOM II and missions packs with E1, M34
         .Commercial => {
-            S_ChangeMusicEnum(.read_m, true);
+            S_ChangeMusic(.read_m, true);
 
             switch (g_game.gamemap) {
                 6 => {
@@ -122,7 +122,7 @@ pub fn F_StartFinale() void {
         },
 
         .Indetermined => {
-            S_ChangeMusicEnum(.read_m, true);
+            S_ChangeMusic(.read_m, true);
             finaleflat = "F_SKY1"; // Not used anywhere else.
             finaletext = d_strings.text.C1TEXT;  // FIXME - other text, music?
         }
@@ -284,7 +284,7 @@ fn F_StartCast() void {
     castframes = 0;
     castonmelee = false;
     castattacking = false;
-    S_ChangeMusicEnum(.evil, true);
+    S_ChangeMusic(.evil, true);
 }
 
 

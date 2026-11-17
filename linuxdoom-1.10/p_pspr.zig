@@ -92,7 +92,7 @@ fn P_BringUpWeapon(player: *Player) void {
     }
 
     if (player.pendingweapon == .Chainsaw) {
-        s_sound.S_StartSound_Zig(player.mo, .sawup);
+        s_sound.S_StartSound(player.mo, .sawup);
     }
 
     const newstate = d_items.weaponInfo(player.pendingweapon).upstate;
@@ -168,7 +168,7 @@ pub export fn A_WeaponReady(player: *Player, psp: *PspDef) void {
     }
 
     if (player.readyweapon == .Chainsaw and psp.state == StateNum.SAW.state()) {
-        s_sound.S_StartSound_Zig(player.mo, .sawidl);
+        s_sound.S_StartSound(player.mo, .sawidl);
     }
 
     // check the change
@@ -276,7 +276,7 @@ pub export fn A_Punch(player: *Player, _: *PspDef) void {
 
     // turn to face target
     if (p_map.linetarget) |linetarget| {
-        s_sound.S_StartSound_Zig(player.mo, .punch);
+        s_sound.S_StartSound(player.mo, .punch);
         player.mo.?.angle = c.R_PointToAngle2(player.mo.?.x, player.mo.?.y, linetarget.x, linetarget.y);
     }
 }
@@ -291,11 +291,11 @@ pub export fn A_Saw(player: *Player, _: *PspDef) void {
     p_map.P_LineAttack(player.mo.?, angle, c.MELEERANGE + 1, slope, damage);
 
     const linetarget = p_map.linetarget orelse {
-        s_sound.S_StartSound_Zig(player.mo, .sawful);
+        s_sound.S_StartSound(player.mo, .sawful);
         return;
     };
 
-    s_sound.S_StartSound_Zig(player.mo, .sawhit);
+    s_sound.S_StartSound(player.mo, .sawhit);
 
     // turn to face target
     const newangle = c.R_PointToAngle2(player.mo.?.x, player.mo.?.y, linetarget.x, linetarget.y);
@@ -368,7 +368,7 @@ fn P_GunShot(mo: *MObj, accurate: bool) void {
 }
 
 pub export fn A_FirePistol(player: *Player, _: *PspDef) void {
-    s_sound.S_StartSound_Zig(player.mo, .pistol);
+    s_sound.S_StartSound(player.mo, .pistol);
     _ = p_mobj.P_SetMobjState(player.mo.?, .PLAY_ATK2);
 
     player.readyAmmo().* -= 1;
@@ -380,7 +380,7 @@ pub export fn A_FirePistol(player: *Player, _: *PspDef) void {
 }
 
 pub export fn A_FireShotgun(player: *Player, _: *PspDef) void {
-    s_sound.S_StartSound_Zig(player.mo, .shotgn);
+    s_sound.S_StartSound(player.mo, .shotgn);
     _ = p_mobj.P_SetMobjState(player.mo.?, .PLAY_ATK2);
 
     player.readyAmmo().* -= 1;
@@ -395,7 +395,7 @@ pub export fn A_FireShotgun(player: *Player, _: *PspDef) void {
 }
 
 pub export fn A_FireShotgun2(player: *Player, _: *PspDef) void {
-    s_sound.S_StartSound_Zig(player.mo, .dshtgn);
+    s_sound.S_StartSound(player.mo, .dshtgn);
     _ = p_mobj.P_SetMobjState(player.mo.?, .PLAY_ATK2);
 
     player.readyAmmo().* -= 2;
@@ -415,7 +415,7 @@ pub export fn A_FireShotgun2(player: *Player, _: *PspDef) void {
 }
 
 pub export fn A_FireCGun(player: *Player, psp: *PspDef) void {
-    s_sound.S_StartSound_Zig(player.mo, .pistol);
+    s_sound.S_StartSound(player.mo, .pistol);
 
     if (player.readyAmmo().* == 0) {
         return;
@@ -472,7 +472,7 @@ pub export fn A_BFGSpray(mo: *MObj) void {
 }
 
 pub export fn A_BFGsound(player: *Player, _: *PspDef) void {
-    s_sound.S_StartSound_Zig(player.mo, .bfg);
+    s_sound.S_StartSound(player.mo, .bfg);
 }
 
 /// Called at start of level for each player.

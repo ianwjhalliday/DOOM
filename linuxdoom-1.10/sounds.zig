@@ -3,24 +3,18 @@ const std = @import("std");
 //
 // SoundFX struct.
 //
-pub const SfxInfo = extern struct {
+pub const SfxInfo = struct {
     // up to 6-character name
     name: [*:0]const u8,
 
     // Sfx singularity (only one at a time)
-    singularity: c_int,
+    singularity: bool,
 
     // Sfx priority
     priority: c_int,
 
     // referenced sound if a link
-    //link: ?*SfxInfo,
-    // TODO: Would like to use ?*SfxInfo and self link but initialization
-    // does not work due to erroneous "error: dependency loop detected".
-    // See https://github.com/ziglang/zig/issues/131
-    // Instead for now we put in the offset. Could just use the offset
-    // once all code using this struct is zig.
-    link: usize,
+    link: ?Sfx,
 
     // pitch if a link
     pitch: c_int,
@@ -46,7 +40,7 @@ pub const SfxInfo = extern struct {
 //
 // MusicInfo struct.
 //
-pub const MusicInfo = extern struct {
+pub const MusicInfo = struct {
     // up to 6-character name
     name: [*:0]const u8,
 
@@ -60,7 +54,7 @@ pub const MusicInfo = extern struct {
     handle: c_int,
 };
 
-pub export var S_music: [raw_music.len]MusicInfo = blk: {
+pub var S_music: [raw_music.len]MusicInfo = blk: {
     var result: [raw_music.len]MusicInfo = undefined;
 
     for (raw_music, 0..) |raw, i| {
@@ -75,21 +69,15 @@ pub export var S_music: [raw_music.len]MusicInfo = blk: {
     break :blk result;
 };
 
-pub export var S_sfx: [raw_sfx.len]SfxInfo = blk: {
+pub var S_sfx: [raw_sfx.len]SfxInfo = blk: {
     var result: [raw_sfx.len]SfxInfo = undefined;
 
     for (raw_sfx, 0..) |raw, i| {
-        const link = if (raw[3] != null) for (raw_sfx, 0..) |r, j| {
-            if (std.mem.eql(u8, r[0], raw[3].?)) {
-                break j;
-            }
-        } else unreachable else 0; //null;
-
         result[i] = .{
             .name = raw[0],
-            .singularity = @intFromBool(raw[1]),
+            .singularity = raw[1],
             .priority = raw[2],
-            .link = link,
+            .link = if (raw[3]) |name| std.meta.stringToEnum(Sfx, name).? else null,
             .pitch = raw[4],
             .volume = raw[5],
             .data = null,
@@ -106,7 +94,7 @@ pub export var S_sfx: [raw_sfx.len]SfxInfo = blk: {
 // Identifiers for all music in game.
 //
 
-pub const Music = enum(c_int) {
+pub const Music = enum(u8) {
     None,
     e1m1,
     e1m2,
@@ -175,7 +163,15 @@ pub const Music = enum(c_int) {
     read_m,
     dm2ttl,
     dm2int,
-    NUMMUSIC
+    NUMMUSIC,
+
+    pub fn info(m: Music) *MusicInfo {
+        return &S_music[@backingInt(m)];
+    }
+
+    pub fn offset(base: Music, n: c_int) Music {
+        return @fromBackingInt(@intCast(@backingInt(base) + n));
+    }
 };
 
 //
@@ -292,12 +288,16 @@ pub const Sfx = enum {
     skesit,
     skeatk,
     radio,
-    NUMSFX
-};
+    NUMSFX,
 
-pub fn sfxOffset(base: Sfx, n: c_int) Sfx {
-    return @fromBackingInt(@intCast(@backingInt(base) + n));
-}
+    pub fn info(s: Sfx) *SfxInfo {
+        return &S_sfx[@backingInt(s)];
+    }
+
+    pub fn offset(base: Sfx, n: c_int) Sfx {
+        return @fromBackingInt(@intCast(@backingInt(base) + n));
+    }
+};
 
 // NOTE: CONSIDER: Can generate the enums from the raw_music and raw_sfx
 // tables. However, the LSP currently cannot figure out the enums when they

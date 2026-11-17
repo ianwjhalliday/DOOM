@@ -95,7 +95,7 @@ const P_Ticker = p_tick.P_Ticker;
 const r_sky = @import("r_sky.zig");
 
 const s_sound = @import("s_sound.zig");
-const S_StartSound = s_sound.S_StartSound_Zig;
+const S_StartSound = s_sound.S_StartSound;
 const S_PauseSound = s_sound.S_PauseSound;
 const S_ResumeSound = s_sound.S_ResumeSound;
 

@@ -5,7 +5,8 @@ pub fn build(b: *std.Build) void {
     const optimize = b.standardOptimizeOption(.{});
 
     const c_files = [_][]const u8{
-        "i_sound.c",
+        "tsf.c",
+        "i_sound_device.c",
         "r_bsp.c",
         "r_data.c",
         "r_draw.c",

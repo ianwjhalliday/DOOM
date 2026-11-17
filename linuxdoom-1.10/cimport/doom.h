@@ -9,7 +9,6 @@
 #include "doomstat.h"
 #include "doomtype.h"
 #include "hu_stuff.h"
-#include "i_sound.h"
 #include "info.h"
 #include "m_bbox.h"
 #include "p_local.h"
@@ -21,8 +20,6 @@
 #include "r_main.h"
 #include "r_state.h"
 #include "r_things.h"
-#include "s_sound.h"
-#include "sounds.h"
 #include "tables.h"
 #include "v_video.h"
 

@@ -507,7 +507,7 @@ pub fn P_UpdateSpecials() void {
             // origin it points to. The sound code reads the origin's x and y from
             // whatever follows that field in buttonlist, so the pop is positioned
             // at garbage coordinates and is sometimes too far away to hear.
-            s_sound.S_StartSound_Zig(@ptrCast(&button.soundorg), .swtchn);
+            s_sound.S_StartSound(@ptrCast(&button.soundorg), .swtchn);
             button.* = .{};
         }
     };

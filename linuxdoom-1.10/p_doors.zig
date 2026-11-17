@@ -68,7 +68,7 @@ const Lock = struct {
 
 fn setDoorDirection(door: *Door, dir: DoorDirection, sfx: Sfx) void {
     door.direction = dir;
-    s_sound.S_StartSound_Zig(@ptrCast(&door.sector.soundorg), sfx);
+    s_sound.S_StartSound(@ptrCast(&door.sector.soundorg), sfx);
 }
 
 fn removeDoor(door: *Door) void {
@@ -105,7 +105,7 @@ pub fn T_VerticalDoor(door: *Door) callconv(.c) void {
                 .blazeRaise, .blazeClose => {
                     removeDoor(door);
                     // BUG: Vanilla plays bdcls again on landing, after the one at close start.
-                    s_sound.S_StartSound_Zig(@ptrCast(&door.sector.soundorg), .bdcls);
+                    s_sound.S_StartSound(@ptrCast(&door.sector.soundorg), .bdcls);
                 },
                 .normal, .close => removeDoor(door),
                 .close30ThenOpen => waitAtTop(door, 35 * 30),
@@ -130,7 +130,7 @@ pub fn T_VerticalDoor(door: *Door) callconv(.c) void {
 fn checkLock(player: *Player, lock: Lock) bool {
     if (player.hasCard(lock.card) or player.hasCard(lock.skull)) return true;
     player.message = lock.message;
-    s_sound.S_StartSound_Zig(null, .oof);
+    s_sound.S_StartSound(null, .oof);
     return false;
 }
 
@@ -187,7 +187,7 @@ pub fn EV_DoDoor(line: *c.line_t, doortype: DoorType) bool {
         door.direction = direction;
         // An opening door that is already fully open stays silent.
         if (direction != .Up or door.topheight != sec.ceilingheight) {
-            s_sound.S_StartSound_Zig(@ptrCast(&sec.soundorg), sfx);
+            s_sound.S_StartSound(@ptrCast(&sec.soundorg), sfx);
         }
     }
 
@@ -245,7 +245,7 @@ pub fn EV_VerticalDoor(line: *c.line_t, thing: *MObj) void {
         else => {},
     };
 
-    s_sound.S_StartSound_Zig(@ptrCast(&sec.soundorg), if (blaze) .bdopn else .doropn);
+    s_sound.S_StartSound(@ptrCast(&sec.soundorg), if (blaze) .bdopn else .doropn);
 
     const door = z_zone.create(Door, .LevSpec, null);
     p_tick.P_AddThinker(&door.thinker);

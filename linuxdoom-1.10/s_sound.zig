@@ -1,6 +1,8 @@
 const c = @import("c");
-
 const std = @import("std");
+
+const i_sound = @import("i_sound.zig");
+
 const i_system = @import("i_system.zig");
 
 const doomstat = @import("doomstat.zig");
@@ -34,8 +36,6 @@ const W_GetNumForNameFmt = w_wad.W_GetNumForNameFmt;
 
 const z_zone = @import("z_zone.zig");
 
-const mobj_t = @TypeOf(g_game.players[0].mo.?.*);
-
 // when to clip out sounds
 // Does not fit the large outdoor areas.
 const S_CLIPPING_DIST = 1200 * 0x10000;
@@ -58,22 +58,21 @@ const S_STEREO_SWING = 96 * 0x10000;
 
 
 const Channel = struct {
-    sfxinfo: ?*SfxInfo,
-    origin: ?*anyopaque,
-    handle: c_int,
+    sfxinfo: ?*SfxInfo = null,
+    origin: ?*MObj = null,
+    handle: c_int = 0,
 };
 
 
 // the set of channels available
 var channels: []Channel = undefined;
 
-// These are not used, but should be (menu).
 // Maximum volume of a sound effect.
 // Internal default is max out of 0-15.
-pub export var snd_SfxVolume: c_int = 15;
+pub var snd_SfxVolume: c_int = 15;
 
 // Maximum volume of music. Useless so far.
-pub export var snd_MusicVolume: c_int = 15;
+pub var snd_MusicVolume: c_int = 15;
 
 
 
@@ -86,21 +85,18 @@ var mus_playing: ?*MusicInfo = null;
 // following is set
 //  by the defaults code in M_misc:
 // number of channels available
-export var numChannels: c_int = undefined;
+pub var num_channels: c_int = undefined;
 
 
 
 //
 // Initializes sound stuff, including volume
 // Sets channels, SFX and music volume,
-//  allocates channel buffer, sets S_sfx lookup.
+//  allocates channel buffer.
 //
 pub fn S_Init(sfxVolume: c_int, musicVolume: c_int) void {
     const stderr = i_system.stderr();
     stderr.print("S_Init: default sfx volume {}\n", .{sfxVolume}) catch {};
-
-    // Whatever these did with DMX, these are rather dummies now.
-    c.I_SetChannels();
 
     S_SetSfxVolume(sfxVolume);
     S_SetMusicVolume(musicVolume);
@@ -108,16 +104,10 @@ pub fn S_Init(sfxVolume: c_int, musicVolume: c_int) void {
     // Allocating the internal channels for mixing
     // (the maximum numer of sounds rendered
     // simultaneously) within zone memory.
-    channels = z_zone.alloc(Channel, @intCast(numChannels), .Static, null);
+    channels = z_zone.alloc(Channel, @intCast(num_channels), .Static, null);
 
     // Free all channels for use
-    for (channels) |*ch| {
-        ch.* = Channel{
-            .sfxinfo = null,
-            .origin = null,
-            .handle = 0,
-        };
-    }
+    @memset(channels, .{});
 
     // no sounds are playing, and they are not mus_paused
     mus_paused = false;
@@ -133,21 +123,21 @@ pub fn S_Init(sfxVolume: c_int, musicVolume: c_int) void {
 pub fn S_Start() void {
     // kill all playing sounds at start of level
     //  (trust me - a good idea)
-    for (channels, 0..) |ch, cnum| {
+    for (channels) |*ch| {
         if (ch.sfxinfo != null) {
-            S_StopChannel(@intCast(cnum));
+            S_StopChannel(ch);
         }
     }
 
     // start new music for the level
     mus_paused = false;
 
-    const mnum =
+    const music =
         if (doomstat.gamemode == .Commercial)
-            @backingInt(Music.runnin) + g_game.gamemap - 1
+            Music.runnin.offset(g_game.gamemap - 1)
         else if (g_game.gameepisode < 4)
-            @backingInt(Music.e1m1) + (g_game.gameepisode-1)*9 + g_game.gamemap-1
-        else @backingInt(switch (g_game.gamemap - 1) {
+            Music.e1m1.offset((g_game.gameepisode-1)*9 + g_game.gamemap-1)
+        else switch (g_game.gamemap - 1) {
             // Song - Who? - Where?
             0 => Music.e3m4,    // American     e4m1
             1 => Music.e3m2,    // Romero       e4m2
@@ -159,39 +149,29 @@ pub fn S_Start() void {
             7 => Music.e2m5,    // Shawn        e4m8
             8 => Music.e1m9,    // Tim          e4m9
             else => unreachable,
-        });
+        };
 
-    S_ChangeMusic(mnum, c.true);
+    S_ChangeMusic(music, true);
 }
 
 
 
-fn S_StartSoundAtVolume(origin_p: ?*anyopaque, sfx_id: c_int, volume_p: c_int) void {
-    // Debug.
-    //fprintf( stderr,
-    //         "S_StartSoundAtVolume: playing sound %d (%s)\n",
-    //         sfx_id, S_sfx[sfx_id].name );*/
-
-    // check for bogus sound #
-    if (sfx_id < 1 or sfx_id >= @backingInt(Sfx.NUMSFX)) {
-        I_Error("Bad sfx #: %d", sfx_id);
+fn S_StartSoundAtVolume(origin: ?*MObj, sfx: Sfx, volume_p: c_int) void {
+    if (sfx == .None or sfx == .NUMSFX) {
+        I_Error("Bad sfx #: %d", @as(c_int, @backingInt(sfx)));
     }
 
-    var sfx = &sounds.S_sfx[@intCast(sfx_id)];
+    const sfx_info = sfx.info();
 
     // Initialize sound parameters
     var pitch: c_int = NORM_PITCH;
     var priority: c_int = NORM_PRIORITY;
     var volume: c_int = volume_p;
 
-    if (sfx.link != 0) {
-        if (sfx.link < @intFromPtr(&sounds.S_sfx[0])) {
-            // Convert zig's offset to actual address
-            sfx.link = @intFromPtr(&sounds.S_sfx[sfx.link]);
-        }
-        pitch = sfx.pitch;
-        priority = sfx.priority;
-        volume += sfx.volume;
+    if (sfx_info.link != null) {
+        pitch = sfx_info.pitch;
+        priority = sfx_info.priority;
+        volume += sfx_info.volume;
 
         if (volume < 1) {
             return;
@@ -205,10 +185,10 @@ fn S_StartSoundAtVolume(origin_p: ?*anyopaque, sfx_id: c_int, volume_p: c_int) v
 
     // Check to see if it is audible,
     //  and if not, modify the params
-    const origin: ?*mobj_t = @ptrCast(@alignCast(origin_p));
     var sep: c_int = NORM_SEP;
 
-    if (origin != null and origin != g_game.players[g_game.consoleplayer].mo) {
+    const listener = g_game.players[g_game.consoleplayer].mo;
+    if (origin != null and origin != listener) {
         const rc = S_AdjustSoundParams(
             g_game.players[g_game.consoleplayer].mo.?,
             origin.?,
@@ -221,52 +201,46 @@ fn S_StartSoundAtVolume(origin_p: ?*anyopaque, sfx_id: c_int, volume_p: c_int) v
             return;
         }
 
-        if (origin.?.x == g_game.players[g_game.consoleplayer].mo.?.x
-            and origin.?.y == g_game.players[g_game.consoleplayer].mo.?.y) {
+        if (origin.?.x == listener.?.x and origin.?.y == listener.?.y) {
             sep = NORM_SEP;
         }
     }
 
     // hacks to vary the sfx pitches
-    if (sfx_id >= @backingInt(Sfx.sawup) and sfx_id <= @backingInt(Sfx.sawhit)) {
+    if (sfx == .sawup or sfx == .sawidl or sfx == .sawful or sfx == .sawhit) {
         pitch += 8 - @mod(M_Random(), 16);
-        pitch = @min(@max(pitch , 0), 255);
-    } else if (sfx_id != @backingInt(Sfx.itemup) and sfx_id != @backingInt(Sfx.tink)) {
+        pitch = std.math.clamp(pitch, 0, 255);
+    } else if (sfx != .itemup and sfx != .tink) {
         pitch += 16 - @mod(M_Random(), 32);
-        pitch = @min(@max(pitch , 0), 255);
+        pitch = std.math.clamp(pitch, 0, 255);
     }
 
     // kill old sound
     S_StopSound(origin);
 
-    // try to find a channel
-    const cnum = S_getChannel(origin, sfx);
-
-    if (cnum < 0) {
-        return;
-    }
+    // try to find a channel and give up if none found
+    const ch = S_getChannel(origin, sfx_info) orelse return;
 
     // get lumpnum if necessary
-    if (sfx.lumpnum < 0) {
-        sfx.lumpnum = c.I_GetSfxLumpNum(@ptrCast(sfx));
+    if (sfx_info.lumpnum < 0) {
+        sfx_info.lumpnum = i_sound.I_GetSfxLumpNum(sfx_info);
     }
 
     // cache data if necessary
-    if (sfx.data == null) {
-        sfx.data = W_CacheLumpNum([*]u8, sfx.lumpnum, .Music);
+    if (sfx_info.data == null) {
+        sfx_info.data = W_CacheLumpNum([*]u8, sfx_info.lumpnum, .Music);
     }
 
     // increase the usefulness
-    sfx.usefulness += 1;
-    if (sfx.usefulness < 1) {
-        sfx.usefulness = 1;
+    sfx_info.usefulness += 1;
+    if (sfx_info.usefulness < 1) {
+        sfx_info.usefulness = 1;
     }
 
     // Assigns the handle to one of the channels in the
     //  mix/output buffer.
-    channels[@intCast(cnum)].handle = c.I_StartSound(
-        sfx_id,
-        //sfx.data,
+    ch.handle = i_sound.I_StartSound(
+        sfx_info,
         volume,
         sep,
         pitch,
@@ -275,21 +249,16 @@ fn S_StartSoundAtVolume(origin_p: ?*anyopaque, sfx_id: c_int, volume_p: c_int) v
 }
 
 
-pub fn S_StartSound_Zig(origin: ?*MObj, sfx_id: Sfx) void {
-    S_StartSound(origin, @backingInt(sfx_id));
-}
-
-export fn S_StartSound(origin: ?*anyopaque, sfx_id: c_int) void {
-    S_StartSoundAtVolume(origin, sfx_id, snd_SfxVolume);
+pub fn S_StartSound(origin: ?*MObj, sfx: Sfx) void {
+    S_StartSoundAtVolume(origin, sfx, snd_SfxVolume);
 }
 
 
 
-pub export fn S_StopSound(origin: ?*anyopaque) void {
-    for (channels, 0..) |ch, cnum| {
-        _ = ch;
-        if (channels[cnum].sfxinfo != null and channels[cnum].origin == origin) {
-            S_StopChannel(@intCast(cnum));
+pub fn S_StopSound(origin: ?*MObj) void {
+    for (channels) |*ch| {
+        if (ch.sfxinfo != null and ch.origin == origin) {
+            S_StopChannel(ch);
             break;
         }
     }
@@ -302,14 +271,14 @@ pub export fn S_StopSound(origin: ?*anyopaque) void {
 //
 pub fn S_PauseSound() void {
     if (mus_playing != null and !mus_paused) {
-        c.I_PauseSong(mus_playing.?.handle);
+        i_sound.I_PauseSong(mus_playing.?.handle);
         mus_paused = true;
     }
 }
 
 pub fn S_ResumeSound() void {
     if (mus_playing != null and mus_paused) {
-        c.I_ResumeSong(mus_playing.?.handle);
+        i_sound.I_ResumeSong(mus_playing.?.handle);
         mus_paused = false;
     }
 }
@@ -318,22 +287,22 @@ pub fn S_ResumeSound() void {
 //
 // Updates music & sounds
 //
-pub fn S_UpdateSounds(listener_p: ?*anyopaque) void {
-    for (channels, 0..) |ch, cnum| {
+pub fn S_UpdateSounds(listener: ?*MObj) void {
+    for (channels) |*ch| {
         if (ch.sfxinfo != null) {
             const sfx = ch.sfxinfo.?;
 
-            if (c.I_SoundIsPlaying(ch.handle) != 0) {
+            if (i_sound.I_SoundIsPlaying(ch.handle)) {
                 // initialize parameters
                 var volume: c_int = snd_SfxVolume;
                 var pitch: c_int = NORM_PITCH;
                 var sep: c_int = NORM_SEP;
 
-                if (sfx.link != 0) {
+                if (sfx.link != null) {
                     pitch = sfx.pitch;
                     volume += sfx.volume;
                     if (volume < 1) {
-                        S_StopChannel(@intCast(cnum));
+                        S_StopChannel(ch);
                         continue;
                     } else if (volume > snd_SfxVolume) {
                         volume = snd_SfxVolume;
@@ -342,25 +311,24 @@ pub fn S_UpdateSounds(listener_p: ?*anyopaque) void {
 
                 // check non-local sounds for distance clipping
                 //  or modify their params
-                if (ch.origin != null and listener_p != ch.origin) {
-                    const listener: *mobj_t = @ptrCast(@alignCast(listener_p));
+                if (ch.origin != null and listener != ch.origin) {
                     const audible = S_AdjustSoundParams(
-                        listener,
-                        @ptrCast(@alignCast(ch.origin)),
+                        listener.?,
+                        ch.origin.?,
                         &volume,
                         &sep,
                         &pitch);
 
                     if (!audible) {
-                        S_StopChannel(@intCast(cnum));
+                        S_StopChannel(ch);
                     } else {
-                        c.I_UpdateSoundParams(ch.handle, volume, sep, pitch);
+                        i_sound.I_UpdateSoundParams(ch.handle, volume, sep, pitch);
                     }
                 }
             } else {
                 // if channel is allocated but sound has stopped,
                 //  free it
-                S_StopChannel(@intCast(cnum));
+                S_StopChannel(ch);
             }
         }
     }
@@ -372,7 +340,7 @@ pub fn S_SetMusicVolume(volume: c_int) void {
         I_Error("Attempt to set music volume at %d", volume);
     }
 
-    c.I_SetMusicVolume(volume);
+    i_sound.I_SetMusicVolume(volume);
     snd_MusicVolume = volume;
 }
 
@@ -387,25 +355,16 @@ pub fn S_SetSfxVolume(volume: c_int) void {
 }
 
 //
-// Starts some music with the music id found in sounds.h.
+// Starts some music with the music id found in sounds.zig.
 //
 pub fn S_StartMusic(music: Music) void {
-    S_ChangeMusicEnum(music, false);
+    S_ChangeMusic(music, false);
 }
 
-pub fn S_ChangeMusicEnum(music: Music, looping: bool) void {
-    S_ChangeMusic(@backingInt(music), @intFromBool(looping));
-}
+pub fn S_ChangeMusic(music: Music, looping: bool) void {
+    const info = music.info();
 
-pub export fn S_ChangeMusic(musicnum: c_int, looping: c_int) void {
-    if (musicnum <= @backingInt(Music.None) or musicnum >= @backingInt(Music.NUMMUSIC)) {
-        I_Error("Bad music number %d", musicnum);
-        return;
-    }
-
-    const music = &sounds.S_music[@intCast(musicnum)];
-
-    if (mus_playing == music) {
+    if (mus_playing == info) {
         return;
     }
 
@@ -413,45 +372,43 @@ pub export fn S_ChangeMusic(musicnum: c_int, looping: c_int) void {
     S_StopMusic();
 
     // get lumpnum if neccessary
-    if (music.lumpnum == 0) {
-        music.lumpnum = W_GetNumForNameFmt("d_{s}", .{music.name});
+    if (info.lumpnum == 0) {
+        info.lumpnum = W_GetNumForNameFmt("d_{s}", .{info.name});
     }
 
     // load & register it
-    music.data = W_CacheLumpNum([*]u8, music.lumpnum, .Music);
-    music.handle = c.I_RegisterSong(music.data);
+    info.data = W_CacheLumpNum([*]u8, info.lumpnum, .Music);
+    info.handle = i_sound.I_RegisterSong(info.data.?);
 
     // play it
-    c.I_PlaySong(music.handle, looping);
+    i_sound.I_PlaySong(info.handle, looping);
 
-    mus_playing = music;
+    mus_playing = info;
 }
 
 
 fn S_StopMusic() void {
-    if (mus_playing != null) {
+    if (mus_playing) |mus| {
         if (mus_paused) {
-            c.I_ResumeSong(mus_playing.?.handle);
+            i_sound.I_ResumeSong(mus.handle);
         }
 
-        c.I_StopSong(mus_playing.?.handle);
-        c.I_UnRegisterSong(mus_playing.?.handle);
-        z_zone.Z_ChangeTag(@ptrCast(@constCast(mus_playing.?.data)), .Cache);
+        i_sound.I_StopSong(mus.handle);
+        i_sound.I_UnRegisterSong(mus.handle);
+        z_zone.Z_ChangeTag(@ptrCast(@constCast(mus.data)), .Cache);
 
-        mus_playing.?.data = null;
+        mus.data = null;
         mus_playing = null;
     }
 }
 
 
 
-fn S_StopChannel(cnum: c_int) void {
-    const ch = &channels[@intCast(cnum)];
-
+fn S_StopChannel(ch: *Channel) void {
     if (ch.sfxinfo != null) {
         // stop the sound playing
-        if (c.I_SoundIsPlaying(ch.handle) != 0) {
-            c.I_StopSound(ch.handle);
+        if (i_sound.I_SoundIsPlaying(ch.handle)) {
+            i_sound.I_StopSound(ch.handle);
         }
 
         // degrade usefulness of sound data
@@ -466,10 +423,10 @@ fn S_StopChannel(cnum: c_int) void {
 //
 // Changes volume, stereo-separation, and pitch variables
 //  from the norm of a sound effect to be played.
-// If the sound is not audible, returns a 0.
-// Otherwise, modifies parameters and returns 1.
+// If the sound is not audible, returns false.
+// Otherwise, modifies parameters and returns true.
 //
-fn S_AdjustSoundParams(listener: *mobj_t, source: *mobj_t, vol: *c_int, sep: *c_int, pitch: *c_int) bool {
+fn S_AdjustSoundParams(listener: *MObj, source: *MObj, vol: *c_int, sep: *c_int, pitch: *c_int) bool {
     _ = pitch;
     // calculate the distance to sound origin
     //  and clip it if necessary
@@ -527,33 +484,32 @@ fn S_AdjustSoundParams(listener: *mobj_t, source: *mobj_t, vol: *c_int, sep: *c_
 
 //
 // S_getChannel :
-//   If none available, return -1.  Otherwise channel #.
+//   If none available, return null.  Otherwise channel.
 //
-fn S_getChannel(origin: ?*anyopaque, sfxinfo: *SfxInfo) c_int {
+fn S_getChannel(origin: ?*MObj, sfxinfo: *SfxInfo) ?*Channel {
     // Find an open channel
-    const cnum = for (channels, 0..) |ch, cn| {
+    const ch = for (channels) |*ch| {
         if (ch.sfxinfo == null or origin != null and ch.origin == origin) {
-            break cn;
+            break ch;
         }
-    } else for (channels, 0..) |ch, cn| {
+    } else for (channels) |*ch| {
         // None available. Look for lower priority.
         if (ch.sfxinfo.?.priority >= sfxinfo.priority) {
             // Kick out lower priority.
-            break cn;
+            break ch;
         }
     } else {
-        // FUCK!  No lower priority.  Sorry, Charlie.    
-        return -1;
+        // No lower priority
+        return null;
     };
 
-    const ch = &channels[cnum];
     if (ch.sfxinfo != null) {
-        S_StopChannel(@intCast(cnum));
+        S_StopChannel(ch);
     }
 
-    // channel is decided to be cnum.
+    // channel is decided to be ch.
     ch.sfxinfo = sfxinfo;
     ch.origin = origin;
 
-    return @intCast(cnum);
+    return ch;
 }

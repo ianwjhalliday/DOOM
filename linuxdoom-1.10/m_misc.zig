@@ -83,9 +83,6 @@ extern var joybstrafe: c_int;
 extern var joybuse: c_int;
 extern var joybspeed: c_int;
 
-// machine-independent sound params
-extern var numChannels: c_int;
-
 pub const Default = struct {
     name: [*:0]const u8,
     d: union(enum) {
@@ -161,7 +158,7 @@ const defaults = [_]Default{
     Default.int("screenblocks", &m_menu.screenblocks, 9),
     Default.int("detaillevel", &m_menu.detailLevel, 0),
 
-    Default.int("snd_channels", &numChannels, 3),
+    Default.int("snd_channels", &s_sound.num_channels, 3),
 
     Default.int("usegamma", &v_video.usegamma, 0),
 

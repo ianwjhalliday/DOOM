@@ -2,7 +2,7 @@ const c = @import("c");
 
 const m_angle = @import("m_angle.zig");
 const ANGLETOFINESHIFT = m_angle.ANGLETOFINESHIFT;
-const S_StartSound = @import("s_sound.zig").S_StartSound_Zig;
+const S_StartSound = @import("s_sound.zig").S_StartSound;
 const p_map = @import("p_map.zig");
 const p_mobj = @import("p_mobj.zig");
 const MObj = p_mobj.MObj;

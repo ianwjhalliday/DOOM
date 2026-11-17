@@ -49,7 +49,7 @@ const p_pspr = @import("p_pspr.zig");
 const sounds = @import("sounds.zig");
 const Sfx = sounds.Sfx;
 const s_sound = @import("s_sound.zig");
-const S_StartSound = s_sound.S_StartSound_Zig;
+const S_StartSound = s_sound.S_StartSound;
 
 const BONUSADD = 6;
 

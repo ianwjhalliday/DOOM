@@ -1,11 +1,8 @@
 const c = @import("c");
-
-extern fn I_InitSound() void;
-extern fn I_ShutdownSound() void;
-extern fn I_ShutdownMusic() void;
-
 const std = @import("std");
-const I_ShutdownGraphics = @import("i_video.zig").I_ShutdownGraphics;
+
+const i_sound = @import("i_sound.zig");
+const i_video = @import("i_video.zig");
 const D_QuitNetGame = @import("d_net.zig").D_QuitNetGame;
 const M_SaveDefaults = @import("m_misc.zig").M_SaveDefaults;
 const g_game = @import("g_game.zig");
@@ -121,15 +118,15 @@ pub fn I_GetTime() c_int {
 }
 
 pub fn I_Init() void {
-    I_InitSound();
+    i_sound.I_InitSound();
 }
 
 pub fn I_Quit() void {
     D_QuitNetGame();
-    I_ShutdownSound();
-    I_ShutdownMusic();
+    i_sound.I_ShutdownSound();
+    i_sound.I_ShutdownMusic();
     M_SaveDefaults();
-    I_ShutdownGraphics();
+    i_video.I_ShutdownGraphics();
     std.process.exit(0);
 }
 
@@ -164,7 +161,7 @@ pub export fn I_Error(errormsg: [*:0]const u8, ...) noreturn {
     }
 
     D_QuitNetGame();
-    I_ShutdownGraphics();
+    i_video.I_ShutdownGraphics();
 
     std.process.exit(@bitCast(@as(i8, -1)));
 }
