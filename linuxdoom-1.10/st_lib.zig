@@ -1,7 +1,7 @@
 const mem = @import("std").mem;
 
 const I_Error = @import("i_system.zig").I_Error;
-const W_CacheLumpName = @import("w_wad.zig").W_CacheLumpNameZig;
+const W_CacheLumpName = @import("w_wad.zig").W_CacheLumpName;
 
 const st_stuff = @import("st_stuff.zig");
 const c = st_stuff.c;

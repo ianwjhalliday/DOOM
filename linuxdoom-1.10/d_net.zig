@@ -231,7 +231,7 @@ fn HSendPacket(node: usize, flags: c_uint) void {
         return;
     }
 
-    if (g_game.demoplayback != c.false) {
+    if (g_game.demoplayback) {
         return;
     }
 
@@ -287,7 +287,7 @@ fn HGetPacket() bool {
         return false;
     }
 
-    if (g_game.demoplayback != c.false) {
+    if (g_game.demoplayback) {
         return false;
     }
 
@@ -702,7 +702,7 @@ pub fn D_QuitNetGame() void {
     if (g_game.netgame == c.false
         or !g_game.usergame
         // or g_game.consoleplayer == -1  // TODO: Bug? Is is possible for consoleplayer to be set to -1?
-        or g_game.demoplayback != c.false) {
+        or g_game.demoplayback) {
         return;
     }
 
@@ -774,7 +774,7 @@ pub fn TryRunTics() void {
         }) catch unreachable;
     }
 
-    if (g_game.demoplayback == c.false) {
+    if (!g_game.demoplayback) {
         // ideally nettics[0] should be 1 - 3 tics above lowtic
         // if we are consistantly slower, speed up time
         var i: usize = 0;

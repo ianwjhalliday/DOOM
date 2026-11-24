@@ -92,6 +92,8 @@ const P_SetupLevel = p_setup.P_SetupLevel;
 const p_tick = @import("p_telept.zig").p_tick;
 const P_Ticker = p_tick.P_Ticker;
 
+const r_data = @import("r_data.zig");
+
 const r_sky = @import("r_sky.zig");
 
 const s_sound = @import("s_sound.zig");
@@ -104,7 +106,7 @@ const ST_Ticker = st_stuff.ST_Ticker;
 const ST_Responder = st_stuff.ST_Responder;
 
 const w_wad = @import("w_wad.zig");
-const W_CacheLumpName = w_wad.W_CacheLumpNameZig;
+const W_CacheLumpName = w_wad.W_CacheLumpName;
 const W_CheckNumForName = w_wad.W_CheckNumForName;
 
 const wi_stuff = @import("wi_stuff.zig");
@@ -162,7 +164,7 @@ pub export var totalsecret: c_int = 0;             // for intermission
 export var demonamebuf: [32]u8 = undefined;
 var demoname: []const u8 = undefined;
 pub var demorecording = false;
-pub export var demoplayback: c.boolean = c.false;
+pub var demoplayback = false;
 var netdemo = false;
 // TODO: Convert these demo globals to an io.Reader/Writer
 var demobufferslice: []u8 = undefined;
@@ -461,17 +463,17 @@ export fn G_DoLoadLevel() void {
     //  a flat. The data is in the WAD only because
     //  we look for an actual index, instead of simply
     //  setting one.
-    r_sky.skyflatnum = c.R_FlatNumForName(@constCast(r_sky.SKYFLATNAME));
+    r_sky.skyflatnum = r_data.R_FlatNumForName(r_sky.SKYFLATNAME);
 
     // DOOM determines the sky texture to be used
     // depending on the current episode, and the game version.
     if (doomstat.gamemode == .Commercial) {
         if (gamemap < 12) {
-            r_sky.skytexture = c.R_TextureNumForName(@constCast("SKY1"));
+            r_sky.skytexture = r_data.R_TextureNumForName("SKY1");
         } else if (gamemap < 21) {
-            r_sky.skytexture = c.R_TextureNumForName(@constCast("SKY2"));
+            r_sky.skytexture = r_data.R_TextureNumForName("SKY2");
         } else {
-            r_sky.skytexture = c.R_TextureNumForName(@constCast("SKY3"));
+            r_sky.skytexture = r_data.R_TextureNumForName("SKY3");
         }
     }
 
@@ -534,7 +536,7 @@ pub fn G_Responder(ev: *Event) bool {
 
     // any other key pops up menu if in demos
     if (gameaction == .Nothing and !singledemo and
-        (demoplayback != c.false or gamestate == .DemoScreen)) {
+        (demoplayback or gamestate == .DemoScreen)) {
         if (ev.type == .KeyDown or
             (ev.type == .Mouse and ev.data1 != 0) or
             (ev.type == .Joystick and ev.data1 != 0)) {
@@ -648,7 +650,7 @@ pub export fn G_Ticker() void {
 
             cmd.* = d_net.netcmds[i][buf];
 
-            if (demoplayback != c.false) {
+            if (demoplayback) {
                 G_ReadDemoTiccmd(cmd);
             }
             if (demorecording) {
@@ -1248,7 +1250,7 @@ pub fn G_DeferedInitNew(skill: Skill, episode: c_int, map: c_int) void {
 
 
 fn G_DoNewGame() void {
-    demoplayback = c.false;
+    demoplayback = false;
     netdemo = false;
     netgame = c.false;
     deathmatch = c.false;
@@ -1339,7 +1341,7 @@ pub fn G_InitNew(skill: Skill, episode: c_int, map: c_int) void {
 
     usergame = true;                // will be set false if a demo
     paused = false;
-    demoplayback = c.false;
+    demoplayback = false;
     c.automapactive = c.false;
     viewactive = true;
     gameepisode = episode;
@@ -1351,18 +1353,18 @@ pub fn G_InitNew(skill: Skill, episode: c_int, map: c_int) void {
     // set the sky map for the episode
     if (doomstat.gamemode == .Commercial) {
         if (gamemap < 12) {
-            r_sky.skytexture = c.R_TextureNumForName(@constCast("SKY1"));
+            r_sky.skytexture = r_data.R_TextureNumForName("SKY1");
         } else if (gamemap < 21) {
-            r_sky.skytexture = c.R_TextureNumForName(@constCast("SKY2"));
+            r_sky.skytexture = r_data.R_TextureNumForName("SKY2");
         } else {
-            r_sky.skytexture = c.R_TextureNumForName(@constCast("SKY3"));
+            r_sky.skytexture = r_data.R_TextureNumForName("SKY3");
         }
     } else {
         switch (episode) {
-            1 => r_sky.skytexture = c.R_TextureNumForName(@constCast("SKY1")),
-            2 => r_sky.skytexture = c.R_TextureNumForName(@constCast("SKY2")),
-            3 => r_sky.skytexture = c.R_TextureNumForName(@constCast("SKY3")),
-            4 => r_sky.skytexture = c.R_TextureNumForName(@constCast("SKY4")),
+            1 => r_sky.skytexture = r_data.R_TextureNumForName("SKY1"),
+            2 => r_sky.skytexture = r_data.R_TextureNumForName("SKY2"),
+            3 => r_sky.skytexture = r_data.R_TextureNumForName("SKY3"),
+            4 => r_sky.skytexture = r_data.R_TextureNumForName("SKY4"),
             else => {},
         }
     }
@@ -1529,7 +1531,7 @@ fn G_DoPlayDemo() void {
     precache = true;
 
     usergame = false;
-    demoplayback = c.true;
+    demoplayback = true;
 }
 
 //
@@ -1559,13 +1561,13 @@ pub fn G_CheckDemoStatus() bool {
         I_Error("timed %i gametics in %i realtics", gametic, endtime-starttime);
     }
 
-    if (demoplayback != c.false) {
+    if (demoplayback) {
         if (singledemo) {
             I_Quit();
         }
 
         Z_ChangeTag(demobuffer, .Cache);
-        demoplayback = c.false;
+        demoplayback = false;
         netdemo = false;
         netgame = c.false;
         deathmatch = c.false;

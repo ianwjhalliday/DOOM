@@ -16,6 +16,7 @@ const hu_stuff = @import("hu_stuff.zig");
 const m_swap = @import("m_swap.zig");
 const LONG = m_swap.LONG;
 const SHORT = m_swap.SHORT;
+const r_data = @import("r_data.zig");
 const sounds = @import("sounds.zig");
 const Sfx = sounds.Sfx;
 const s_sound = @import("s_sound.zig");
@@ -26,9 +27,9 @@ const v_video = @import("v_video.zig");
 const V_DrawPatch = v_video.c.V_DrawPatch;
 const V_DrawPatchFlipped = v_video.V_DrawPatchFlipped;
 const w_wad = @import("w_wad.zig");
-const W_CacheLumpName = w_wad.W_CacheLumpNameZig;
+const W_CacheLumpName = w_wad.W_CacheLumpName;
 const W_CacheLumpNameFmt = w_wad.W_CacheLumpNameFmt;
-const W_CacheLumpNum = w_wad.W_CacheLumpNumZig;
+const W_CacheLumpNum = w_wad.W_CacheLumpNum;
 const Z_Tag = @import("z_zone.zig").Z_Tag;
 
 extern var automapactive: c.boolean;    // in AM_map.c
@@ -484,7 +485,7 @@ fn F_CastDrawer() void {
     const lump = sprframe.lump[0];
     const flip = if (sprframe.flip[0] != 0) true else false;
 
-    const patch = W_CacheLumpNum(*patch_t, lump + c.firstspritelump, .Cache);
+    const patch = W_CacheLumpNum(*patch_t, lump + r_data.firstspritelump, .Cache);
 
     if (flip) {
         V_DrawPatchFlipped(160, 170, 0, patch);

@@ -33,7 +33,7 @@ const S_SetMusicVolume = s_sound.S_SetMusicVolume;
 const S_SetSfxVolume = s_sound.S_SetSfxVolume;
 const S_StartSound = s_sound.S_StartSound;
 const v_video = @import("v_video.zig");
-const W_CacheLumpName = @import("w_wad.zig").W_CacheLumpNameZig;
+const W_CacheLumpName = @import("w_wad.zig").W_CacheLumpName;
 
 const Event = d_main.Event;
 const Sfx = @import("sounds.zig").Sfx;
@@ -741,7 +741,7 @@ fn M_DrawNewGame() void {
 
 fn M_NewGame(choice: c_int) void {
     _ = choice;
-    if (g_game.netgame != c.false and g_game.demoplayback == c.false) {
+    if (g_game.netgame != c.false and !g_game.demoplayback) {
         M_StartMessage(d_strings.text.NEWGAME, null, false);
         return;
     }

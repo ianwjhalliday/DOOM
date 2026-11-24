@@ -25,6 +25,7 @@ const p_switch = @import("p_switch.zig");
 const ButtonWhere = p_switch.ButtonWhere;
 const p_telept = @import("p_telept.zig");
 const p_tick = @import("p_tick.zig");
+const r_data = @import("r_data.zig");
 const s_sound = @import("s_sound.zig");
 const w_wad = @import("w_wad.zig");
 const z_zone = @import("z_zone.zig");
@@ -96,16 +97,16 @@ pub fn P_InitPicAnims() void {
     for (&animdefs) |*animdef| {
         const picnum: c_int, const basepic: c_int = if (animdef.istexture) blk: {
             // different episode?
-            if (c.R_CheckTextureNumForName(@constCast(animdef.startname)) == -1) continue;
+            if (r_data.R_CheckTextureNumForName(animdef.startname) == null) continue;
             break :blk .{
-                c.R_TextureNumForName(@constCast(animdef.endname)),
-                c.R_TextureNumForName(@constCast(animdef.startname)),
+                r_data.R_TextureNumForName(animdef.endname),
+                r_data.R_TextureNumForName(animdef.startname),
             };
         } else blk: {
-            if (w_wad.W_CheckNumForName(animdef.startname.ptr) == -1) continue;
+            if (w_wad.W_CheckNumForName(animdef.startname) == -1) continue;
             break :blk .{
-                c.R_FlatNumForName(@constCast(animdef.endname)),
-                c.R_FlatNumForName(@constCast(animdef.startname)),
+                r_data.R_FlatNumForName(animdef.endname),
+                r_data.R_FlatNumForName(animdef.startname),
             };
         };
 
@@ -478,9 +479,9 @@ pub fn P_UpdateSpecials() void {
         for (@intCast(anim.basepic)..@intCast(anim.basepic + anim.numpics)) |i| {
             const pic = anim.basepic + @mod(@divTrunc(p_tick.leveltime, anim.speed) + @as(c_int, @intCast(i)), anim.numpics);
             if (anim.istexture) {
-                c.texturetranslation[i] = pic;
+                r_data.texture_translations[i] = pic;
             } else {
-                c.flattranslation[i] = pic;
+                r_data.flat_translations[i] = pic;
             }
         }
     }

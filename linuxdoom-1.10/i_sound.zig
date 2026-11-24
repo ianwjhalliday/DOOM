@@ -812,11 +812,11 @@ fn Snd_Play(voice: usize, sfx: Sfx, vol: c_int, sep: c_int) void {
 
     var namebuf: [9]u8 = undefined;
     const lumpname = std.fmt.bufPrintSentinel(&namebuf, "ds{s}", .{named.name}, 0) catch unreachable;
-    if (w_wad.W_CheckNumForName(lumpname.ptr) == -1)
+    if (w_wad.W_CheckNumForName(lumpname) == -1)
         I_Error("-sndtest: this WAD has no %s lump\n", lumpname.ptr);
 
     if (info.data == null)
-        info.data = w_wad.W_CacheLumpNumZig([*]const u8, I_GetSfxLumpNum(info), .Static);
+        info.data = w_wad.W_CacheLumpNum([*]const u8, I_GetSfxLumpNum(info), .Static);
 
     if (voices[voice] != -1)
         I_StopSound(voices[voice]);
@@ -916,15 +916,15 @@ const scenarios = [_]SndScenario{
 
 fn I_StartTestMusic() void {
     const name: [:0]const u8 = I_ParmValue("-song") orelse for ([_][:0]const u8{ "D_E1M1", "D_RUNNIN" }) |n| {
-        if (w_wad.W_CheckNumForName(n.ptr) != -1) break n;
+        if (w_wad.W_CheckNumForName(n) != -1) break n;
     } else I_Error("-sndtest: no song D_E1M1 or D_RUNNIN in this WAD\n");
 
-    if (w_wad.W_CheckNumForName(name.ptr) == -1)
+    if (w_wad.W_CheckNumForName(name) == -1)
         I_Error("-sndtest: no song %s in this WAD\n", name.ptr);
 
     i_system.stderr().print("-sndtest: playing {s}\n", .{name}) catch {};
     I_SetMusicVolume(s_sound.snd_MusicVolume);
-    I_PlaySong(I_RegisterSong(w_wad.W_CacheLumpNameZig([*]const u8, name, .Static)), true);
+    I_PlaySong(I_RegisterSong(w_wad.W_CacheLumpName([*]const u8, name, .Static)), true);
 }
 
 fn I_RunSoundTest(name: ?[]const u8) noreturn {

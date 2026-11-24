@@ -64,9 +64,9 @@ const V_DrawPatch = v_video.V_DrawPatch;
 const patch_t = v_video.c.patch_t;
 
 const w_wad = @import("w_wad.zig");
-const W_CacheLumpName = w_wad.W_CacheLumpNameZig;
+const W_CacheLumpName = w_wad.W_CacheLumpName;
 const W_CacheLumpNameFmt = w_wad.W_CacheLumpNameFmt;
-const W_CacheLumpNum = w_wad.W_CacheLumpNumZig;
+const W_CacheLumpNum = w_wad.W_CacheLumpNum;
 const W_GetNumForName = w_wad.W_GetNumForName;
 
 const z_zone = @import("z_zone.zig");

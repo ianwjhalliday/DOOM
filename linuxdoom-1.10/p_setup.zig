@@ -39,12 +39,13 @@ const p_spec = @import("p_spec.zig");
 const p_switch = @import("p_switch.zig");
 const p_tick = @import("p_tick.zig");
 const P_InitThinkers = p_tick.P_InitThinkers;
+const r_data = @import("r_data.zig");
 const s_sound = @import("s_sound.zig");
 const S_Start = s_sound.S_Start;
 const w_wad = @import("w_wad.zig");
-const W_CacheLumpNum = w_wad.W_CacheLumpNumZig;
+const W_CacheLumpNum = w_wad.W_CacheLumpNum;
 const W_GetNumForName = w_wad.W_GetNumForName;
-const W_LumpLength = w_wad.W_LumpLengthZig;
+const W_LumpLength = w_wad.W_LumpLength;
 const W_Reload = w_wad.W_Reload;
 const z_zone = @import("z_zone.zig");
 
@@ -79,7 +80,7 @@ pub var lines_slice: []c.line_t = undefined;
 
 export var numsides: c_int = undefined;
 pub export var sides: [*]c.side_t = undefined;
-var sides_slice: []c.side_t = undefined;
+pub var sides_slice: []c.side_t = undefined;
 
 
 // BLOCKMAP
@@ -217,8 +218,8 @@ fn P_LoadSectors(lump: c_int) void {
     for (sectors_slice, 0..) |*ss, i| {
         ss.floorheight = @as(fixed_t, SHORT(ms[i].floorheight)) << FRACBITS;
         ss.ceilingheight = @as(fixed_t, SHORT(ms[i].ceilingheight)) << FRACBITS;
-        ss.floorpic = @intCast(c.R_FlatNumForName(&ms[i].floorpic));
-        ss.ceilingpic = @intCast(c.R_FlatNumForName(&ms[i].ceilingpic));
+        ss.floorpic = @intCast(r_data.R_FlatNumForName(&ms[i].floorpic));
+        ss.ceilingpic = @intCast(r_data.R_FlatNumForName(&ms[i].ceilingpic));
         ss.lightlevel = SHORT(ms[i].lightlevel);
         ss.special = SHORT(ms[i].special);
         ss.tag = SHORT(ms[i].tag);
@@ -381,9 +382,9 @@ fn P_LoadSideDefs(lump: c_int) void {
     for (sides_slice, 0..) |*sd, i| {
         sd.*.textureoffset = @as(fixed_t, SHORT(msd[i].textureoffset)) << FRACBITS;
         sd.*.rowoffset = @as(fixed_t, SHORT(msd[i].rowoffset)) << FRACBITS;
-        sd.*.toptexture = @intCast(c.R_TextureNumForName(&msd[i].toptexture));
-        sd.*.bottomtexture = @intCast(c.R_TextureNumForName(&msd[i].bottomtexture));
-        sd.*.midtexture = @intCast(c.R_TextureNumForName(&msd[i].midtexture));
+        sd.*.toptexture = @intCast(r_data.R_TextureNumForName(&msd[i].toptexture));
+        sd.*.bottomtexture = @intCast(r_data.R_TextureNumForName(&msd[i].bottomtexture));
+        sd.*.midtexture = @intCast(r_data.R_TextureNumForName(&msd[i].midtexture));
         sd.*.sector = &sectors[@intCast(SHORT(msd[i].sector))];
     }
 }
@@ -528,7 +529,7 @@ pub fn P_SetupLevel(episode: c_int, map: c_int) void {
     else
         std.fmt.bufPrintSentinel(&lumpnamebuf, "e{}m{}", .{episode, map}, 0) catch unreachable;
 
-    const lumpnum = W_GetNumForName(lumpname.ptr);
+    const lumpnum = W_GetNumForName(lumpname);
 
     p_tick.leveltime = 0;
 
@@ -569,7 +570,7 @@ pub fn P_SetupLevel(episode: c_int, map: c_int) void {
 
     // preload graphics
     if (g_game.precache) {
-        c.R_PrecacheLevel();
+        r_data.R_PrecacheLevel();
     }
 
     if (false) {

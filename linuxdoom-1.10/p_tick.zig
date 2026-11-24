@@ -159,7 +159,7 @@ pub fn P_Ticker() void {
     // pause if in menu and at least one tic has been run
     if (g_game.netgame == c.false
         and m_menu.menuactive
-        and g_game.demoplayback == c.false
+        and !g_game.demoplayback
         and g_game.players[g_game.consoleplayer].viewz != 1) {
         return;
     }

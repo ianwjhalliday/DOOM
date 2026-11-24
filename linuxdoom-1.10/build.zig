@@ -8,7 +8,6 @@ pub fn build(b: *std.Build) void {
         "tsf.c",
         "i_sound_device.c",
         "r_bsp.c",
-        "r_data.c",
         "r_draw.c",
         "r_main.c",
         "r_plane.c",
@@ -17,7 +16,20 @@ pub fn build(b: *std.Build) void {
     };
 
     // Zig passes only clang's default warnings, so ask for more.
-    const cflags = [_][]const u8{"-Wall"};
+    //
+    // Debug builds run the C files under UBSan, minus three checks that the
+    // remaining r_*.c code trips on purpose:
+    //   alignment: r_things.c reads lump and sprite names as ints
+    //   shift:     fixed-point math left-shifts negative values
+    //   bounds:    visplane_t's top/bottom arrays are indexed one past each
+    //              end, into the pad bytes around them
+    // Drop each once the code relying on it is converted.
+    //
+    // -fwrapv makes signed overflow wrap, as the original DOS compiler did.
+    // The renderer's fixed-point math depends on it (r_segs.c's texture
+    // offsets overflow on some walls), and UBSan doesn't report defined
+    // behaviour.
+    const cflags = [_][]const u8{ "-Wall", "-fwrapv", "-fno-sanitize=alignment,shift,bounds" };
 
     // C headers are translated to Zig modules by the build, which the Zig
     // files @import. (This replaces @cImport, removed in Zig 0.17.)
@@ -44,15 +56,12 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
         .link_libc = true,
-        // UBSan traps in R_InitTextures, which reads structs out of WAD lumps
-        // at unaligned addresses. Revisit once r_data.c is converted.
-        .sanitize_c = .off,
         .imports = &.{
             .{ .name = "c", .module = c_doom.createModule() },
             .{ .name = "c_glfw", .module = c_glfw.createModule() },
         },
     });
-    // r_data.c and tables.h test LINUX for <alloca.h> and <math.h>.
+    // tables.h tests LINUX for <math.h>.
     mod.addCMacro("LINUX", "");
     mod.addCSourceFiles(.{ .files = &c_files, .flags = &cflags });
     mod.addIncludePath(b.path("."));

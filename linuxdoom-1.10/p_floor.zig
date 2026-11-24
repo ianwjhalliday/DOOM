@@ -10,6 +10,7 @@ const p_map = @import("p_map.zig");
 const p_setup = @import("p_setup.zig");
 const p_spec = @import("p_spec.zig");
 const p_tick = @import("p_tick.zig");
+const r_data = @import("r_data.zig");
 const s_sound = @import("s_sound.zig");
 const z_zone = @import("z_zone.zig");
 
@@ -169,7 +170,7 @@ fn minBottomTextureHeight(secnum: c_int, sec: *c.sector_t) fixed_t {
         if (!p_spec.twoSided(secnum, i)) continue;
         for ([_]c_int{ 0, 1 }) |side| {
             const tex = p_spec.getSide(secnum, i, side).bottomtexture;
-            if (tex >= 0) minsize = @min(minsize, c.textureheight[@intCast(tex)]);
+            if (tex >= 0) minsize = @min(minsize, r_data.texture_heights[@intCast(tex)]);
         }
     }
     return minsize;

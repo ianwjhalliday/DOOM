@@ -1,7 +1,5 @@
 const c = @import("c");
 
-extern fn W_CheckNumForName(name: [*c]const u8) c_int;
-
 extern fn R_FillBackScreen() void;
 extern fn R_DrawViewBorder() void;
 const ST_Drawer = @import("st_stuff.zig").ST_Drawer;
@@ -81,7 +79,7 @@ const V_Init = v_video.V_Init;
 
 const w_wad = @import("w_wad.zig");
 const W_InitMultipleFiles = w_wad.W_InitMultipleFiles;
-const W_CacheLumpName = w_wad.W_CacheLumpNameZig;
+const W_CacheLumpName = w_wad.W_CacheLumpName;
 
 const wi_stuff = @import("wi_stuff.zig");
 const WI_Drawer = wi_stuff.WI_Drawer;
@@ -163,7 +161,7 @@ pub export fn D_PostEvent(ev: *const Event) void {
 //
 pub fn D_ProcessEvents() void {
     // IF STORE DEMO, DO NOT ACCEPT INPUT
-    if (doomstat.gamemode == .Commercial and W_CheckNumForName(@constCast("map01")) < 0)
+    if (doomstat.gamemode == .Commercial and w_wad.W_CheckNumForName("map01") < 0)
         return;
 
     while (eventtail != eventhead) : (eventtail = (1 + eventtail) % c.MAXEVENTS) {
@@ -892,7 +890,7 @@ pub fn D_DoomMain() noreturn {
         // but w/o all the lumps of the registered version.
         if (doomstat.gamemode == .Registered) {
             for (names) |name| {
-                if (W_CheckNumForName(name) < 0) {
+                if (w_wad.W_CheckNumForName(name) < 0) {
                     I_Error("\nThis is not the registered version.");
                 }
             }

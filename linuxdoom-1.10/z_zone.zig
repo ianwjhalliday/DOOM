@@ -91,7 +91,7 @@ pub fn free(slice: anytype) void {
     if (info.size != .slice) {
         @compileError("expected slice argument, found " ++ @typeName(ArgType));
     }
-    Z_Free(@ptrCast(slice.ptr));
+    Z_Free(@ptrCast(@constCast(slice.ptr)));
 }
 
 pub fn create(comptime T: type, tag: Z_Tag, user: ?*?*anyopaque) *T {

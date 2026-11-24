@@ -31,7 +31,7 @@ const Sfx = sounds.Sfx;
 const Music = sounds.Music;
 
 const w_wad = @import("w_wad.zig");
-const W_CacheLumpNum = w_wad.W_CacheLumpNumZig;
+const W_CacheLumpNum = w_wad.W_CacheLumpNum;
 const W_GetNumForNameFmt = w_wad.W_GetNumForNameFmt;
 
 const z_zone = @import("z_zone.zig");

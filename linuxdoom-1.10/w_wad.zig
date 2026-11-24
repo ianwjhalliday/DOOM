@@ -257,11 +257,12 @@ pub fn W_InitMultipleFiles(filenames: [][]const u8) void {
 // W_CheckNumForName
 // Returns -1 if name not found.
 //
-pub export fn W_CheckNumForName(name: [*]const u8) c_int {
+pub fn W_CheckNumForName(name: []const u8) c_int {
     var name_upper: [8]u8 = @splat(0);
-    for (&name_upper, 0..) |*c, i| {
-        if (name[i] == 0) break;
-        c.* = std.ascii.toUpper(name[i]);
+    const len = @min(name.len, 8);
+    for (name[0..len], name_upper[0..len]) |ch, *upper| {
+        if (ch == 0) break;
+        upper.* = std.ascii.toUpper(ch);
     }
 
     // scan backwards so patch lump files take precedence
@@ -280,37 +281,42 @@ pub export fn W_CheckNumForName(name: [*]const u8) c_int {
 pub fn W_GetNumForNameFmt(comptime name_fmt: []const u8, args: anytype) c_int {
     var namebuf: [9]u8 = undefined;
     const name = std.fmt.bufPrintSentinel(&namebuf, name_fmt, args, 0) catch unreachable;
-    return W_GetNumForName(name.ptr);
+    return W_GetNumForName(name);
 }
 
 //
 // W_GetNumForName
 // Calls W_CheckNumForName, but bombs out if not found.
 //
-pub export fn W_GetNumForName(name: [*]const u8) c_int {
+pub fn W_GetNumForName(name: []const u8) c_int {
     const i = W_CheckNumForName(name);
 
     if (i == -1) {
-        I_Error("W_GetNumForName: %.8s not found!", name);
+        I_Error("W_GetNumForName: %.*s not found!", @as(c_int, @intCast(name.len)), name.ptr);
     }
 
     return i;
+}
+
+fn W_GetNumForNameC(name: [*]const u8) callconv(.c) c_int {
+    var len: usize = 0;
+    while (len < 8 and name[len] != 0) len += 1;
+    return W_GetNumForName(name[0..len]);
+}
+comptime {
+    @export(&W_GetNumForNameC, .{ .name = "W_GetNumForName" });
 }
 
 //
 // W_LumpLength
 // Returns the buffer size needed to load the given lump.
 //
-export fn W_LumpLength(lump: c_int) c_int {
+pub fn W_LumpLength(lump: c_int) usize {
     if (lump >= numlumps) {
         I_Error("W_LumpLength: %i >= numlumps", lump);
     }
 
-    return lumpinfo_slice[@intCast(lump)].size;
-}
-
-pub fn W_LumpLengthZig(lump: c_int) usize {
-    return @intCast(W_LumpLength(lump));
+    return @intCast(lumpinfo_slice[@intCast(lump)].size);
 }
 
 //
@@ -318,7 +324,7 @@ pub fn W_LumpLengthZig(lump: c_int) usize {
 // Loads the lump into the given buffer,
 //  which must be >= W_LumpLength().
 //
-pub export fn W_ReadLump(lump: c_int, dest: *anyopaque) void {
+pub fn W_ReadLump(lump: c_int, dest: *anyopaque) void {
     if (lump >= numlumps) {
         I_Error("W_ReadLump: %i >= numlumps", lump);
     }
@@ -347,7 +353,7 @@ pub export fn W_ReadLump(lump: c_int, dest: *anyopaque) void {
 //
 // W_CacheLumpNum
 //
-export fn W_CacheLumpNum(lump: c_int, tag: Z_Tag) *anyopaque {
+fn W_CacheLumpNumC(lump: c_int, tag: Z_Tag) callconv(.c) *anyopaque {
     if (lump >= numlumps) {
         I_Error("W_CacheLumpNum: %i >= numlumps", lump);
     }
@@ -365,23 +371,31 @@ export fn W_CacheLumpNum(lump: c_int, tag: Z_Tag) *anyopaque {
 
     return lumpcache[@intCast(lump)].?;
 }
+comptime {
+    @export(&W_CacheLumpNumC, .{ .name = "W_CacheLumpNum" });
+}
 
-pub fn W_CacheLumpNumZig(comptime T: type, lump: c_int, tag: Z_Tag) T {
-    return @ptrCast(@alignCast(W_CacheLumpNum(lump, tag)));
+pub fn W_CacheLumpNum(comptime T: type, lump: c_int, tag: Z_Tag) T {
+    return @ptrCast(@alignCast(W_CacheLumpNumC(lump, tag)));
 }
 
 
 //
 // W_CacheLumpName
 //
-export fn W_CacheLumpName(name: [*]const u8, tag: Z_Tag) *anyopaque {
-    return W_CacheLumpNum(W_GetNumForName(name), tag);
+fn W_CacheLumpNameC(name: [*]const u8, tag: Z_Tag) callconv(.c) *anyopaque {
+    var len: usize = 0;
+    while (len < 8 and name[len] != 0) len += 1;
+    return W_CacheLumpNumC(W_GetNumForName(name[0..len]), tag);
+}
+comptime {
+    @export(&W_CacheLumpNameC, .{ .name = "W_CacheLumpName" });
 }
 
-pub fn W_CacheLumpNameZig(comptime T: type, name: []const u8, tag: Z_Tag) T {
-    return @ptrCast(@alignCast(W_CacheLumpNum(W_GetNumForName(name.ptr), tag)));
+pub fn W_CacheLumpName(comptime T: type, name: []const u8, tag: Z_Tag) T {
+    return W_CacheLumpNum(T, W_GetNumForName(name), tag);
 }
 
 pub fn W_CacheLumpNameFmt(comptime T: type, comptime name_fmt: []const u8, args: anytype, tag: Z_Tag) T {
-    return @ptrCast(@alignCast(W_CacheLumpNum(W_GetNumForNameFmt(name_fmt, args), tag)));
+    return W_CacheLumpNum(T, W_GetNumForNameFmt(name_fmt, args), tag);
 }

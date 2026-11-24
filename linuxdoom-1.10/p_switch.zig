@@ -14,6 +14,7 @@ const MObj = p_mobj.MObj;
 const p_plats = @import("p_plats.zig");
 const p_setup = @import("p_setup.zig");
 const p_spec = @import("p_spec.zig");
+const r_data = @import("r_data.zig");
 const s_sound = @import("s_sound.zig");
 const sounds = @import("sounds.zig");
 const Sfx = sounds.Sfx;
@@ -36,8 +37,8 @@ const Button = struct {
 };
 
 const SwitchDef = struct {
-    off: [:0]const u8,
-    on: [:0]const u8,
+    off: []const u8,
+    on: []const u8,
     episode: i32,
 };
 
@@ -105,9 +106,9 @@ pub fn P_InitSwitchList() void {
     var index: usize = 0;
     for (&alph_switch_list) |*as| {
         if (as.episode <= episode) {
-            switchlist_buf[index] = c.R_TextureNumForName(@constCast(as.off));
+            switchlist_buf[index] = r_data.R_TextureNumForName(as.off);
             index += 1;
-            switchlist_buf[index] = c.R_TextureNumForName(@constCast(as.on));
+            switchlist_buf[index] = r_data.R_TextureNumForName(as.on);
             index += 1;
         }
     }
