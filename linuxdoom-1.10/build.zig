@@ -8,7 +8,6 @@ pub fn build(b: *std.Build) void {
         "tsf.c",
         "i_sound_device.c",
         "r_bsp.c",
-        "r_draw.c",
         "r_main.c",
         "r_plane.c",
         "r_segs.c",

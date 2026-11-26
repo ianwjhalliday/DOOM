@@ -1,7 +1,5 @@
 const c = @import("c");
 
-extern fn R_FillBackScreen() void;
-extern fn R_DrawViewBorder() void;
 const ST_Drawer = @import("st_stuff.zig").ST_Drawer;
 
 extern fn NetUpdate() void;
@@ -65,6 +63,8 @@ const M_Ticker = m_menu.M_Ticker;
 
 const p_setup = @import("p_setup.zig");
 const P_Init = p_setup.P_Init;
+
+const r_draw = @import("r_draw.zig");
 
 const s_sound = @import("s_sound.zig");
 const S_Init = s_sound.S_Init;
@@ -226,11 +226,11 @@ fn D_Display() void {
             }
             const redrawsbar =
                 dowipe
-                or (c.viewheight != 200 and S.fullscreen)
+                or (r_draw.viewheight != 200 and S.fullscreen)
                 // just put away the help screen
                 or S.inhelpscreensstate and !m_menu.inhelpscreens;
-            ST_Drawer(c.viewheight == 200, redrawsbar);
-            S.fullscreen = c.viewheight == 200;
+            ST_Drawer(r_draw.viewheight == 200, redrawsbar);
+            S.fullscreen = r_draw.viewheight == 200;
         },
 
         .Intermission => WI_Drawer(),
@@ -261,16 +261,16 @@ fn D_Display() void {
     // see if the border needs to be initially drawn
     if (g_game.gamestate == .Level and S.oldgamestate != .Level) {
         S.viewactivestate = false; // view was not active
-        R_FillBackScreen(); // draw the pattern into the back screen
+        r_draw.R_FillBackScreen(); // draw the pattern into the back screen
     }
 
     // see if the border needs to be updated to the screen
-    if (g_game.gamestate == .Level and automapactive == c.false and c.scaledviewwidth != 320) {
+    if (g_game.gamestate == .Level and automapactive == c.false and r_draw.scaledviewwidth != 320) {
         if (m_menu.menuactive or S.menuactivestate or !S.viewactivestate) {
             S.borderdrawcount = 3;
         }
         if (S.borderdrawcount != 0) {
-            R_DrawViewBorder(); // erase old menu stuff
+            r_draw.R_DrawViewBorder(); // erase old menu stuff
             S.borderdrawcount -= 1;
         }
     }
@@ -283,8 +283,8 @@ fn D_Display() void {
 
     // draw pause pic
     if (g_game.paused) {
-        const y = if (automapactive != c.false) 4 else c.viewwindowy + 4;
-        c.V_DrawPatch(c.viewwindowx + @divTrunc(c.scaledviewwidth - 68, 2), y, 0, W_CacheLumpName(*c.patch_t, "M_PAUSE", .Cache));
+        const y = if (automapactive != c.false) 4 else r_draw.viewwindowy + 4;
+        v_video.V_DrawPatchSigned(r_draw.viewwindowx + @divTrunc(r_draw.scaledviewwidth - 68, 2), y, 0, W_CacheLumpName(*c.patch_t, "M_PAUSE", .Cache));
     }
 
     // menus go directly to the screen
@@ -393,7 +393,7 @@ pub fn D_PageTicker() void {
 // D_PageDrawer
 //
 fn D_PageDrawer() void {
-    c.V_DrawPatch(0, 0, 0, W_CacheLumpName(*c.patch_t, pagename, .Cache));
+    v_video.V_DrawPatch(0, 0, 0, W_CacheLumpName(*c.patch_t, pagename, .Cache));
 }
 
 //

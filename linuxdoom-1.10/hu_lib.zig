@@ -6,6 +6,7 @@ const doomdef = @import("doomdef.zig");
 const SCREENWIDTH = doomdef.SCREENWIDTH;
 const m_swap = @import("m_swap.zig");
 const SHORT = m_swap.SHORT;
+const r_draw = @import("r_draw.zig");
 const v_video = @import("v_video.zig");
 const V_DrawPatch = v_video.V_DrawPatch;
 const patch_t = v_video.c.patch_t;
@@ -141,15 +142,15 @@ pub fn HUlib_eraseTextLine(l: *HudTextLine) void {
     // and the text must either need updating or refreshing
     // (because of a recent change back from the automap)
 
-    if (automapactive == c.false and c.viewwindowx != 0 and l.needsupdate != 0) {
+    if (automapactive == c.false and r_draw.viewwindowx != 0 and l.needsupdate != 0) {
         const lh = SHORT(l.f[0].height) + 1;
         for (@intCast(l.y)..@intCast(l.y + lh)) |y| {
             const yoffset = y * SCREENWIDTH;
-            if (y < c.viewwindowy or y >= c.viewwindowy + c.viewheight) {
-                c.R_VideoErase(@intCast(yoffset), SCREENWIDTH);   // erase entire line
+            if (y < r_draw.viewwindowy or y >= r_draw.viewwindowy + r_draw.viewheight) {
+                r_draw.R_VideoErase(yoffset, SCREENWIDTH);   // erase entire line
             } else {
-                c.R_VideoErase(@intCast(yoffset), c.viewwindowx); // erase left border
-                c.R_VideoErase(@as(c_uint, @intCast(yoffset)) + @as(c_uint, @intCast(c.viewwindowx + c.viewwidth)), c.viewwindowx);
+                r_draw.R_VideoErase(yoffset, @intCast(r_draw.viewwindowx)); // erase left border
+                r_draw.R_VideoErase(yoffset + @as(usize, @intCast(r_draw.viewwindowx + r_draw.viewwidth)), @intCast(r_draw.viewwindowx));
                 // erase right border
             }
         }

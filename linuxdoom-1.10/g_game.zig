@@ -93,7 +93,7 @@ const p_tick = @import("p_telept.zig").p_tick;
 const P_Ticker = p_tick.P_Ticker;
 
 const r_data = @import("r_data.zig");
-
+const r_draw = @import("r_draw.zig");
 const r_sky = @import("r_sky.zig");
 
 const s_sound = @import("s_sound.zig");
@@ -1190,7 +1190,7 @@ fn G_DoLoadGame() void {
     }
 
     // draw the pattern into the back screen
-    c.R_FillBackScreen();
+    r_draw.R_FillBackScreen();
 
     // Hack fix for crash on loading save games in map 30
     if (gamemap == 30 and doomstat.gamemode == .Commercial) {
