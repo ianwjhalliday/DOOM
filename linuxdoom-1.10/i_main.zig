@@ -3,6 +3,10 @@ const i_system = @import("i_system.zig");
 const m_argv = @import("m_argv.zig");
 const D_DoomMain = @import("d_main.zig").D_DoomMain;
 
+comptime {
+    _ = @import("r_plane.zig");
+}
+
 pub fn main(init: std.process.Init) noreturn {
     i_system.io = init.io;
     i_system.environ_map = init.environ_map;

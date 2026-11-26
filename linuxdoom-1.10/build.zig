@@ -9,7 +9,6 @@ pub fn build(b: *std.Build) void {
         "i_sound_device.c",
         "r_bsp.c",
         "r_main.c",
-        "r_plane.c",
         "r_segs.c",
         "r_things.c",
     };
@@ -20,8 +19,8 @@ pub fn build(b: *std.Build) void {
     // remaining r_*.c code trips on purpose:
     //   alignment: r_things.c reads lump and sprite names as ints
     //   shift:     fixed-point math left-shifts negative values
-    //   bounds:    visplane_t's top/bottom arrays are indexed one past each
-    //              end, into the pad bytes around them
+    //   bounds:    r_main.c's R_ScaleFromGlobalAngle computes its angles in
+    //              signed int, so a wrapped angle indexes finesine below 0
     // Drop each once the code relying on it is converted.
     //
     // -fwrapv makes signed overflow wrap, as the original DOS compiler did.
