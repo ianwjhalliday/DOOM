@@ -45,13 +45,8 @@
 
 
 seg_t*		curline;
-side_t*		sidedef;
-line_t*		linedef;
 sector_t*	frontsector;
 sector_t*	backsector;
-
-drawseg_t	drawsegs[MAXDRAWSEGS];
-drawseg_t*	ds_p;
 
 
 void
@@ -59,16 +54,6 @@ R_StoreWallRange
 ( int	start,
   int	stop );
 
-
-
-
-//
-// R_ClearDrawSegs
-//
-void R_ClearDrawSegs (void)
-{
-    ds_p = drawsegs;
-}
 
 
 

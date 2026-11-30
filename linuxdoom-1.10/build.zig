@@ -9,7 +9,6 @@ pub fn build(b: *std.Build) void {
         "i_sound_device.c",
         "r_bsp.c",
         "r_main.c",
-        "r_segs.c",
     };
 
     // Zig passes only clang's default warnings, so ask for more.

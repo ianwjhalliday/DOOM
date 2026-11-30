@@ -19,40 +19,39 @@ const SBARHEIGHT = 32;
 pub export var viewwidth: c_int = 0;
 pub export var scaledviewwidth: c_int = 0;
 pub export var viewheight: c_int = 0;
-pub export var viewwindowx: c_int = 0;
-pub export var viewwindowy: c_int = 0;
-pub export var ylookup: [MAXHEIGHT][*]u8 = undefined;
-pub export var columnofs: [MAXWIDTH]c_int = @splat(0);
+pub var viewwindowx: c_int = 0;
+pub var viewwindowy: c_int = 0;
+pub var ylookup: [MAXHEIGHT][*]u8 = undefined;
+pub var columnofs: [MAXWIDTH]usize = @splat(0);
 
-pub export var dc_translation: [*]u8 = undefined;
-pub var translation_tables: []u8 = undefined;
-pub export var translationtables: [*]u8 = undefined;
+pub var translation_tables: [3][256]u8 = undefined;
+pub var dc_translation: *const [256]u8 = undefined;
 
 // R_DrawColumn parameters
-pub export var dc_colormap: [*]u8 = undefined;
-pub export var dc_x: c_int = 0;
-pub export var dc_yl: c_int = 0;
-pub export var dc_yh: c_int = 0;
-pub export var dc_iscale: fixed_t = 0;
-pub export var dc_texturemid: fixed_t = 0;
+pub var dc_colormap: [*]u8 = undefined;
+pub var dc_x: c_int = 0;
+pub var dc_yl: c_int = 0;
+pub var dc_yh: c_int = 0;
+pub var dc_iscale: fixed_t = 0;
+pub var dc_texturemid: fixed_t = 0;
 
 /// first pixel in a column (possibly virtual)
-pub export var dc_source: [*]const u8 = undefined;
+pub var dc_source: [*]const u8 = undefined;
 
 // R_DrawSpan parameters
-pub export var ds_y: c_int = 0;
-pub export var ds_x1: c_int = 0;
-pub export var ds_x2: c_int = 0;
+pub var ds_y: c_int = 0;
+pub var ds_x1: c_int = 0;
+pub var ds_x2: c_int = 0;
 
-pub export var ds_colormap: [*]u8 = undefined;
+pub var ds_colormap: [*]u8 = undefined;
 
-pub export var ds_xfrac: fixed_t = 0;
-pub export var ds_yfrac: fixed_t = 0;
-pub export var ds_xstep: fixed_t = 0;
-pub export var ds_ystep: fixed_t = 0;
+pub var ds_xfrac: fixed_t = 0;
+pub var ds_yfrac: fixed_t = 0;
+pub var ds_xstep: fixed_t = 0;
+pub var ds_ystep: fixed_t = 0;
 
 /// start of a 64*64 tile image.
-pub export var ds_source: [*]u8 = undefined;
+pub var ds_source: [*]u8 = undefined;
 
 // Spectre/Invisibility
 const FUZZTABLE = 50;
@@ -86,7 +85,7 @@ pub export fn R_DrawColumn() void {
     // Zero length, column does not exceed a pixel.
     if (dc_yh - dc_yl < 0) return;
 
-    var dest = ylookup[@intCast(dc_yl)] + @as(usize, @intCast(columnofs[@intCast(dc_x)]));
+    var dest = ylookup[@intCast(dc_yl)] + columnofs[@intCast(dc_x)];
 
     const fracstep = dc_iscale;
     var frac = dc_texturemid +% (dc_yl - c.centery) *% fracstep;
@@ -111,8 +110,8 @@ pub export fn R_DrawColumnLow() void {
     // Blocky mode, need to multiply by 2.
     dc_x <<= 1;
 
-    var dest = ylookup[@intCast(dc_yl)] + @as(usize, @intCast(columnofs[@intCast(dc_x)]));
-    var dest2 = ylookup[@intCast(dc_yl)] + @as(usize, @intCast(columnofs[@intCast(dc_x + 1)]));
+    var dest = ylookup[@intCast(dc_yl)] + columnofs[@intCast(dc_x)];
+    var dest2 = ylookup[@intCast(dc_yl)] + columnofs[@intCast(dc_x + 1)];
 
     const fracstep = dc_iscale;
     var frac = dc_texturemid +% (dc_yl - c.centery) *% fracstep;
@@ -141,7 +140,7 @@ pub export fn R_DrawFuzzColumn() void {
     if (dc_yh - dc_yl < 0) return;
 
     // Does not work with blocky mode.
-    var dest = ylookup[@intCast(dc_yl)] + @as(usize, @intCast(columnofs[@intCast(dc_x)]));
+    var dest = ylookup[@intCast(dc_yl)] + columnofs[@intCast(dc_x)];
 
     for (0..@intCast(dc_yh - dc_yl + 1)) |_| {
         // Copy the pixel one row above or below, darkened through colormap 6.
@@ -162,7 +161,7 @@ pub export fn R_DrawFuzzColumn() void {
 pub export fn R_DrawTranslatedColumn() void {
     if (dc_yh - dc_yl < 0) return;
 
-    var dest = ylookup[@intCast(dc_yl)] + @as(usize, @intCast(columnofs[@intCast(dc_x)]));
+    var dest = ylookup[@intCast(dc_yl)] + columnofs[@intCast(dc_x)];
     const fracstep = dc_iscale;
     var frac = dc_texturemid +% (dc_yl - c.centery) *% fracstep;
 
@@ -183,15 +182,12 @@ pub export fn R_DrawTranslatedColumn() void {
 /// red. Assumes a given structure of the PLAYPAL. Could be read from a lump
 /// instead.
 pub export fn R_InitTranslationTables() void {
-    translation_tables = z_zone.alloc(u8, 256 * 3, .Static, null);
-    translationtables = translation_tables.ptr;
-
     // Players 2-4 wear gray, brown and red: each table maps the 16-color green
     // ramp (0x70-0x7f) to the matching shade of that ramp, and every other
     // color to itself.
-    const gray = translation_tables[0..256];
-    const brown = translation_tables[256..512];
-    const red = translation_tables[512..768];
+    const gray = &translation_tables[0];
+    const brown = &translation_tables[1];
+    const red = &translation_tables[2];
     for (gray, brown, red, 0..) |*g, *b, *r, i| {
         const color: u8 = @intCast(i);
         if (color >= 0x70 and color <= 0x7f) {
@@ -218,7 +214,7 @@ pub export fn R_DrawSpan() void {
     var xfrac = ds_xfrac;
     var yfrac = ds_yfrac;
 
-    var dest = ylookup[@intCast(ds_y)] + @as(usize, @intCast(columnofs[@intCast(ds_x1)]));
+    var dest = ylookup[@intCast(ds_y)] + columnofs[@intCast(ds_x1)];
     for (0..@intCast(ds_x2 - ds_x1 + 1)) |_| {
         // Current texture index in u,v.
         const spot: usize = @intCast(((yfrac >> (16 - 6)) & (63 * 64)) + ((xfrac >> 16) & 63));
@@ -242,7 +238,7 @@ pub export fn R_DrawSpanLow() void {
     ds_x1 <<= 1;
     ds_x2 <<= 1;
 
-    var dest = ylookup[@intCast(ds_y)] + @as(usize, @intCast(columnofs[@intCast(ds_x1)]));
+    var dest = ylookup[@intCast(ds_y)] + columnofs[@intCast(ds_x1)];
     for (0..@intCast(ds_x2 - ds_x1 + 1)) |_| {
         const spot: usize = @intCast(((yfrac >> (16 - 6)) & (63 * 64)) + ((xfrac >> 16) & 63));
         // Lowres/blocky mode does it twice, while scale is adjusted appropriately.
@@ -263,7 +259,7 @@ pub export fn R_InitBuffer(width: c_int, height: c_int) void {
 
     // Column offset. For windows.
     for (columnofs[0..@intCast(width)], 0..) |*ofs, i| {
-        ofs.* = viewwindowx + @as(c_int, @intCast(i));
+        ofs.* = @as(usize, @intCast(viewwindowx)) + i;
     }
 
     // Same with base row offset

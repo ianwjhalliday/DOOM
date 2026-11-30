@@ -1,4 +1,6 @@
-const FRACUNIT = @import("m_fixed.zig").FRACUNIT;
+const m_fixed = @import("m_fixed.zig");
+const fixed_t = m_fixed.fixed_t;
+const FRACUNIT = m_fixed.FRACUNIT;
 
 // SKY, store the number for name.
 pub const SKYFLATNAME = "F_SKY1";
@@ -10,8 +12,8 @@ pub const ANGLETOSKYSHIFT = 22;
 // sky mapping
 //
 pub export var skyflatnum: c_int = undefined;
-pub export var skytexture: c_int = undefined;
-pub export var skytexturemid: c_int = undefined;
+pub var skytexture: c_int = undefined;
+pub var skytexturemid: fixed_t = undefined;
 
 
 

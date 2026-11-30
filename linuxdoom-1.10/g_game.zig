@@ -786,15 +786,6 @@ pub fn G_PlayerReborn(player: c_uint) void {
     p.maxammo = c.maxammo;
 }
 
-/// finesine indexed the way vanilla's DOS build did. A negative index read
-/// backwards into finetangent, which came just before finesine in memory.
-fn vanillaFineSine(i: i32) fixed_t {
-    return if (i >= 0)
-        m_angle.finesine[@intCast(i)]
-    else
-        m_angle.finetangent[@intCast(m_angle.FINEANGLES / 2 + i)];
-}
-
 //
 // G_CheckSpot
 // Returns false if the player cannot be respawned
@@ -836,8 +827,8 @@ fn G_CheckSpot(playernum: usize, mthing: *MapThing) bool {
     const an = (@as(i32, ANG45) *% @as(i32, @divTrunc(mthing.angle, 45))) >> ANGLETOFINESHIFT;
 
     const mo = P_SpawnMobj(
-        x+20*vanillaFineSine(an + m_angle.FINEANGLES / 4), // finecosine[an]
-        y+20*vanillaFineSine(an),
+        x+20*m_angle.vanillaFineSine(an + m_angle.FINEANGLES / 4), // finecosine[an]
+        y+20*m_angle.vanillaFineSine(an),
         ss[0].sector[0].floorheight,
         .TFOG,
     );

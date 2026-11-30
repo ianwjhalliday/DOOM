@@ -44,14 +44,14 @@ pub export var floorplane: ?*VisPlane = null;
 pub export var ceilingplane: ?*VisPlane = null;
 
 const MAXOPENINGS = doomdef.SCREENWIDTH * 64;
-export var openings: [MAXOPENINGS]c_short = @splat(0);
-pub export var lastopening: ?[*]c_short = null;
+var openings: [MAXOPENINGS]c_short = @splat(0);
+var openings_used: usize = 0;
 
 // Clip values are the solid pixel bounding the range.
 //  floorclip starts out SCREENHEIGHT
 //  ceilingclip starts out -1
-pub export var floorclip: [doomdef.SCREENWIDTH]c_short = @splat(0);
-pub export var ceilingclip: [doomdef.SCREENWIDTH]c_short = @splat(0);
+pub var floorclip: [doomdef.SCREENWIDTH]c_short = @splat(0);
+pub var ceilingclip: [doomdef.SCREENWIDTH]c_short = @splat(0);
 
 // spanstart holds the start of a plane span initialized to 0 at start
 var spanstart: [doomdef.SCREENHEIGHT]c_int = @splat(0);
@@ -69,6 +69,12 @@ var cachedheight: [doomdef.SCREENHEIGHT]fixed_t = @splat(0);
 var cacheddistance: [doomdef.SCREENHEIGHT]fixed_t = @splat(0);
 var cachedxstep: [doomdef.SCREENHEIGHT]fixed_t = @splat(0);
 var cachedystep: [doomdef.SCREENHEIGHT]fixed_t = @splat(0);
+
+/// Reserves n entries of the openings pool for this frame.
+pub fn allocOpenings(n: usize) []c_short {
+    defer openings_used += n;
+    return openings[openings_used..][0..n];
+}
 
 fn R_MapPlane(y: c_int, x1: c_int, x2: c_int) void {
     const uy: usize = @intCast(y);
@@ -111,7 +117,7 @@ pub export fn R_ClearPlanes() void {
     @memset(ceilingclip[0..width], -1);
 
     visplane_count = 0;
-    lastopening = &openings;
+    openings_used = 0;
 
     cachedheight = @splat(0);
 
@@ -148,7 +154,7 @@ pub export fn R_FindPlane(height: fixed_t, picnum: c_int, lightlevel: c_int) *Vi
     return pl;
 }
 
-pub export fn R_CheckPlane(pl: *VisPlane, start: c_int, stop: c_int) *VisPlane {
+pub fn R_CheckPlane(pl: *VisPlane, start: c_int, stop: c_int) *VisPlane {
     const intrl, const unionl = if (start < pl.minx) .{ pl.minx, start } else .{ start, pl.minx };
     const intrh, const unionh = if (stop > pl.maxx) .{ pl.maxx, stop } else .{ stop, pl.maxx };
 
@@ -220,7 +226,7 @@ pub export fn R_DrawPlanes() void {
                 if (r_draw.dc_yl <= r_draw.dc_yh) {
                     const angle = (c.viewangle +% c.xtoviewangle[x]) >> ANGLETOSKYSHIFT;
                     r_draw.dc_x = @intCast(x);
-                    r_draw.dc_source = r_data.R_GetColumn(r_sky.skytexture, @intCast(angle));
+                    r_draw.dc_source = r_data.R_GetColumn(@intCast(r_sky.skytexture), @intCast(angle));
                     c.colfunc.?();
                 }
             }

@@ -35,6 +35,23 @@ pub export fn SlopeDiv(num: c_uint, den: c_uint) c_int {
     return if (ans <= SLOPERANGE) @intCast(ans) else SLOPERANGE;
 }
 
+// The DOS build's tables.c laid finetangent out directly before finesine,
+// and a few vanilla code paths index past the end of one into the other.
+// These reproduce those reads.
+
+/// finesine indexed as vanilla does. A negative index reads backwards into
+/// the end of finetangent.
+pub fn vanillaFineSine(i: i32) fixed_t {
+    return if (i >= 0) finesine[@intCast(i)] else finetangent[@intCast(FINEANGLES / 2 + i)];
+}
+
+/// finetangent indexed as vanilla does. An index of FINEANGLES / 2 or more
+/// reads on into finesine.
+pub fn vanillaFineTangent(i: usize) fixed_t {
+    const half = FINEANGLES / 2;
+    return if (i < half) finetangent[i] else finesine[i - half];
+}
+
 pub export const finetangent: [FINEANGLES / 2]fixed_t = .{
     -170910304,-56965752,-34178904,-24413316,-18988036,-15535599,-13145455,-11392683,
     -10052327,-8994149,-8137527,-7429880,-6835455,-6329090,-5892567,-5512368,

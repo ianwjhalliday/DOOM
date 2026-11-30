@@ -73,9 +73,7 @@ const Texture = struct {
 
 var textures: []Texture = undefined;
 pub var texture_heights: []fixed_t = &.{};
-pub export var textureheight: [*]fixed_t = undefined;
 pub var texture_translations: []c_int = &.{};
-pub export var texturetranslation: [*]c_int = undefined;
 
 pub export fn R_InitData() void {
     R_InitTextures();
@@ -207,17 +205,13 @@ fn R_InitTextures() void {
         R_GenerateLookup(texture, texnum);
     }
 
-    // TODO: Use slices directly once texturetranslation and textureheight
-    // users are all zig
     texture_translations = z_zone.alloc(c_int, count + 1, .Static, null);
     for (texture_translations, 0..) |*t, i| {
         t.* = @intCast(i);
     }
-    texturetranslation = texture_translations.ptr;
 
     texture_heights = z_zone.alloc(fixed_t, count, .Static, null);
     for (texture_heights, textures) |*h, t| h.* = @as(fixed_t, t.height) << FRACBITS;
-    textureheight = texture_heights.ptr;
 }
 
 fn R_GenerateLookup(texture: *Texture, texnum: usize) void {
@@ -260,11 +254,10 @@ fn R_GenerateLookup(texture: *Texture, texnum: usize) void {
     }
 }
 
-pub export var firstflat: c_int = 0;
+pub var firstflat: c_int = 0;
 var numflats: usize = 0;
 
 pub var flat_translations: []c_int = &.{};
-pub export var flattranslation: [*]c_int = undefined;
 
 fn R_InitFlats() void {
     firstflat = w_wad.W_GetNumForName("F_START") + 1;
@@ -274,16 +267,14 @@ fn R_InitFlats() void {
     flat_translations = z_zone.alloc(c_int, numflats + 1, .Static, null);
 
     for (flat_translations, 0..) |*f, i| f.* = @intCast(i);
-
-    flattranslation = flat_translations.ptr;
 }
 
-pub export var firstspritelump: c_int = 0;
-pub export var lastspritelump: c_int = 0;
+pub var firstspritelump: c_int = 0;
+pub var lastspritelump: c_int = 0;
 
-pub export var spritewidth: [*]fixed_t = undefined;
-pub export var spriteoffset: [*]fixed_t = undefined;
-pub export var spritetopoffset: [*]fixed_t = undefined;
+pub var spritewidth: []fixed_t = undefined;
+pub var spriteoffset: []fixed_t = undefined;
+pub var spritetopoffset: []fixed_t = undefined;
 
 /// Finds the width and hoffset of all sprites in the wad, so the sprite does
 /// not need to be cached completely just for having the header info ready
@@ -293,11 +284,11 @@ fn R_InitSprites() void {
     lastspritelump = w_wad.W_GetNumForName("S_END") - 1;
     const numspritelumps: usize = @intCast(lastspritelump - firstspritelump + 1);
 
-    const widths = z_zone.alloc(fixed_t, numspritelumps, .Static, null);
-    const offsets = z_zone.alloc(fixed_t, numspritelumps, .Static, null);
-    const topoffsets = z_zone.alloc(fixed_t, numspritelumps, .Static, null);
+    spritewidth  = z_zone.alloc(fixed_t, numspritelumps, .Static, null);
+    spriteoffset = z_zone.alloc(fixed_t, numspritelumps, .Static, null);
+    spritetopoffset = z_zone.alloc(fixed_t, numspritelumps, .Static, null);
 
-    for (widths, offsets, topoffsets, 0..) |*width, *offset, *topoffset, i| {
+    for (spritewidth, spriteoffset, spritetopoffset, 0..) |*width, *offset, *topoffset, i| {
         if (i % 64 == 0) {
             i_system.stdout().print(".", .{}) catch {};
         }
@@ -307,10 +298,6 @@ fn R_InitSprites() void {
         offset.* = @as(fixed_t, std.mem.readInt(i16, patch[4..6], .little)) << FRACBITS;
         topoffset.* = @as(fixed_t, std.mem.readInt(i16, patch[6..8], .little)) << FRACBITS;
     }
-
-    spritewidth = widths.ptr;
-    spriteoffset = offsets.ptr;
-    spritetopoffset = topoffsets.ptr;
 }
 
 /// This could be wider for >8 bit display. Indeed, true color support is
@@ -327,8 +314,8 @@ fn R_InitColormaps() void {
     colormaps = tables.ptr;
 }
 
-pub export fn R_GetColumn(texnum: c_int, colnum: c_int) [*]u8 {
-    const texture = &textures[@intCast(texnum)];
+pub fn R_GetColumn(texnum: usize, colnum: c_int) [*]u8 {
+    const texture = &textures[texnum];
     const col: usize = @intCast(colnum & texture.width_mask);
 
     return switch (texture.columns[col]) {

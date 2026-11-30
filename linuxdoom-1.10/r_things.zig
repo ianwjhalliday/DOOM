@@ -28,6 +28,7 @@ const FF_FRAMEMASK = p_pspr.FF_FRAMEMASK;
 const FF_FULLBRIGHT = p_pspr.FF_FULLBRIGHT;
 const r_data = @import("r_data.zig");
 const r_draw = @import("r_draw.zig");
+const r_segs = @import("r_segs.zig");
 const w_wad = @import("w_wad.zig");
 const z_zone = @import("z_zone.zig");
 
@@ -39,7 +40,8 @@ pub export var pspriteiscale: fixed_t = 0;
 
 var spritelights: *const [c.MAXLIGHTSCALE][*c]u8 = undefined;
 
-pub export var negonearray: [doomdef.SCREENWIDTH]c_short = @splat(0);
+/// Clip rows that never hide anything from the top (the row above the screen).
+pub const negonearray: [doomdef.SCREENWIDTH]c_short = @splat(-1);
 pub export var screenheightarray: [doomdef.SCREENWIDTH]c_short = @splat(0);
 
 // variables used to look up and range check thing_t sprites patches
@@ -219,7 +221,6 @@ var vissprite_count: usize = 0;
 var overflowsprite: VisSprite = std.mem.zeroes(VisSprite);
 
 pub fn R_InitSprites(namelist: []const [:0]const u8) void {
-    negonearray = @splat(-1);
     R_InitSpriteDefs(namelist);
 }
 
@@ -233,13 +234,10 @@ fn R_NewVisSprite() *VisSprite {
     return &vissprites[vissprite_count - 1];
 }
 
-export var mfloorclip: [*]c_short = undefined;
-export var mceilingclip: [*]c_short = undefined;
+pub var spryscale: fixed_t = 0;
+pub var sprtopscreen: fixed_t = 0;
 
-export var spryscale: fixed_t = 0;
-export var sprtopscreen: fixed_t = 0;
-
-pub export fn R_DrawMaskedColumn(column: [*]const u8) void {
+pub fn R_DrawMaskedColumn(column: [*]const u8, ceilingclip: c_short, floorclip: c_short) void {
     const basetexturemid = r_draw.dc_texturemid;
 
     var post = column;
@@ -250,9 +248,8 @@ pub export fn R_DrawMaskedColumn(column: [*]const u8) void {
         const topscreen = sprtopscreen +% spryscale *% topdelta;
         const bottomscreen = topscreen +% spryscale *% length;
 
-        const x: usize = @intCast(r_draw.dc_x);
-        r_draw.dc_yl = @max((topscreen +% FRACUNIT - 1) >> FRACBITS, mceilingclip[x] + 1);
-        r_draw.dc_yh = @min((bottomscreen -% 1) >> FRACBITS, mfloorclip[x] - 1);
+        r_draw.dc_yl = @max((topscreen +% FRACUNIT - 1) >> FRACBITS, ceilingclip + 1);
+        r_draw.dc_yh = @min((bottomscreen -% 1) >> FRACBITS, floorclip - 1);
 
         if (r_draw.dc_yl <= r_draw.dc_yh) {
             r_draw.dc_source = post + 3; // the post's pixels
@@ -267,7 +264,11 @@ pub export fn R_DrawMaskedColumn(column: [*]const u8) void {
     r_draw.dc_texturemid = basetexturemid;
 }
 
-fn R_DrawVisSprite(vis: *VisSprite) void {
+fn R_DrawVisSprite(
+    vis: *VisSprite,
+    ceilingclip: *const [doomdef.SCREENWIDTH]c_short,
+    floorclip: *const [doomdef.SCREENWIDTH]c_short,
+) void {
     const patch = w_wad.W_CacheLumpNum([*]const u8, vis.patch + r_data.firstspritelump, .Cache);
 
     if (vis.colormap) |cm| {
@@ -276,7 +277,7 @@ fn R_DrawVisSprite(vis: *VisSprite) void {
             c.colfunc = &r_draw.R_DrawTranslatedColumn;
             // The translation bits pick a table: 1 gray, 2 brown, 3 red.
             const table: usize = @intCast((vis.mobjflags & MF_TRANSLATION) >> MF_TRANSSHIFT);
-            r_draw.dc_translation = r_draw.translation_tables[(table - 1) * 256 ..].ptr;
+            r_draw.dc_translation = &r_draw.translation_tables[table - 1];
         }
     } else {
         // no colormap means shadow draw
@@ -294,7 +295,7 @@ fn R_DrawVisSprite(vis: *VisSprite) void {
         r_draw.dc_x = @intCast(x);
         const texturecolumn: usize = @intCast(frac >> FRACBITS);
         const ofs = std.mem.readInt(u32, patch[8..][texturecolumn * 4 ..][0..4], .little);
-        R_DrawMaskedColumn(patch + ofs);
+        R_DrawMaskedColumn(patch + ofs, ceilingclip[x], floorclip[x]);
         frac +%= vis.xiscale;
     }
 
@@ -452,7 +453,8 @@ fn R_DrawPSprite(psp: *p_pspr.PspDef) void {
     };
     if (x1 < 0) vis.startfrac +%= vis.xiscale *% -x1;
 
-    R_DrawVisSprite(&vis);
+    // clip to screen bounds
+    R_DrawVisSprite(&vis, &negonearray, &screenheightarray);
 }
 
 fn R_DrawPlayerSprites() void {
@@ -462,10 +464,6 @@ fn R_DrawPlayerSprites() void {
     const lightnum = (view_player.mo.?.subsector.sector.*.lightlevel >> c.LIGHTSEGSHIFT) + c.extralight;
     const index: usize = @intCast(std.math.clamp(lightnum, 0, c.LIGHTLEVELS - 1));
     spritelights = &c.scalelight[index];
-
-    // clip to screen bounds
-    mfloorclip = &screenheightarray;
-    mceilingclip = &negonearray;
 
     // add all active psprites
     for (&view_player.psprites) |*psp| if (psp.state != null) {
@@ -485,11 +483,6 @@ fn R_SortVisSprites() void {
     }.lessThan);
 }
 
-/// The drawsegs r_bsp and r_segs have stored this frame.
-fn drawSegs() []c.drawseg_t {
-    return c.drawsegs[0 .. c.ds_p - &c.drawsegs[0]];
-}
-
 fn R_DrawSprite(spr: *VisSprite) void {
     var clipbot: [doomdef.SCREENWIDTH]c_short = undefined;
     var cliptop: [doomdef.SCREENWIDTH]c_short = undefined;
@@ -498,11 +491,11 @@ fn R_DrawSprite(spr: *VisSprite) void {
 
     // Scan drawsegs from end to start for obscuring segs. The first drawseg
     // that has a greater scale is the clip seg.
-    var segs = std.mem.reverseIterator(drawSegs());
+    var segs = std.mem.reverseIterator(r_segs.drawSegs());
     while (segs.nextPtr()) |ds| {
         // determine if the drawseg obscures the sprite
         if (ds.x1 > spr.x2 or ds.x2 < spr.x1 or
-            (ds.silhouette == 0 and ds.maskedtexturecol == null))
+            (ds.bottom_silhouette == null and ds.top_silhouette == null and ds.maskedtexturecol == null))
         {
             // does not cover sprite
             continue;
@@ -519,23 +512,19 @@ fn R_DrawSprite(spr: *VisSprite) void {
         {
             // masked mid texture?
             if (ds.maskedtexturecol != null) {
-                c.R_RenderMaskedSegRange(ds, r1, r2);
+                r_segs.R_RenderMaskedSegRange(ds, r1, r2);
             }
             // seg is behind sprite
             continue;
         }
 
         // clip this piece of the sprite
-        var silhouette = ds.silhouette;
-
-        if (spr.gz >= ds.bsilheight) silhouette &= ~c.SIL_BOTTOM;
-        if (spr.gzt <= ds.tsilheight) silhouette &= ~c.SIL_TOP;
-
-        const clip_bot = silhouette & c.SIL_BOTTOM != 0;
-        const clip_top = silhouette & c.SIL_TOP != 0;
+        const clip_bot = if (ds.bottom_silhouette) |h| spr.gz < h else false;
+        const clip_top = if (ds.top_silhouette) |h| spr.gzt > h else false;
         for (@intCast(r1)..@intCast(r2 + 1)) |x| {
-            if (clip_bot and clipbot[x] == -2) clipbot[x] = ds.sprbottomclip[x];
-            if (clip_top and cliptop[x] == -2) cliptop[x] = ds.sprtopclip[x];
+            const i = x - @as(usize, @intCast(ds.x1));
+            if (clip_bot and clipbot[x] == -2) clipbot[x] = ds.sprbottomclip.?[i];
+            if (clip_top and cliptop[x] == -2) cliptop[x] = ds.sprtopclip.?[i];
         }
     }
 
@@ -547,9 +536,7 @@ fn R_DrawSprite(spr: *VisSprite) void {
         if (cliptop[x] == -2) cliptop[x] = -1;
     }
 
-    mfloorclip = &clipbot;
-    mceilingclip = &cliptop;
-    R_DrawVisSprite(spr);
+    R_DrawVisSprite(spr, &cliptop, &clipbot);
 }
 
 pub export fn R_DrawMasked() void {
@@ -560,10 +547,10 @@ pub export fn R_DrawMasked() void {
     }
 
     // render any remaining masked mid textures
-    var segs = std.mem.reverseIterator(drawSegs());
+    var segs = std.mem.reverseIterator(r_segs.drawSegs());
     while (segs.nextPtr()) |ds| {
         if (ds.maskedtexturecol != null) {
-            c.R_RenderMaskedSegRange(ds, ds.x1, ds.x2);
+            r_segs.R_RenderMaskedSegRange(ds, ds.x1, ds.x2);
         }
     }
 
