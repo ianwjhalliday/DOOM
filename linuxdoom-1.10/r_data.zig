@@ -10,6 +10,7 @@ const FRACBITS = m_fixed.FRACBITS;
 const p_setup = @import("p_setup.zig");
 const p_tick = @import("p_tick.zig");
 const r_sky = @import("r_sky.zig");
+const r_things = @import("r_things.zig");
 const w_wad = @import("w_wad.zig");
 const z_zone = @import("z_zone.zig");
 
@@ -470,7 +471,7 @@ pub fn R_PrecacheLevel() void {
     };
 
     // Precache sprites.
-    const spritepresent = std.heap.c_allocator.alloc(bool, @intCast(c.numsprites)) catch {
+    const spritepresent = std.heap.c_allocator.alloc(bool, r_things.sprites.len) catch {
         I_Error("R_PrecacheLevel: can't allocate the spritepresent list\n");
     };
     defer std.heap.c_allocator.free(spritepresent);
@@ -481,8 +482,8 @@ pub fn R_PrecacheLevel() void {
         spritepresent[@intCast(@backingInt(th.sprite))] = true;
     }
 
-    for (spritepresent, c.sprites[0..@intCast(c.numsprites)]) |present, *sprite| if (present) {
-        for (sprite.spriteframes[0..@intCast(sprite.numframes)]) |*frame| {
+    for (spritepresent, r_things.sprites) |present, *sprite| if (present) {
+        for (sprite.frames) |*frame| {
             for (0..8) |k| {
                 const lump = firstspritelump + frame.lump[k];
                 _ = w_wad.W_CacheLumpNum([*]const u8, lump, .Cache);

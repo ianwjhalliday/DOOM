@@ -54,7 +54,11 @@ pub const SpriteNum = enum(c_int) {
     pub const count = @typeInfo(SpriteNum).@"enum".field_names.len;
 
     pub fn name(sn: SpriteNum) [*:0]const u8 {
-        return sprnames[@intCast(@backingInt(sn))].?;
+        return SpriteNum.names()[@intCast(@backingInt(sn))].?;
+    }
+
+    pub fn names() []const [:0]const u8 {
+        return @typeInfo(SpriteNum).@"enum".field_names;
     }
 };
 
@@ -1230,22 +1234,6 @@ pub const MObjInfo = struct {
     activesound: Sfx,
     flags: c_int,
     raisestate: StateNum,
-};
-
-/// The sprite names for R_InitSprites. R_InitSpriteDefs counts them by
-/// scanning for a null entry, but vanilla's array had none and the scan read
-/// past its end. The null sentinel here stops it. This array goes away once
-/// r_things is Zig and reads @typeInfo(SpriteNum).@"enum".field_names.
-pub const sprnames: [SpriteNum.count:null]?[*:0]const u8 = blk: {
-    const field_names = @typeInfo(SpriteNum).@"enum".field_names;
-    const field_values = @typeInfo(SpriteNum).@"enum".field_values;
-    var result: [SpriteNum.count:null]?[*:0]const u8 = undefined;
-
-    for (field_names, field_values) |name, i| {
-        result[i] = name.ptr;
-    }
-
-    break :blk result;
 };
 
 fn mobjAction(f: *const fn (*MObj) callconv(.c) void) ActionFn {

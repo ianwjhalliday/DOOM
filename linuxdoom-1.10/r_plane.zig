@@ -16,6 +16,7 @@ const FixedMul = m_fixed.FixedMul;
 const r_data = @import("r_data.zig");
 const r_draw = @import("r_draw.zig");
 const r_sky = @import("r_sky.zig");
+const r_things = @import("r_things.zig");
 const ANGLETOSKYSHIFT = r_sky.ANGLETOSKYSHIFT;
 const w_wad = @import("w_wad.zig");
 const z_zone = @import("z_zone.zig");
@@ -208,7 +209,7 @@ pub export fn R_DrawPlanes() void {
         if (pl.picnum == r_sky.skyflatnum) {
             // Sky is always drawn full bright, using colormaps[0].
             // Due to this, sky is not affected by INVUL inverse mapping.
-            r_draw.dc_iscale = c.pspriteiscale >> @intCast(c.detailshift);
+            r_draw.dc_iscale = r_things.pspriteiscale >> @intCast(c.detailshift);
             r_draw.dc_colormap = r_data.colormaps;
             r_draw.dc_texturemid = r_sky.skytexturemid;
 

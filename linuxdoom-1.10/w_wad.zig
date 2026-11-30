@@ -28,9 +28,7 @@ const LumpInfo = extern struct {
 };
 
 // Location of each lump on disk.
-var lumpinfo_slice: []LumpInfo = undefined;
-pub export var lumpinfo: ?[*]LumpInfo = null;
-var numlumps: usize = 0;
+pub var lumpinfo: []LumpInfo = undefined;
 var lumpcache: []?*anyopaque = undefined;
 
 var reloadlump: usize = 0;
@@ -91,7 +89,7 @@ pub fn W_AddFile(_filename: []const u8) void {
     const filename = if (_filename[0] == '~') blk: {
         // handle reload indicator.
         reloadname = _filename[1..];
-        reloadlump = numlumps;
+        reloadlump = lumpinfo.len;
         break :blk _filename[1..];
     } else _filename;
 
@@ -102,7 +100,7 @@ pub fn W_AddFile(_filename: []const u8) void {
     };
 
     stdout.print(" adding {s}\n", .{filename}) catch {};
-    const startlump = numlumps;
+    const startlump = lumpinfo.len;
     var singleinfo: FileLump = undefined;
     var fileinfo: []FileLump = undefined;
 
@@ -116,7 +114,6 @@ pub fn W_AddFile(_filename: []const u8) void {
         singleinfo.filepos = 0;
         singleinfo.size = filelength(file);
         ExtractFileBase(filename, &singleinfo.name);
-        numlumps += 1;
     } else {
         // WAD file
         var header_bytes: [@sizeOf(WadInfo)]u8 = undefined;
@@ -143,23 +140,21 @@ pub fn W_AddFile(_filename: []const u8) void {
         _ = file.readPositionalAll(i_system.io, std.mem.sliceAsBytes(fileinfo), @intCast(header.infotableofs)) catch {
             I_Error("Failed to read WAD lump infos");
         };
-
-        numlumps += @intCast(header.numlumps);
     }
 
     // Fill in lumpinfo
-    lumpinfo_slice = std.heap.c_allocator.realloc(lumpinfo_slice, @sizeOf(LumpInfo) * numlumps) catch {
+    const new_len = lumpinfo.len + fileinfo.len;
+    lumpinfo = std.heap.c_allocator.realloc(lumpinfo, new_len) catch {
         I_Error("Couldn't realloc lumpinfo");
     };
-    lumpinfo = lumpinfo_slice.ptr;
 
     const storehandle = if (reloadname != null) -1 else file.handle;
 
-    for (startlump..numlumps) |i| {
-        lumpinfo_slice[i].handle = storehandle;
-        lumpinfo_slice[i].position = LONG(fileinfo[i - startlump].filepos);
-        lumpinfo_slice[i].size = LONG(fileinfo[i - startlump].size);
-        @memcpy(&lumpinfo_slice[i].name, &fileinfo[i - startlump].name);
+    for (startlump..lumpinfo.len) |i| {
+        lumpinfo[i].handle = storehandle;
+        lumpinfo[i].position = LONG(fileinfo[i - startlump].filepos);
+        lumpinfo[i].size = LONG(fileinfo[i - startlump].size);
+        @memcpy(&lumpinfo[i].name, &fileinfo[i - startlump].name);
     }
 
     if (reloadname != null) {
@@ -207,8 +202,8 @@ pub fn W_Reload() void {
             Z_Free(lumpcache[i].?);
         }
 
-        lumpinfo_slice[i].position = LONG(fileinfo[i - reloadlump].filepos);
-        lumpinfo_slice[i].size = LONG(fileinfo[i - reloadlump].size);
+        lumpinfo[i].position = LONG(fileinfo[i - reloadlump].filepos);
+        lumpinfo[i].size = LONG(fileinfo[i - reloadlump].size);
     }
 
     file.close(i_system.io);
@@ -230,10 +225,10 @@ pub fn W_Reload() void {
 //
 pub fn W_InitMultipleFiles(filenames: [][]const u8) void {
     // open all the files, load headers, and count lumps
-    numlumps = 0;
+    lumpinfo.len = 0;
 
     // will be reallocated as lumps are added
-    lumpinfo_slice = std.heap.c_allocator.alloc(LumpInfo, 0) catch {
+    lumpinfo = std.heap.c_allocator.alloc(LumpInfo, 0) catch {
         I_Error("W_InitFiles: failed to allocate initial lumpinfo_slice");
     };
 
@@ -241,12 +236,12 @@ pub fn W_InitMultipleFiles(filenames: [][]const u8) void {
         W_AddFile(filename);
     }
 
-    if (numlumps == 0) {
+    if (lumpinfo.len == 0) {
         I_Error("W_InitFiles: no files found");
     }
 
     // set up caching
-    lumpcache = std.heap.c_allocator.alloc(?*anyopaque, numlumps) catch {
+    lumpcache = std.heap.c_allocator.alloc(?*anyopaque, lumpinfo.len) catch {
         I_Error("Couldn't allocate lumpcache");
     };
 
@@ -266,9 +261,9 @@ pub fn W_CheckNumForName(name: []const u8) c_int {
     }
 
     // scan backwards so patch lump files take precedence
-    for (0..numlumps) |i| {
-        const ir = numlumps - 1 - i;
-        if (std.mem.eql(u8, &name_upper, &lumpinfo_slice[ir].name)) {
+    for (0..lumpinfo.len) |i| {
+        const ir = lumpinfo.len - 1 - i;
+        if (std.mem.eql(u8, &name_upper, &lumpinfo[ir].name)) {
             return @intCast(ir);
         }
     }
@@ -312,11 +307,11 @@ comptime {
 // Returns the buffer size needed to load the given lump.
 //
 pub fn W_LumpLength(lump: c_int) usize {
-    if (lump >= numlumps) {
+    if (lump >= lumpinfo.len) {
         I_Error("W_LumpLength: %i >= numlumps", lump);
     }
 
-    return @intCast(lumpinfo_slice[@intCast(lump)].size);
+    return @intCast(lumpinfo[@intCast(lump)].size);
 }
 
 //
@@ -325,11 +320,11 @@ pub fn W_LumpLength(lump: c_int) usize {
 //  which must be >= W_LumpLength().
 //
 pub fn W_ReadLump(lump: c_int, dest: *anyopaque) void {
-    if (lump >= numlumps) {
+    if (lump >= lumpinfo.len) {
         I_Error("W_ReadLump: %i >= numlumps", lump);
     }
 
-    const l = lumpinfo_slice[@intCast(lump)];
+    const l = lumpinfo[@intCast(lump)];
 
     const file: std.Io.File = if (l.handle == -1) blk: {
         // reloadable file, so use open / read / close
@@ -354,7 +349,7 @@ pub fn W_ReadLump(lump: c_int, dest: *anyopaque) void {
 // W_CacheLumpNum
 //
 fn W_CacheLumpNumC(lump: c_int, tag: Z_Tag) callconv(.c) *anyopaque {
-    if (lump >= numlumps) {
+    if (lump >= lumpinfo.len) {
         I_Error("W_CacheLumpNum: %i >= numlumps", lump);
     }
 

@@ -869,29 +869,15 @@ fn ST_doPaletteStuff() void {
         }
     }
 
-    var palette: c_int = undefined;
-    if (cnt != 0) {
-        palette = (cnt+7)>>3;
-
-        if (palette >= NUMREDPALS) {
-            palette = NUMREDPALS-1;
-        }
-
-        palette += STARTREDPALS;
-    } else if (plyr.bonuscount != 0) {
-        palette = (plyr.bonuscount+7)>>3;
-
-        if (palette >= NUMBONUSPALS) {
-            palette = NUMBONUSPALS-1;
-        }
-
-        palette += STARTBONUSPALS;
-    } else if (plyr.power(PowerType.IronFeet).* > 4*32
-              or plyr.power(PowerType.IronFeet).*&8 != 0) {
-        palette = RADIATIONPAL;
-    } else {
-        palette = 0;
-    }
+    const palette: c_int =
+        if (cnt != 0)
+            @min((cnt + 7) >> 3, NUMREDPALS - 1) + STARTREDPALS
+        else if (plyr.bonuscount != 0)
+            @min((plyr.bonuscount + 7) >> 3, NUMBONUSPALS - 1) + STARTBONUSPALS
+        else if (plyr.powerShows(PowerType.IronFeet))
+            RADIATIONPAL
+        else
+            0;
 
     if (palette != st_palette) {
         st_palette = palette;

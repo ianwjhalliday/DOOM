@@ -155,6 +155,13 @@ pub const Player = extern struct {
         return &player.powers[@backingInt(p)];
     }
 
+    /// Whether a power-up's effect shows: always while more than 128 tics
+    /// remain, then blinking every 8 tics as a warning it's running out.
+    pub fn powerShows(player: *const Player, p: PowerType) bool {
+        const tics = player.powers[@backingInt(p)];
+        return tics > 4 * 32 or tics & 8 != 0;
+    }
+
     pub fn psprite(player: *Player, n: PSprNum) *PspDef {
         return &player.psprites[@backingInt(n)];
     }

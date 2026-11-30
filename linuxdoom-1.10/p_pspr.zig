@@ -31,6 +31,11 @@ const MObj = p_mobj.MObj;
 const p_tick = @import("p_tick.zig");
 const s_sound = @import("s_sound.zig");
 
+// Frame flags:
+// handles maximum brightness (torches, muzzle flare, light sources)
+pub const FF_FULLBRIGHT = 0x8000; // flag in thing->frame
+pub const FF_FRAMEMASK = 0x7fff;
+
 const LOWERSPEED = 6 * FRACUNIT;
 const RAISESPEED = 6 * FRACUNIT;
 

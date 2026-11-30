@@ -26,7 +26,7 @@ pub export var columnofs: [MAXWIDTH]c_int = @splat(0);
 
 pub export var dc_translation: [*]u8 = undefined;
 pub var translation_tables: []u8 = undefined;
-export var translationtables: [*]u8 = undefined;
+pub export var translationtables: [*]u8 = undefined;
 
 // R_DrawColumn parameters
 pub export var dc_colormap: [*]u8 = undefined;
@@ -37,7 +37,7 @@ pub export var dc_iscale: fixed_t = 0;
 pub export var dc_texturemid: fixed_t = 0;
 
 /// first pixel in a column (possibly virtual)
-pub export var dc_source: [*]u8 = undefined;
+pub export var dc_source: [*]const u8 = undefined;
 
 // R_DrawSpan parameters
 pub export var ds_y: c_int = 0;

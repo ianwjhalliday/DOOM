@@ -17,6 +17,7 @@ const m_swap = @import("m_swap.zig");
 const LONG = m_swap.LONG;
 const SHORT = m_swap.SHORT;
 const r_data = @import("r_data.zig");
+const r_things = @import("r_things.zig");
 const sounds = @import("sounds.zig");
 const Sfx = sounds.Sfx;
 const s_sound = @import("s_sound.zig");
@@ -480,10 +481,10 @@ fn F_CastDrawer() void {
     F_CastPrint(castorder[castnum].name());
 
     // draw the current frame in the middle of the screen
-    const sprdef = &c.sprites[@intCast(@backingInt(caststate.sprite))];
-    const sprframe = &sprdef.spriteframes[@intCast(caststate.frame & c.FF_FRAMEMASK)];
+    const sprdef = &r_things.sprites[@intCast(@backingInt(caststate.sprite))];
+    const sprframe = &sprdef.frames[@intCast(caststate.frame & c.FF_FRAMEMASK)];
     const lump = sprframe.lump[0];
-    const flip = if (sprframe.flip[0] != 0) true else false;
+    const flip = sprframe.flip[0];
 
     const patch = W_CacheLumpNum(*patch_t, lump + r_data.firstspritelump, .Cache);
 

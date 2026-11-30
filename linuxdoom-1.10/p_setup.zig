@@ -40,6 +40,7 @@ const p_switch = @import("p_switch.zig");
 const p_tick = @import("p_tick.zig");
 const P_InitThinkers = p_tick.P_InitThinkers;
 const r_data = @import("r_data.zig");
+const r_things = @import("r_things.zig");
 const s_sound = @import("s_sound.zig");
 const S_Start = s_sound.S_Start;
 const w_wad = @import("w_wad.zig");
@@ -587,5 +588,5 @@ pub fn P_SetupLevel(episode: c_int, map: c_int) void {
 pub fn P_Init() void {
     p_switch.P_InitSwitchList();
     p_spec.P_InitPicAnims();
-    c.R_InitSprites(@ptrCast(@constCast(&d_info.sprnames)));
+    r_things.R_InitSprites(d_info.SpriteNum.names());
 }

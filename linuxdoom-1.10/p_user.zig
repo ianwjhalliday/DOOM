@@ -311,22 +311,16 @@ pub fn P_PlayerThink(player: *Player) void {
         player.bonuscount -= 1;
     }
 
+    // BUG: When the player has both Invulnerability and Infrared and
+    // Invulnerability starts its warning flash the code here sets the
+    // colormap to 0 instead of checking the Infrared state.
+    //
     // Handling colormaps.
     if (player.power(PowerType.Invulnerability).* != 0) {
-        if (player.power(PowerType.Invulnerability).* > 4 * 32
-            or player.power(PowerType.Invulnerability).* & 8 != 0) {
-            player.fixedcolormap = INVERSECOLORMAP;
-        } else {
-            player.fixedcolormap = 0;
-        }
+        player.fixedcolormap = if (player.powerShows(PowerType.Invulnerability)) INVERSECOLORMAP else 0;
     } else if (player.power(PowerType.Infrared).* != 0) {
-        if (player.power(PowerType.Infrared).* > 4 * 32
-            or player.power(PowerType.Infrared).* & 8 != 0) {
-            // almost full bright
-            player.fixedcolormap = 1;
-        } else {
-            player.fixedcolormap = 0;
-        }
+        // almost full bright
+        player.fixedcolormap = if (player.powerShows(PowerType.Infrared)) 1 else 0;
     } else {
         player.fixedcolormap = 0;
     }
