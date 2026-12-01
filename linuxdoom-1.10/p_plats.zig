@@ -164,7 +164,7 @@ pub fn EV_DoPlat(line: *c.line_t, plattype: PlatType, amount: c_int) bool {
             => {
                 sec.floorpic = p_setup.sides[@intCast(line.sidenum[0])].sector.*.floorpic;
                 const high = if (plattype == .raiseAndChange)
-                    sec.floorheight + amount * FRACUNIT
+                    sec.floorheight +% amount *% FRACUNIT
                 else high: {
                     sec.special = 0; // No more damage, if applicable
                     break :high p_spec.P_FindNextHighestFloor(sec, sec.floorheight);

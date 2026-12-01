@@ -405,13 +405,13 @@ fn P_XYMovement(mo: *MObj) void {
         var ptryy: fixed_t = undefined;
 
         if (xmove > c.MAXMOVE / 2 or ymove > c.MAXMOVE / 2) {
-            ptryx = mo.x + @divTrunc(xmove, 2);
-            ptryy = mo.y + @divTrunc(ymove, 2);
+            ptryx = mo.x +% @divTrunc(xmove, 2);
+            ptryy = mo.y +% @divTrunc(ymove, 2);
             xmove >>= 1;
             ymove >>= 1;
         } else {
-            ptryx = mo.x + xmove;
-            ptryy = mo.y + ymove;
+            ptryx = mo.x +% xmove;
+            ptryy = mo.y +% ymove;
             xmove = 0;
             ymove = 0;
         }
@@ -492,25 +492,25 @@ fn P_XYMovement(mo: *MObj) void {
 fn P_ZMovement(mo: *MObj) void {
     // check for smooth step up
     if (mo.player != null and mo.z < mo.floorz) {
-        mo.player.?.viewheight -= mo.floorz - mo.z;
+        mo.player.?.viewheight -%= mo.floorz -% mo.z;
 
-        mo.player.?.deltaviewheight = (c.VIEWHEIGHT - mo.player.?.viewheight) >> 3;
+        mo.player.?.deltaviewheight = (c.VIEWHEIGHT -% mo.player.?.viewheight) >> 3;
     }
 
     // adjust height
-    mo.z += mo.momz;
+    mo.z +%= mo.momz;
 
     if (mo.flags & MF_FLOAT != 0 and mo.target != null) {
         // float down towards target if too close
         if (mo.flags & MF_SKULLFLY == 0 and mo.flags & MF_INFLOAT == 0) {
-            const dist = p_maputil.P_AproxDistance(mo.x - mo.target.?.x, mo.y - mo.target.?.y);
+            const dist = p_maputil.P_AproxDistance(mo.x -% mo.target.?.x, mo.y -% mo.target.?.y);
 
-            const delta = (mo.target.?.z + (mo.height >> 1)) - mo.z;
+            const delta = (mo.target.?.z +% (mo.height >> 1)) -% mo.z;
 
-            if (delta < 0 and dist < -delta * 3) {
-                mo.z -= c.FLOATSPEED;
-            } else if (delta > 0 and dist < delta * 3) {
-                mo.z += c.FLOATSPEED;
+            if (delta < 0 and dist < -%delta *% 3) {
+                mo.z -%= c.FLOATSPEED;
+            } else if (delta > 0 and dist < delta *% 3) {
+                mo.z +%= c.FLOATSPEED;
             }
         }
     }
@@ -524,7 +524,7 @@ fn P_ZMovement(mo: *MObj) void {
         //  kinda useless there.
         if (mo.flags & MF_SKULLFLY != 0) {
             // the skull slammed into something
-            mo.momz = -mo.momz;
+            mo.momz = -%mo.momz;
         }
 
         if (mo.momz < 0) {
@@ -548,11 +548,11 @@ fn P_ZMovement(mo: *MObj) void {
         if (mo.momz == 0) {
             mo.momz = -c.GRAVITY * 2;
         } else {
-            mo.momz -= c.GRAVITY;
+            mo.momz -%= c.GRAVITY;
         }
     }
 
-    if (mo.z + mo.height > mo.ceilingz) {
+    if (mo.z +% mo.height > mo.ceilingz) {
         // BUG: Is this a bug? Original doom C code looked like this:
         //
         // ```c
@@ -573,11 +573,11 @@ fn P_ZMovement(mo: *MObj) void {
         if (mo.momz > 0) {
             mo.momz = 0;
         }
-        mo.z = mo.ceilingz - mo.height;
+        mo.z = mo.ceilingz -% mo.height;
 
         if (mo.flags & MF_SKULLFLY != 0) {
             // the skull slammed into something
-            mo.momz = -mo.momz;
+            mo.momz = -%mo.momz;
         }
 
         if (mo.flags & MF_MISSILE != 0 and mo.flags & MF_NOCLIP == 0) {
@@ -738,7 +738,7 @@ pub fn P_SpawnMobj(x: fixed_t, y: fixed_t, z: fixed_t, motype: MObjType) *MObj {
     if (z == c.ONFLOORZ) {
         mobj.z = mobj.floorz;
     } else if (z == c.ONCEILINGZ) {
-        mobj.z = mobj.ceilingz - mobj.info.height;
+        mobj.z = mobj.ceilingz -% mobj.info.height;
     } else {
         mobj.z = z;
     }
@@ -1001,7 +1001,7 @@ pub fn P_SpawnMapThing(mthing: *MapThing) void {
 // P_SpawnPuff
 //
 pub fn P_SpawnPuff(x: fixed_t, y: fixed_t, z: fixed_t) void {
-    const z_jittered = z + ((P_Random() - P_Random()) << 10);
+    const z_jittered = z +% ((P_Random() - P_Random()) << 10);
 
     const th = P_SpawnMobj(x, y, z_jittered, .PUFF);
     th.momz = FRACUNIT;
@@ -1022,7 +1022,7 @@ pub fn P_SpawnPuff(x: fixed_t, y: fixed_t, z: fixed_t) void {
 // P_SpawnBlood
 //
 pub fn P_SpawnBlood(x: fixed_t, y: fixed_t, z: fixed_t, damage: c_int) void {
-    const z_jittered = z + ((P_Random() - P_Random()) << 10);
+    const z_jittered = z +% ((P_Random() - P_Random()) << 10);
 
     const th = P_SpawnMobj(x, y, z_jittered, .BLOOD);
     th.momz = FRACUNIT * 2;
@@ -1054,9 +1054,9 @@ fn P_CheckMissileSpawn(th: *MObj) void {
 
     // move a little forward so an angle can
     // be computed if it immediately explodes
-    th.x += th.momx >> 1;
-    th.y += th.momy >> 1;
-    th.z += th.momz >> 1;
+    th.x +%= th.momx >> 1;
+    th.y +%= th.momy >> 1;
+    th.z +%= th.momz >> 1;
 
     if (!p_map.P_TryMove(th, th.x, th.y)) {
         P_ExplodeMissile(th);
@@ -1068,7 +1068,7 @@ fn P_CheckMissileSpawn(th: *MObj) void {
 // P_SpawnMissile
 //
 pub fn P_SpawnMissile(source: *MObj, dest: *MObj, motype: MObjType) *MObj {
-    const th = P_SpawnMobj(source.x, source.y, source.z + 4*8*FRACUNIT, motype);
+    const th = P_SpawnMobj(source.x, source.y, source.z +% 4*8*FRACUNIT, motype);
 
     if (th.info.seesound != .None) {
         S_StartSound(th, th.info.seesound);
@@ -1087,14 +1087,14 @@ pub fn P_SpawnMissile(source: *MObj, dest: *MObj, motype: MObjType) *MObj {
     th.momx = FixedMul(th.info.speed, m_angle.finecosine[an]);
     th.momy = FixedMul(th.info.speed, m_angle.finesine[an]);
 
-    var dist = p_maputil.P_AproxDistance(dest.x - source.x, dest.y - source.y);
+    var dist = p_maputil.P_AproxDistance(dest.x -% source.x, dest.y -% source.y);
     dist = @divTrunc(dist, th.info.speed);
 
     if (dist < 1) {
         dist = 1;
     }
 
-    th.momz = @divTrunc(dest.z - source.z, dist);
+    th.momz = @divTrunc(dest.z -% source.z, dist);
 
     P_CheckMissileSpawn(th);
 
@@ -1128,7 +1128,7 @@ pub fn P_SpawnPlayerMissile(source: *MObj, motype: MObjType) void {
 
     const x = source.x;
     const y = source.y;
-    const z = source.z + 4 * 8 * FRACUNIT;
+    const z = source.z +% 4 * 8 * FRACUNIT;
 
     const th = P_SpawnMobj(x, y, z, motype);
 

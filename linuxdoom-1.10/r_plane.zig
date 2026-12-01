@@ -21,21 +21,16 @@ const ANGLETOSKYSHIFT = r_sky.ANGLETOSKYSHIFT;
 const w_wad = @import("w_wad.zig");
 const z_zone = @import("z_zone.zig");
 
-const VisPlane = extern struct {
+const VisPlane = struct {
     height: fixed_t,
     picnum: c_int,
     lightlevel: c_int,
     minx: c_int,
     maxx: c_int,
-    top: [doomdef.SCREENWIDTH + 2]u8, // TODO: Remove padding when all uses are zig
-    bottom: [doomdef.SCREENWIDTH + 2]u8,
+    /// Rows each screen column covers, 0xff in top where it covers none.
+    top: [doomdef.SCREENWIDTH]u8,
+    bottom: [doomdef.SCREENWIDTH]u8,
 };
-
-comptime {
-    std.debug.assert(@sizeOf(VisPlane) == @sizeOf(c.visplane_t));
-    std.debug.assert(@offsetOf(VisPlane, "top") == @offsetOf(c.visplane_t, "pad1"));
-    std.debug.assert(@offsetOf(VisPlane, "bottom") == @offsetOf(c.visplane_t, "pad3"));
-}
 
 const MAXVISPLANES = 128;
 var visplanes: [MAXVISPLANES]VisPlane = undefined;
@@ -99,7 +94,10 @@ fn R_MapPlane(y: c_int, x1: c_int, x2: c_int) void {
     if (c.fixedcolormap) |map| {
         r_draw.ds_colormap = map;
     } else {
-        const index: usize = @min(@as(usize, @intCast(distance >> c.LIGHTZSHIFT)), c.MAXLIGHTZ - 1);
+        // BUG: distance wraps negative for planes far above or below the view
+        // on rows near the horizon. Vanilla's unsigned index clamps those to
+        // the darkest light.
+        const index = @min(@as(u32, @bitCast(distance >> c.LIGHTZSHIFT)), c.MAXLIGHTZ - 1);
         r_draw.ds_colormap = planezlight[index];
     }
 
@@ -161,7 +159,7 @@ pub fn R_CheckPlane(pl: *VisPlane, start: c_int, stop: c_int) *VisPlane {
     // The plane can take the new column range only if none of the columns the
     // two ranges share already have rows.
     const shared_free = intrl > intrh or
-        std.mem.allEqual(u8, pl.top[@intCast(intrl + 1)..@intCast(intrh + 2)], 0xff);
+        std.mem.allEqual(u8, pl.top[@intCast(intrl)..@intCast(intrh + 1)], 0xff);
 
     if (shared_free) {
         pl.minx = unionl;
@@ -220,8 +218,8 @@ pub export fn R_DrawPlanes() void {
             r_draw.dc_texturemid = r_sky.skytexturemid;
 
             for (@intCast(pl.minx)..@intCast(pl.maxx + 1)) |x| {
-                r_draw.dc_yl = pl.top[x + 1];
-                r_draw.dc_yh = pl.bottom[x + 1];
+                r_draw.dc_yl = pl.top[x];
+                r_draw.dc_yh = pl.bottom[x];
 
                 if (r_draw.dc_yl <= r_draw.dc_yh) {
                     const angle = (c.viewangle +% c.xtoviewangle[x]) >> ANGLETOSKYSHIFT;
@@ -243,12 +241,18 @@ pub export fn R_DrawPlanes() void {
 
         planezlight = &c.zlight[light];
 
-        pl.top[@intCast(pl.maxx + 2)] = 0xff;
-        pl.top[@intCast(pl.minx)] = 0xff;
+        // An empty column: no rows (top > bottom). Passed for the columns either
+        // side of the plane, so spans open at minx and all close after maxx.
+        const EMPTY_TOP = 0xff;
+        const EMPTY_BOTTOM = 0;
 
-        for (@intCast(pl.minx)..@intCast(pl.maxx + 2)) |x| {
-            R_MakeSpans(@intCast(x), pl.top[x], pl.bottom[x], pl.top[x + 1], pl.bottom[x + 1]);
+        const minx: usize = @intCast(pl.minx);
+        const maxx: usize = @intCast(pl.maxx);
+        R_MakeSpans(pl.minx, EMPTY_TOP, EMPTY_BOTTOM, pl.top[minx], pl.bottom[minx]);
+        for (minx + 1..maxx + 1) |x| {
+            R_MakeSpans(@intCast(x), pl.top[x - 1], pl.bottom[x - 1], pl.top[x], pl.bottom[x]);
         }
+        R_MakeSpans(pl.maxx + 1, pl.top[maxx], pl.bottom[maxx], EMPTY_TOP, EMPTY_BOTTOM);
 
         z_zone.Z_ChangeTag(r_draw.ds_source, .Cache);
     }

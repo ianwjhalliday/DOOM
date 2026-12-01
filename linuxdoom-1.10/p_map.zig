@@ -77,9 +77,9 @@ fn PIT_StompThing(thing: *MObj) bool {
         return true;
     }
 
-    const blockdist = thing.radius + tmthing.radius;
+    const blockdist = thing.radius +% tmthing.radius;
 
-    if (FixedAbs(thing.x - tmx) >= blockdist or FixedAbs(thing.y - tmy) >= blockdist) {
+    if (FixedAbs(thing.x -% tmx) >= blockdist or FixedAbs(thing.y -% tmy) >= blockdist) {
         // didn't hit it
         return true;
     }
@@ -109,10 +109,10 @@ pub fn P_TeleportMove(thing: *MObj, x: fixed_t, y: fixed_t) bool {
     tmx = x;
     tmy = y;
     tmbbox = .{
-        .top = y + tmthing.radius,
-        .bottom = y - tmthing.radius,
-        .right = x + tmthing.radius,
-        .left = x - tmthing.radius,
+        .top = y +% tmthing.radius,
+        .bottom = y -% tmthing.radius,
+        .right = x +% tmthing.radius,
+        .left = x -% tmthing.radius,
     };
 
     const newsubsec = c.R_PointInSubsector(x, y);
@@ -219,9 +219,9 @@ fn PIT_CheckThing(thing: *MObj) bool {
         return true;
     }
 
-    const blockdist = thing.radius + tmthing.radius;
+    const blockdist = thing.radius +% tmthing.radius;
 
-    if (FixedAbs(thing.x - tmx) >= blockdist or FixedAbs(thing.y - tmy) >= blockdist) {
+    if (FixedAbs(thing.x -% tmx) >= blockdist or FixedAbs(thing.y -% tmy) >= blockdist) {
         return true; // didn't hit it
     }
 
@@ -249,10 +249,10 @@ fn PIT_CheckThing(thing: *MObj) bool {
     // missiles can hit other things
     if (tmthing.flags & MF_MISSILE != 0) {
         // see if it went over / under
-        if (tmthing.z > thing.z + thing.height) {
+        if (tmthing.z > thing.z +% thing.height) {
             return true; // overhead
         }
-        if (tmthing.z + tmthing.height < thing.z) {
+        if (tmthing.z +% tmthing.height < thing.z) {
             return true; // underneath
         }
 
@@ -318,10 +318,10 @@ pub fn P_CheckPosition(thing: *MObj, x: fixed_t, y: fixed_t) bool {
     tmx = x;
     tmy = y;
     tmbbox = .{
-        .top = y + tmthing.radius,
-        .bottom = y - tmthing.radius,
-        .right = x + tmthing.radius,
-        .left = x - tmthing.radius,
+        .top = y +% tmthing.radius,
+        .bottom = y -% tmthing.radius,
+        .right = x +% tmthing.radius,
+        .left = x -% tmthing.radius,
     };
 
     const newsubsec = c.R_PointInSubsector(x, y);
@@ -396,21 +396,21 @@ pub fn P_TryMove(thing: *MObj, x: fixed_t, y: fixed_t) bool {
     }
 
     if (thing.flags & MF_NOCLIP == 0) {
-        if (tmceilingz - tmfloorz < thing.height) {
+        if (tmceilingz -% tmfloorz < thing.height) {
             return false; // doesn't fit
         }
 
         floatok = true;
 
-        if (thing.flags & MF_TELEPORT == 0 and tmceilingz - thing.z < thing.height) {
+        if (thing.flags & MF_TELEPORT == 0 and tmceilingz -% thing.z < thing.height) {
             return false; // mobj must lower itself to fit
         }
 
-        if (thing.flags & MF_TELEPORT == 0 and tmfloorz - thing.z > 24 * FRACUNIT) {
+        if (thing.flags & MF_TELEPORT == 0 and tmfloorz -% thing.z > 24 * FRACUNIT) {
             return false; // too big a step up
         }
 
-        if (thing.flags & (MF_DROPOFF | MF_FLOAT) == 0 and tmfloorz - tmdropoffz > 24 * FRACUNIT) {
+        if (thing.flags & (MF_DROPOFF | MF_FLOAT) == 0 and tmfloorz -% tmdropoffz > 24 * FRACUNIT) {
             return false; // don't stand over a dropoff
         }
     }
@@ -465,12 +465,12 @@ fn P_ThingHeightClip(thing: *MObj) bool {
         thing.z = thing.floorz;
     } else {
         // don't adjust a floating monster unless forced to
-        if (thing.z + thing.height > thing.ceilingz) {
-            thing.z = thing.ceilingz - thing.height;
+        if (thing.z +% thing.height > thing.ceilingz) {
+            thing.z = thing.ceilingz -% thing.height;
         }
     }
 
-    if (thing.ceilingz - thing.floorz < thing.height) {
+    if (thing.ceilingz -% thing.floorz < thing.height) {
         return false;
     }
 
@@ -546,8 +546,8 @@ fn PTR_SlideTraverse(in: *c.intercept_t) bool {
         p_maputil.P_LineOpening(li);
 
         const blocked = p_maputil.openrange < slidemo.height // doesn't fit
-        or p_maputil.opentop - slidemo.z < slidemo.height // mobj is too high
-        or p_maputil.openbottom - slidemo.z > 24 * FRACUNIT; // too big a step up
+        or p_maputil.opentop -% slidemo.z < slidemo.height // mobj is too high
+        or p_maputil.openbottom -% slidemo.z > 24 * FRACUNIT; // too big a step up
 
         if (!blocked) {
             // this line doesn't block movement
@@ -577,26 +577,26 @@ pub fn P_SlideMove(mo: *MObj) void {
     for (0..2) |_| {
         // trace along the three leading corners
         const leadx: fixed_t, const trailx: fixed_t = if (mo.momx > 0) .{
-            mo.x + mo.radius,
-            mo.x - mo.radius,
+            mo.x +% mo.radius,
+            mo.x -% mo.radius,
         } else .{
-            mo.x - mo.radius,
-            mo.x + mo.radius,
+            mo.x -% mo.radius,
+            mo.x +% mo.radius,
         };
 
         const leady: fixed_t, const traily: fixed_t = if (mo.momy > 0) .{
-            mo.y + mo.radius,
-            mo.y - mo.radius,
+            mo.y +% mo.radius,
+            mo.y -% mo.radius,
         } else .{
-            mo.y - mo.radius,
-            mo.y + mo.radius,
+            mo.y -% mo.radius,
+            mo.y +% mo.radius,
         };
 
         bestslidefrac = FRACUNIT + 1;
 
-        _ = p_maputil.P_PathTraverse(leadx, leady, leadx + mo.momx, leady + mo.momy, c.PT_ADDLINES, PTR_SlideTraverse);
-        _ = p_maputil.P_PathTraverse(trailx, leady, trailx + mo.momx, leady + mo.momy, c.PT_ADDLINES, PTR_SlideTraverse);
-        _ = p_maputil.P_PathTraverse(leadx, traily, leadx + mo.momx, traily + mo.momy, c.PT_ADDLINES, PTR_SlideTraverse);
+        _ = p_maputil.P_PathTraverse(leadx, leady, leadx +% mo.momx, leady +% mo.momy, c.PT_ADDLINES, PTR_SlideTraverse);
+        _ = p_maputil.P_PathTraverse(trailx, leady, trailx +% mo.momx, leady +% mo.momy, c.PT_ADDLINES, PTR_SlideTraverse);
+        _ = p_maputil.P_PathTraverse(leadx, traily, leadx +% mo.momx, traily +% mo.momy, c.PT_ADDLINES, PTR_SlideTraverse);
 
         // move up to the wall
         if (bestslidefrac == FRACUNIT + 1) {
@@ -605,19 +605,19 @@ pub fn P_SlideMove(mo: *MObj) void {
         }
 
         // fudge a bit to make sure it doesn't hit
-        bestslidefrac -= 0x800;
+        bestslidefrac -%= 0x800;
         if (bestslidefrac > 0) {
             const newx = FixedMul(mo.momx, bestslidefrac);
             const newy = FixedMul(mo.momy, bestslidefrac);
 
-            if (!P_TryMove(mo, mo.x + newx, mo.y + newy)) {
+            if (!P_TryMove(mo, mo.x +% newx, mo.y +% newy)) {
                 // do a stair step
                 break;
             }
         }
 
         // Now continue along the wall. First calculate remainder.
-        bestslidefrac = FRACUNIT - (bestslidefrac + 0x800);
+        bestslidefrac = FRACUNIT -% (bestslidefrac +% 0x800);
 
         if (bestslidefrac > FRACUNIT) {
             bestslidefrac = FRACUNIT;
@@ -635,7 +635,7 @@ pub fn P_SlideMove(mo: *MObj) void {
         mo.momx = tmxmove;
         mo.momy = tmymove;
 
-        if (P_TryMove(mo, mo.x + tmxmove, mo.y + tmymove)) {
+        if (P_TryMove(mo, mo.x +% tmxmove, mo.y +% tmymove)) {
             // good
             return;
         }
@@ -643,8 +643,8 @@ pub fn P_SlideMove(mo: *MObj) void {
     }
 
     // do a stairstep
-    if (!P_TryMove(mo, mo.x, mo.y + mo.momy)) {
-        _ = P_TryMove(mo, mo.x + mo.momx, mo.y);
+    if (!P_TryMove(mo, mo.x, mo.y +% mo.momy)) {
+        _ = P_TryMove(mo, mo.x +% mo.momx, mo.y);
     }
 }
 
@@ -680,14 +680,14 @@ fn PTR_AimTraverse(in: *c.intercept_t) bool {
         const dist = FixedMul(attackrange, in.frac);
 
         if (li.*.frontsector.*.floorheight != li.*.backsector.*.floorheight) {
-            const slope = FixedDiv(p_maputil.openbottom - shootz, dist);
+            const slope = FixedDiv(p_maputil.openbottom -% shootz, dist);
             if (slope > p_sight.bottomslope) {
                 p_sight.bottomslope = slope;
             }
         }
 
         if (li.*.frontsector.*.ceilingheight != li.*.backsector.*.ceilingheight) {
-            const slope = FixedDiv(p_maputil.opentop - shootz, dist);
+            const slope = FixedDiv(p_maputil.opentop -% shootz, dist);
             if (slope < p_sight.topslope) {
                 p_sight.topslope = slope;
             }
@@ -712,13 +712,13 @@ fn PTR_AimTraverse(in: *c.intercept_t) bool {
 
     // check angles to see if the thing can be aimed at
     const dist = FixedMul(attackrange, in.frac);
-    var thingtopslope = FixedDiv(th.z + th.height - shootz, dist);
+    var thingtopslope = FixedDiv(th.z +% th.height -% shootz, dist);
 
     if (thingtopslope < p_sight.bottomslope) {
         return true; // shot over the thing
     }
 
-    var thingbottomslope = FixedDiv(th.z - shootz, dist);
+    var thingbottomslope = FixedDiv(th.z -% shootz, dist);
 
     if (thingbottomslope > p_sight.topslope) {
         return true; // shot under the thing
@@ -733,7 +733,7 @@ fn PTR_AimTraverse(in: *c.intercept_t) bool {
         thingbottomslope = p_sight.bottomslope;
     }
 
-    aimslope = @divTrunc(thingtopslope + thingbottomslope, 2);
+    aimslope = @divTrunc(thingtopslope +% thingbottomslope, 2);
     linetarget = th;
 
     return false; // don't go any farther
@@ -753,11 +753,11 @@ fn PTR_ShootTraverse(in: *c.intercept_t) bool {
 
             const dist = FixedMul(attackrange, in.frac);
 
-            const linebottomslope = FixedDiv(p_maputil.openbottom - shootz, dist);
+            const linebottomslope = FixedDiv(p_maputil.openbottom -% shootz, dist);
             const hitsbottom = li.*.frontsector.*.floorheight != li.*.backsector.*.floorheight and
                 linebottomslope > aimslope;
 
-            const linetopslope = FixedDiv(p_maputil.opentop - shootz, dist);
+            const linetopslope = FixedDiv(p_maputil.opentop -% shootz, dist);
             const hitstop = li.*.frontsector.*.ceilingheight != li.*.backsector.*.ceilingheight and
                 linetopslope < aimslope;
 
@@ -769,10 +769,10 @@ fn PTR_ShootTraverse(in: *c.intercept_t) bool {
         // hit line
 
         // position a bit closer
-        const frac = in.frac - FixedDiv(4 * FRACUNIT, attackrange);
-        const x = p_maputil.trace.x + FixedMul(p_maputil.trace.dx, frac);
-        const y = p_maputil.trace.y + FixedMul(p_maputil.trace.dy, frac);
-        const z = shootz + FixedMul(aimslope, FixedMul(frac, attackrange));
+        const frac = in.frac -% FixedDiv(4 * FRACUNIT, attackrange);
+        const x = p_maputil.trace.x +% FixedMul(p_maputil.trace.dx, frac);
+        const y = p_maputil.trace.y +% FixedMul(p_maputil.trace.dy, frac);
+        const z = shootz +% FixedMul(aimslope, FixedMul(frac, attackrange));
 
         if (li.*.frontsector.*.ceilingpic == r_sky.skyflatnum) {
             // don't shoot the sky!
@@ -805,13 +805,13 @@ fn PTR_ShootTraverse(in: *c.intercept_t) bool {
 
     // check angles to see if the thing can be aimed
     const dist = FixedMul(attackrange, in.frac);
-    const thingtopslope = FixedDiv(th.z + th.height - shootz, dist);
+    const thingtopslope = FixedDiv(th.z +% th.height -% shootz, dist);
 
     if (thingtopslope < aimslope) {
         return true; // shot over the thing
     }
 
-    const thingbottomslope = FixedDiv(th.z - shootz, dist);
+    const thingbottomslope = FixedDiv(th.z -% shootz, dist);
 
     if (thingbottomslope > aimslope) {
         return true; // shot under the thing
@@ -820,11 +820,11 @@ fn PTR_ShootTraverse(in: *c.intercept_t) bool {
     // hit thing
 
     // position a bit closer
-    const frac = in.frac - FixedDiv(10 * FRACUNIT, attackrange);
+    const frac = in.frac -% FixedDiv(10 * FRACUNIT, attackrange);
 
-    const x = p_maputil.trace.x + FixedMul(p_maputil.trace.dx, frac);
-    const y = p_maputil.trace.y + FixedMul(p_maputil.trace.dy, frac);
-    const z = shootz + FixedMul(aimslope, FixedMul(frac, attackrange));
+    const x = p_maputil.trace.x +% FixedMul(p_maputil.trace.dx, frac);
+    const y = p_maputil.trace.y +% FixedMul(p_maputil.trace.dy, frac);
+    const z = shootz +% FixedMul(aimslope, FixedMul(frac, attackrange));
 
     // Spawn bullet puffs or blood spots, depending on target type.
     if (in.d.thing.*.flags & MF_NOBLOOD != 0) {
@@ -845,9 +845,9 @@ pub fn P_AimLineAttack(th: *MObj, _angle: angle_t, distance: fixed_t) fixed_t {
     const angle = _angle >> ANGLETOFINESHIFT;
     shootthing = th;
 
-    const x2 = th.x + (distance >> FRACBITS) * m_angle.finecosine[angle];
-    const y2 = th.y + (distance >> FRACBITS) * m_angle.finesine[angle];
-    shootz = th.z + (th.height >> 1) + 8 * FRACUNIT;
+    const x2 = th.x +% (distance >> FRACBITS) *% m_angle.finecosine[angle];
+    const y2 = th.y +% (distance >> FRACBITS) *% m_angle.finesine[angle];
+    shootz = th.z +% (th.height >> 1) +% 8 * FRACUNIT;
 
     // can't shoot outside view angles
     p_sight.topslope = @divTrunc(100 * FRACUNIT, 160);
@@ -871,9 +871,9 @@ pub fn P_LineAttack(th: *MObj, _angle: angle_t, distance: fixed_t, slope: fixed_
     shootthing = th;
     la_damage = damage;
 
-    const x2 = th.x + (distance >> FRACBITS) * m_angle.finecosine[angle];
-    const y2 = th.y + (distance >> FRACBITS) * m_angle.finesine[angle];
-    shootz = th.z + (th.height >> 1) + 8 * FRACUNIT;
+    const x2 = th.x +% (distance >> FRACBITS) *% m_angle.finecosine[angle];
+    const y2 = th.y +% (distance >> FRACBITS) *% m_angle.finesine[angle];
+    shootz = th.z +% (th.height >> 1) +% 8 * FRACUNIT;
 
     attackrange = distance;
     aimslope = slope;
@@ -913,8 +913,8 @@ pub fn P_UseLines(player: *Player) void {
 
     const x1 = player.mo.?.x;
     const y1 = player.mo.?.y;
-    const x2 = x1 + (c.USERANGE >> FRACBITS) * m_angle.finecosine[angle];
-    const y2 = y1 + (c.USERANGE >> FRACBITS) * m_angle.finesine[angle];
+    const x2 = x1 +% (c.USERANGE >> FRACBITS) *% m_angle.finecosine[angle];
+    const y2 = y1 +% (c.USERANGE >> FRACBITS) *% m_angle.finesine[angle];
 
     _ = p_maputil.P_PathTraverse(x1, y1, x2, y2, c.PT_ADDLINES, PTR_UseTraverse);
 }
@@ -934,9 +934,9 @@ fn PIT_RadiusAttack(thing: *MObj) bool {
         return true;
     }
 
-    const dx = FixedAbs(thing.x - bombspot.x);
-    const dy = FixedAbs(thing.y - bombspot.y);
-    const dist = @max(0, (@max(dx, dy) - thing.radius) >> FRACBITS);
+    const dx = FixedAbs(thing.x -% bombspot.x);
+    const dy = FixedAbs(thing.y -% bombspot.y);
+    const dist = @max(0, (@max(dx, dy) -% thing.radius) >> FRACBITS);
 
     if (dist >= bombdamage) {
         return true; // out of range
@@ -1016,7 +1016,7 @@ fn PIT_ChangeSector(thing: *MObj) bool {
         p_inter.P_DamageMobj(thing, null, null, 10);
 
         // spray blood in a random direction
-        const mo = p_mobj.P_SpawnMobj(thing.x, thing.y, thing.z + @divTrunc(thing.height, 2), .BLOOD);
+        const mo = p_mobj.P_SpawnMobj(thing.x, thing.y, thing.z +% @divTrunc(thing.height, 2), .BLOOD);
         mo.momx = (m_random.P_Random() - m_random.P_Random()) << 12;
         mo.momy = (m_random.P_Random() - m_random.P_Random()) << 12;
     }

@@ -490,7 +490,7 @@ pub fn P_UpdateSpecials() void {
     for (linespeciallist) |line| {
         if (line.special == 48) {
             // Effect Firstcol Scroll +
-            p_setup.sides[@intCast(line.sidenum[0])].textureoffset += FRACUNIT;
+            p_setup.sides[@intCast(line.sidenum[0])].textureoffset +%= FRACUNIT;
         }
     }
 

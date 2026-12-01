@@ -129,9 +129,9 @@ fn P_CheckMeleeRange(actor: *MObj) bool {
     }
 
     const pl = actor.target.?;
-    const dist = p_maputil.P_AproxDistance(pl.x - actor.x, pl.y - actor.y);
+    const dist = p_maputil.P_AproxDistance(pl.x -% actor.x, pl.y -% actor.y);
 
-    if (dist >= c.MELEERANGE - 20 * FRACUNIT + pl.info.radius) {
+    if (dist >= c.MELEERANGE - 20 * FRACUNIT +% pl.info.radius) {
         return false;
     }
 
@@ -159,12 +159,12 @@ fn P_CheckMissileRange(actor: *MObj) bool {
 
     // OPTIMIZE: get this from a global checksight
     var dist = p_maputil.P_AproxDistance(
-        actor.x - actor.target.?.x,
-        actor.y - actor.target.?.y,
-    ) - 64 * FRACUNIT;
+        actor.x -% actor.target.?.x,
+        actor.y -% actor.target.?.y,
+    ) -% 64 * FRACUNIT;
 
     if (actor.info.meleestate == .NULL) {
-        dist -= 128 * FRACUNIT; // no melee attack, so fire more
+        dist -%= 128 * FRACUNIT; // no melee attack, so fire more
     }
 
     dist >>= 16;
@@ -214,8 +214,8 @@ fn P_Move(actor: *MObj) bool {
         I_Error("Weird actor.movedir!");
     }
 
-    const tryx = actor.x + actor.info.speed * xspeed[@intCast(@backingInt(actor.movedir))];
-    const tryy = actor.y + actor.info.speed * yspeed[@intCast(@backingInt(actor.movedir))];
+    const tryx = actor.x +% actor.info.speed *% xspeed[@intCast(@backingInt(actor.movedir))];
+    const tryy = actor.y +% actor.info.speed *% yspeed[@intCast(@backingInt(actor.movedir))];
 
     if (p_map.P_TryMove(actor, tryx, tryy)) {
         actor.flags &= ~MF_INFLOAT;
@@ -231,9 +231,9 @@ fn P_Move(actor: *MObj) bool {
     if (actor.flags & MF_FLOAT != 0 and p_map.floatok) {
         // must adjust height
         if (actor.z < p_map.tmfloorz) {
-            actor.z += c.FLOATSPEED;
+            actor.z +%= c.FLOATSPEED;
         } else {
-            actor.z -= c.FLOATSPEED;
+            actor.z -%= c.FLOATSPEED;
         }
 
         actor.flags |= MF_INFLOAT;
@@ -288,8 +288,8 @@ fn P_NewChaseDir(actor: *MObj) void {
     const olddir = actor.movedir;
     const turnaround = opposite[@intCast(@backingInt(olddir))];
 
-    const deltax = actor.target.?.x - actor.x;
-    const deltay = actor.target.?.y - actor.y;
+    const deltax = actor.target.?.x -% actor.x;
+    const deltay = actor.target.?.y -% actor.y;
 
     var d1: DirType = if (deltax > 10 * FRACUNIT)
         .East
@@ -381,7 +381,7 @@ fn P_LookForPlayers(actor: *MObj, allaround: bool) bool {
             const an = c.R_PointToAngle2(actor.x, actor.y, player.mo.?.x, player.mo.?.y) -% actor.angle;
 
             if (an > ANG90 and an < ANG270) {
-                const dist = p_maputil.P_AproxDistance(player.mo.?.x - actor.x, player.mo.?.y - actor.y);
+                const dist = p_maputil.P_AproxDistance(player.mo.?.x -% actor.x, player.mo.?.y -% actor.y);
                 // if real close, react anyway
                 if (dist > c.MELEERANGE) {
                     continue; // behind back
@@ -714,12 +714,12 @@ pub export fn A_SkelMissile(actor: *MObj) void {
 
     A_FaceTarget(actor);
 
-    actor.z += 16 * FRACUNIT; // so missile spawns higher
+    actor.z +%= 16 * FRACUNIT; // so missile spawns higher
     const mo = p_mobj.P_SpawnMissile(actor, target, .TRACER);
-    actor.z -= 16 * FRACUNIT; // back to normal
+    actor.z -%= 16 * FRACUNIT; // back to normal
 
-    mo.x += mo.momx;
-    mo.y += mo.momy;
+    mo.x +%= mo.momx;
+    mo.y +%= mo.momy;
     mo.tracer = actor.target;
 }
 
@@ -731,7 +731,7 @@ pub export fn A_Tracer(actor: *MObj) void {
     // spawn a puff of smoke behind the rocket
     p_mobj.P_SpawnPuff(actor.x, actor.y, actor.z);
 
-    const th = p_mobj.P_SpawnMobj(actor.x - actor.momx, actor.y - actor.momy, actor.z, .SMOKE);
+    const th = p_mobj.P_SpawnMobj(actor.x -% actor.momx, actor.y -% actor.momy, actor.z, .SMOKE);
 
     th.momz = FRACUNIT;
     th.tics -= @mod(P_Random(), 4);
@@ -767,19 +767,19 @@ pub export fn A_Tracer(actor: *MObj) void {
     actor.momy = FixedMul(actor.info.speed, m_angle.finesine[fine]);
 
     // change slope
-    var dist = p_maputil.P_AproxDistance(dest.x - actor.x, dest.y - actor.y);
+    var dist = p_maputil.P_AproxDistance(dest.x -% actor.x, dest.y -% actor.y);
 
     dist = @divTrunc(dist, actor.info.speed);
 
     if (dist < 1) {
         dist = 1;
     }
-    const slope = @divTrunc(dest.z + 40 * FRACUNIT - actor.z, dist);
+    const slope = @divTrunc(dest.z +% 40 * FRACUNIT -% actor.z, dist);
 
     if (slope < actor.momz) {
-        actor.momz -= FRACUNIT / 8;
+        actor.momz -%= FRACUNIT / 8;
     } else {
-        actor.momz += FRACUNIT / 8;
+        actor.momz +%= FRACUNIT / 8;
     }
 }
 
@@ -823,10 +823,10 @@ fn PIT_VileCheck(thing: *MObj) bool {
         return true; // monster doesn't have a raise state
     }
 
-    const maxdist = thing.info.radius + MObjType.VILE.info().radius;
+    const maxdist = thing.info.radius +% MObjType.VILE.info().radius;
 
-    if (FixedAbs(thing.x - viletryx) > maxdist or
-        FixedAbs(thing.y - viletryy) > maxdist)
+    if (FixedAbs(thing.x -% viletryx) > maxdist or
+        FixedAbs(thing.y -% viletryy) > maxdist)
     {
         return true; // not actually touching
     }
@@ -849,8 +849,8 @@ fn PIT_VileCheck(thing: *MObj) bool {
 pub export fn A_VileChase(actor: *MObj) void {
     if (actor.movedir != .NoDir) {
         // check for corpses to raise
-        viletryx = actor.x + actor.info.speed * xspeed[@intCast(@backingInt(actor.movedir))];
-        viletryy = actor.y + actor.info.speed * yspeed[@intCast(@backingInt(actor.movedir))];
+        viletryx = actor.x +% actor.info.speed *% xspeed[@intCast(@backingInt(actor.movedir))];
+        viletryy = actor.y +% actor.info.speed *% yspeed[@intCast(@backingInt(actor.movedir))];
 
         const xl = (viletryx -% p_setup.bmaporgx -% c.MAXRADIUS * 2) >> c.MAPBLOCKSHIFT;
         const xh = (viletryx -% p_setup.bmaporgx +% c.MAXRADIUS * 2) >> c.MAPBLOCKSHIFT;
@@ -919,8 +919,8 @@ pub export fn A_Fire(actor: *MObj) void {
     const fine = dest.angle >> ANGLETOFINESHIFT;
 
     p_maputil.P_UnsetThingPosition(actor);
-    actor.x = dest.x + FixedMul(24 * FRACUNIT, m_angle.finecosine[fine]);
-    actor.y = dest.y + FixedMul(24 * FRACUNIT, m_angle.finesine[fine]);
+    actor.x = dest.x +% FixedMul(24 * FRACUNIT, m_angle.finecosine[fine]);
+    actor.y = dest.y +% FixedMul(24 * FRACUNIT, m_angle.finesine[fine]);
     actor.z = dest.z;
     p_maputil.P_SetThingPosition(actor);
 }
@@ -959,8 +959,8 @@ pub export fn A_VileAttack(actor: *MObj) void {
     const fire = actor.tracer orelse return;
 
     // move the fire between the vile and the player
-    fire.x = target.x - FixedMul(24 * FRACUNIT, m_angle.finecosine[fine]);
-    fire.y = target.y - FixedMul(24 * FRACUNIT, m_angle.finesine[fine]);
+    fire.x = target.x -% FixedMul(24 * FRACUNIT, m_angle.finecosine[fine]);
+    fire.y = target.y -% FixedMul(24 * FRACUNIT, m_angle.finesine[fine]);
     p_map.P_RadiusAttack(fire, actor, 70);
 }
 
@@ -1027,8 +1027,8 @@ pub export fn A_SkullAttack(actor: *MObj) void {
     const fine = actor.angle >> ANGLETOFINESHIFT;
     actor.momx = FixedMul(SKULLSPEED, m_angle.finecosine[fine]);
     actor.momy = FixedMul(SKULLSPEED, m_angle.finesine[fine]);
-    const dist = @max(1, @divTrunc(p_maputil.P_AproxDistance(target.x - actor.x, target.y - actor.y), SKULLSPEED));
-    actor.momz = @divTrunc(target.z + (target.height >> 1) - actor.z, dist);
+    const dist = @max(1, @divTrunc(p_maputil.P_AproxDistance(target.x -% actor.x, target.y -% actor.y), SKULLSPEED));
+    actor.momz = @divTrunc(target.z +% (target.height >> 1) -% actor.z, dist);
 }
 
 /// Spawn a lost soul and launch it at the target
@@ -1048,10 +1048,10 @@ fn A_PainShootSkull(actor: *MObj, angle: angle_t) void {
     // okay, there's playe for another one
     const fine = angle >> ANGLETOFINESHIFT;
 
-    const prestep = 4 * FRACUNIT + @divTrunc(3 * (actor.info.radius + MObjType.SKULL.info().radius), 2);
-    const x = actor.x + FixedMul(prestep, m_angle.finecosine[fine]);
-    const y = actor.y + FixedMul(prestep, m_angle.finesine[fine]);
-    const z = actor.z + 8 * FRACUNIT;
+    const prestep = 4 * FRACUNIT +% @divTrunc(3 *% (actor.info.radius +% MObjType.SKULL.info().radius), 2);
+    const x = actor.x +% FixedMul(prestep, m_angle.finecosine[fine]);
+    const y = actor.y +% FixedMul(prestep, m_angle.finesine[fine]);
+    const z = actor.z +% 8 * FRACUNIT;
 
     const mo = p_mobj.P_SpawnMobj(x, y, z, .SKULL);
 
@@ -1226,13 +1226,13 @@ pub export fn A_BrainPain(_: *MObj) void {
 }
 
 pub export fn A_BrainScream(mo: *MObj) void {
-    var x = mo.x - 196 * FRACUNIT;
-    while (x < mo.x + 320 * FRACUNIT) : (x += 8 * FRACUNIT) {
-        const y = mo.y - 320 * FRACUNIT;
+    var x = mo.x -% 196 * FRACUNIT;
+    while (x < mo.x +% 320 * FRACUNIT) : (x +%= 8 * FRACUNIT) {
+        const y = mo.y -% 320 * FRACUNIT;
         // BUG: 128 isn't scaled by FRACUNIT, so it adds almost nothing to z.
-        const z = 128 + P_Random() * 2 * FRACUNIT;
+        const z = 128 +% P_Random() *% 2 * FRACUNIT;
         const th = p_mobj.P_SpawnMobj(x, y, z, .ROCKET);
-        th.momz = P_Random() * 512;
+        th.momz = P_Random() *% 512;
 
         _ = p_mobj.P_SetMobjState(th, .BRAINEXPLODE1);
 
@@ -1246,11 +1246,11 @@ pub export fn A_BrainScream(mo: *MObj) void {
 }
 
 pub export fn A_BrainExplode(mo: *MObj) void {
-    const x = mo.x + (P_Random() - P_Random()) * 2048;
+    const x = mo.x +% (P_Random() - P_Random()) *% 2048;
     const y = mo.y;
-    const z = 128 + P_Random() * 2 * FRACUNIT;
+    const z = 128 +% P_Random() *% 2 * FRACUNIT;
     const th = p_mobj.P_SpawnMobj(x, y, z, .ROCKET);
-    th.momz = P_Random() * 512;
+    th.momz = P_Random() *% 512;
 
     _ = p_mobj.P_SetMobjState(th, .BRAINEXPLODE1);
 
@@ -1281,7 +1281,7 @@ pub export fn A_BrainSpit(mo: *MObj) void {
     // spawn brain missile
     const newmobj = p_mobj.P_SpawnMissile(mo, target, .SPAWNSHOT);
     newmobj.target = target;
-    newmobj.reactiontime = @intCast(@divTrunc(@divTrunc(target.y - mo.y, newmobj.momy), newmobj.state.?.tics));
+    newmobj.reactiontime = @intCast(@divTrunc(@divTrunc(target.y -% mo.y, newmobj.momy), newmobj.state.?.tics));
 
     s_sound.S_StartSound(null, .bospit);
 }

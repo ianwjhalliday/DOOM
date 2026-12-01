@@ -196,8 +196,8 @@ fn R_RenderSegLoop() void {
             const top = r_plane.ceilingclip[x] + 1;
             const bottom = @min(yl - 1, r_plane.floorclip[x] - 1);
             if (top <= bottom) {
-                r_plane.ceilingplane.?.top[x + 1] = @intCast(top);
-                r_plane.ceilingplane.?.bottom[x + 1] = @intCast(bottom);
+                r_plane.ceilingplane.?.top[x] = @intCast(top);
+                r_plane.ceilingplane.?.bottom[x] = @intCast(bottom);
             }
         }
 
@@ -207,8 +207,8 @@ fn R_RenderSegLoop() void {
             const top = @max(yh + 1, r_plane.ceilingclip[x] + 1);
             const bottom = r_plane.floorclip[x] - 1;
             if (top <= bottom) {
-                r_plane.floorplane.?.top[x + 1] = @intCast(top);
-                r_plane.floorplane.?.bottom[x + 1] = @intCast(bottom);
+                r_plane.floorplane.?.top[x] = @intCast(top);
+                r_plane.floorplane.?.bottom[x] = @intCast(bottom);
             }
         }
 

@@ -128,7 +128,7 @@ fn R_InitSpriteDefs(namelist: []const [:0]const u8) void {
     sprites = z_zone.alloc(SpriteDef, namelist.len, .Static, null);
 
     const first_sprite_lump: usize = @intCast(r_data.firstspritelump);
-    const sprite_lumps = w_wad.lumpinfo[first_sprite_lump..@intCast(r_data.lastspritelump + 1)];
+    const sprite_lumps = w_wad.lumpinfo[first_sprite_lump..][0..r_data.sprite_patches.len];
 
     for (namelist, 0..) |name, i| {
         var builder = SpriteBuilder{ .name = name };
@@ -340,15 +340,16 @@ fn R_ProjectSprite(thing: *MObj) void {
 
     const lump: usize = @intCast(sprframe.lump[rot]);
     const flip = sprframe.flip[rot];
+    const patch = &r_data.sprite_patches[lump];
 
     // calculate edges of the shape
-    tx -%= r_data.spriteoffset[lump];
+    tx -%= patch.left_offset;
     const x1 = (c.centerxfrac +% FixedMul(tx, xscale)) >> FRACBITS;
 
     // off the right side?
     if (x1 > r_draw.viewwidth) return;
 
-    tx +%= r_data.spritewidth[lump];
+    tx +%= patch.width;
     const x2 = ((c.centerxfrac +% FixedMul(tx, xscale)) >> FRACBITS) - 1;
 
     // off the left side?
@@ -363,11 +364,11 @@ fn R_ProjectSprite(thing: *MObj) void {
     vis.gx = thing.x;
     vis.gy = thing.y;
     vis.gz = thing.z;
-    vis.gzt = thing.z +% r_data.spritetopoffset[lump];
+    vis.gzt = thing.z +% patch.top_offset;
     vis.texturemid = vis.gzt -% c.viewz;
     vis.x1 = @max(x1, 0);
     vis.x2 = @min(x2, r_draw.viewwidth - 1);
-    vis.startfrac = if (flip) r_data.spritewidth[lump] - 1 else 0;
+    vis.startfrac = if (flip) patch.width - 1 else 0;
     vis.xiscale = if (flip) -iscale else iscale;
     // Skip the texture columns cut off by the left edge.
     if (x1 < 0) vis.startfrac +%= vis.xiscale *% -x1;
@@ -412,17 +413,18 @@ fn R_DrawPSprite(psp: *p_pspr.PspDef) void {
 
     const lump: usize = @intCast(sprframe.lump[0]);
     const flip = sprframe.flip[0];
+    const patch = &r_data.sprite_patches[lump];
 
     // calculate edges of the shape
     var tx = psp.sx -% doomdef.SCREENWIDTH / 2 * FRACUNIT;
 
-    tx -%= r_data.spriteoffset[lump];
+    tx -%= patch.left_offset;
     const x1 = (c.centerxfrac +% FixedMul(tx, pspritescale)) >> FRACBITS;
 
     // off the right side
     if (x1 > r_draw.viewwidth) return;
 
-    tx +%= r_data.spritewidth[lump];
+    tx +%= patch.width;
     const x2 = ((c.centerxfrac +% FixedMul(tx, pspritescale)) >> FRACBITS) - 1;
 
     // off the left side
@@ -442,12 +444,12 @@ fn R_DrawPSprite(psp: *p_pspr.PspDef) void {
     // store information in a VisSprite
     var vis = VisSprite{
         .mobjflags = 0,
-        .texturemid = (BASEYCENTER << FRACBITS) + FRACUNIT / 2 -% (psp.sy -% r_data.spritetopoffset[lump]),
+        .texturemid = (BASEYCENTER << FRACBITS) + FRACUNIT / 2 -% (psp.sy -% patch.top_offset),
         .x1 = @max(x1, 0),
         .x2 = @min(x2, r_draw.viewwidth - 1),
         .scale = pspritescale << @intCast(c.detailshift),
         .xiscale = if (flip) -pspriteiscale else pspriteiscale,
-        .startfrac = if (flip) r_data.spritewidth[lump] - 1 else 0,
+        .startfrac = if (flip) patch.width - 1 else 0,
         .patch = @intCast(lump),
         .colormap = colormap,
     };

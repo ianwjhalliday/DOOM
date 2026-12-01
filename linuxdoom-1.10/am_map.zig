@@ -110,8 +110,8 @@ const M_ZOOMOUT         = @as(comptime_int, @trunc(@as(comptime_float, FRACUNIT)
 fn FTOM(x: fixed_t) fixed_t { return FixedMul(x << 16, scale_ftom); }
 fn MTOF(x: fixed_t) fixed_t { return FixedMul(x, scale_mtof) >> 16; }
 // translates between frame-buffer and map coordinates
-fn CXMTOF(x: fixed_t) fixed_t { return f_x + MTOF(x - m_x); }
-fn CYMTOF(y: fixed_t) fixed_t { return f_y + f_h - MTOF(y - m_y); }
+fn CXMTOF(x: fixed_t) fixed_t { return f_x +% MTOF(x -% m_x); }
+fn CYMTOF(y: fixed_t) fixed_t { return f_y +% f_h -% MTOF(y -% m_y); }
 
 
 const fpoint_t = struct {
@@ -297,8 +297,8 @@ var stopped = true;
 // that it can be used with the brain-dead drawing stuff.
 
 fn AM_getIslope(ml: *mline_t, is: *islope_t) void {
-    const dy = ml.a.y - ml.b.y;
-    const dx = ml.b.x - ml.a.x;
+    const dy = ml.a.y -% ml.b.y;
+    const dx = ml.b.x -% ml.a.x;
     if (dy == 0) {
         is.islp = if (dx < 0) MININT else MAXINT;
     } else {
@@ -316,14 +316,14 @@ fn AM_getIslope(ml: *mline_t, is: *islope_t) void {
 //
 //
 fn AM_activateNewScale() void {
-    m_x += @divTrunc(m_w, 2);
-    m_y += @divTrunc(m_h, 2);
+    m_x +%= @divTrunc(m_w, 2);
+    m_y +%= @divTrunc(m_h, 2);
     m_w = FTOM(f_w);
     m_h = FTOM(f_h);
-    m_x -= @divTrunc(m_w, 2);
-    m_y -= @divTrunc(m_h, 2);
-    m_x2 = m_x + m_w;
-    m_y2 = m_y + m_h;
+    m_x -%= @divTrunc(m_w, 2);
+    m_y -%= @divTrunc(m_h, 2);
+    m_x2 = m_x +% m_w;
+    m_y2 = m_y +% m_h;
 }
 
 //
@@ -347,12 +347,12 @@ fn AM_restoreScaleAndLoc() void {
         m_x = old_m_x;
         m_y = old_m_y;
     } else {
-        m_x = plr.mo.?.x - @divTrunc(m_w, 2);
-        m_y = plr.mo.?.y - @divTrunc(m_h, 2);
+        m_x = plr.mo.?.x -% @divTrunc(m_w, 2);
+        m_y = plr.mo.?.y -% @divTrunc(m_h, 2);
     }
 
-    m_x2 = m_x + m_w;
-    m_y2 = m_y + m_h;
+    m_x2 = m_x +% m_w;
+    m_y2 = m_y +% m_h;
 
     // Change the scaling multipliers
     scale_mtof = FixedDiv(f_w << FRACBITS, m_w);
@@ -363,8 +363,8 @@ fn AM_restoreScaleAndLoc() void {
 // adds a marker at the current location
 //
 fn AM_addMark() void {
-    markpoints[markpointnum].x = m_x + @divTrunc(m_w, 2);
-    markpoints[markpointnum].y = m_y + @divTrunc(m_h, 2);
+    markpoints[markpointnum].x = m_x +% @divTrunc(m_w, 2);
+    markpoints[markpointnum].y = m_y +% @divTrunc(m_h, 2);
     markpointnum += 1;
     markpointnum %= AM_NUMMARKPOINTS;
 }
@@ -416,25 +416,25 @@ fn AM_changeWindowLoc() void {
         f_oldloc.x = MAXINT;
     }
 
-    m_x += m_paninc.x;
-    m_y += m_paninc.y;
+    m_x +%= m_paninc.x;
+    m_y +%= m_paninc.y;
 
     const m_w_half = @divTrunc(m_w, 2);
-    if (m_x + m_w_half > max_x) {
-        m_x = max_x - m_w_half;
-    } else if (m_x + m_w_half < min_x) {
-        m_x = min_x - m_w_half;
+    if (m_x +% m_w_half > max_x) {
+        m_x = max_x -% m_w_half;
+    } else if (m_x +% m_w_half < min_x) {
+        m_x = min_x -% m_w_half;
     }
 
     const m_h_half = @divTrunc(m_h, 2);
-    if (m_y + m_h_half > max_y) {
-        m_y = max_y - m_h_half;
-    } else if (m_y + m_h_half < min_y) {
-        m_y = min_y - m_h_half;
+    if (m_y +% m_h_half > max_y) {
+        m_y = max_y -% m_h_half;
+    } else if (m_y +% m_h_half < min_y) {
+        m_y = min_y -% m_h_half;
     }
 
-    m_x2 = m_x + m_w;
-    m_y2 = m_y + m_h;
+    m_x2 = m_x +% m_w;
+    m_y2 = m_y +% m_h;
 }
 
 //
@@ -468,8 +468,8 @@ fn AM_initVariables() void {
     }
 
     plr = &g_game.players[pnum];
-    m_x = plr.mo.?.x - @divTrunc(m_w, 2);
-    m_y = plr.mo.?.y - @divTrunc(m_h, 2);
+    m_x = plr.mo.?.x -% @divTrunc(m_w, 2);
+    m_y = plr.mo.?.y -% @divTrunc(m_h, 2);
     AM_changeWindowLoc();
 
     // for saving & restoring
@@ -746,10 +746,10 @@ fn AM_changeWindowScale() void {
 //
 fn AM_doFollowPlayer() void {
     if (f_oldloc.x != plr.mo.?.x or f_oldloc.y != plr.mo.?.y) {
-        m_x = FTOM(MTOF(plr.mo.?.x)) - @divTrunc(m_w, 2);
-        m_y = FTOM(MTOF(plr.mo.?.y)) - @divTrunc(m_h, 2);
-        m_x2 = m_x + m_w;
-        m_y2 = m_y + m_h;
+        m_x = FTOM(MTOF(plr.mo.?.x)) -% @divTrunc(m_w, 2);
+        m_y = FTOM(MTOF(plr.mo.?.y)) -% @divTrunc(m_h, 2);
+        m_x2 = m_x +% m_w;
+        m_y2 = m_y +% m_h;
         f_oldloc.x = plr.mo.?.x;
         f_oldloc.y = plr.mo.?.y;
     }
@@ -1033,17 +1033,17 @@ fn AM_drawMline(ml: *mline_t, color: u8) void {
 fn AM_drawGrid(color: u8) void {
     // Figure out start of vertical gridlines
     var start = m_x;
-    if (@mod(start - p_setup.bmaporgx, c.MAPBLOCKUNITS << FRACBITS) != 0) {
-        start += (c.MAPBLOCKUNITS << FRACBITS) - @mod(start - p_setup.bmaporgx, c.MAPBLOCKUNITS << FRACBITS);
+    if (@mod(start -% p_setup.bmaporgx, c.MAPBLOCKUNITS << FRACBITS) != 0) {
+        start +%= (c.MAPBLOCKUNITS << FRACBITS) -% @mod(start -% p_setup.bmaporgx, c.MAPBLOCKUNITS << FRACBITS);
     }
-    var end = m_x + m_w;
+    var end = m_x +% m_w;
 
     // draw vertical gridlines
     var ml: mline_t = undefined;
     ml.a.y = m_y;
-    ml.b.y = m_y + m_h;
+    ml.b.y = m_y +% m_h;
     var x = start;
-    while (x < end) : (x += c.MAPBLOCKUNITS << FRACBITS) {
+    while (x < end) : (x +%= c.MAPBLOCKUNITS << FRACBITS) {
         ml.a.x = x;
         ml.b.x = x;
         AM_drawMline(&ml, color);
@@ -1051,16 +1051,16 @@ fn AM_drawGrid(color: u8) void {
 
     // Figure out start of horizontal gridlines
     start = m_y;
-    if (@mod(start - p_setup.bmaporgy, c.MAPBLOCKUNITS << FRACBITS) != 0) {
-        start += (c.MAPBLOCKUNITS << FRACBITS) - @mod(start - p_setup.bmaporgy, c.MAPBLOCKUNITS << FRACBITS);
+    if (@mod(start -% p_setup.bmaporgy, c.MAPBLOCKUNITS << FRACBITS) != 0) {
+        start +%= (c.MAPBLOCKUNITS << FRACBITS) -% @mod(start -% p_setup.bmaporgy, c.MAPBLOCKUNITS << FRACBITS);
     }
-    end = m_y + m_h;
+    end = m_y +% m_h;
 
     // draw horizontal gridlines
     ml.a.x = m_x;
-    ml.b.x = m_x + m_w;
+    ml.b.x = m_x +% m_w;
     var y = start;
-    while (y < end) : (y += c.MAPBLOCKUNITS << FRACBITS) {
+    while (y < end) : (y +%= c.MAPBLOCKUNITS << FRACBITS) {
         ml.a.y = y;
         ml.b.y = y;
         AM_drawMline(&ml, color);
@@ -1150,10 +1150,10 @@ fn AM_drawLineCharacter(
             AM_rotate(&l.b.x, &l.b.y, angle);
         }
 
-        l.a.x += x;
-        l.a.y += y;
-        l.b.x += x;
-        l.b.y += y;
+        l.a.x +%= x;
+        l.a.y +%= y;
+        l.b.x +%= x;
+        l.b.y +%= y;
 
         AM_drawMline(&l, color);
     }

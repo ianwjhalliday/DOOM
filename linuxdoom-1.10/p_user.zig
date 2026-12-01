@@ -52,8 +52,8 @@ var onground = false;
 fn P_Thrust(player: *Player, angle: angle_t, move: fixed_t) void {
     const fineangle = angle >> ANGLETOFINESHIFT;
 
-    player.mo.?.momx += FixedMul(move, m_angle.finecosine[fineangle]);
-    player.mo.?.momy += FixedMul(move, m_angle.finesine[fineangle]);
+    player.mo.?.momx +%= FixedMul(move, m_angle.finecosine[fineangle]);
+    player.mo.?.momy +%= FixedMul(move, m_angle.finesine[fineangle]);
 }
 
 
@@ -68,15 +68,15 @@ fn P_CalcHeight(player: *Player) void {
     // OPTIMIZE: tablify angle
     // Note: a LUT allows for effects
     //  like a ramp with low health.
-    player.bob = FixedMul(player.mo.?.momx, player.mo.?.momx) + FixedMul(player.mo.?.momy, player.mo.?.momy);
+    player.bob = FixedMul(player.mo.?.momx, player.mo.?.momx) +% FixedMul(player.mo.?.momy, player.mo.?.momy);
     player.bob >>= 2;
     player.bob = @min(player.bob, MAXBOB);
 
     if (player.cheats & CF_NOMOMENTUM != 0 or !onground) {
         // BUG: This block is suspicious, setting viewz three different ways
-        player.viewz = player.mo.?.z + c.VIEWHEIGHT;
-        player.viewz = @min(player.viewz, player.mo.?.ceilingz - 4*c.FRACUNIT);
-        player.viewz = player.mo.?.z + player.viewheight;
+        player.viewz = player.mo.?.z +% c.VIEWHEIGHT;
+        player.viewz = @min(player.viewz, player.mo.?.ceilingz -% 4*c.FRACUNIT);
+        player.viewz = player.mo.?.z +% player.viewheight;
         return;
     }
 
@@ -86,7 +86,7 @@ fn P_CalcHeight(player: *Player) void {
 
     // move viewheight
     if (player.playerstate == .Live) {
-        player.viewheight += player.deltaviewheight;
+        player.viewheight +%= player.deltaviewheight;
 
         if (player.viewheight > c.VIEWHEIGHT) {
             player.viewheight = c.VIEWHEIGHT;
@@ -101,13 +101,13 @@ fn P_CalcHeight(player: *Player) void {
         }
 
         if (player.deltaviewheight != 0) {
-            player.deltaviewheight += c.FRACUNIT/4;
+            player.deltaviewheight +%= c.FRACUNIT/4;
             if (player.deltaviewheight == 0) {
                 player.deltaviewheight = 1;
             }
         }
     }
-    player.viewz = @min(player.mo.?.z + player.viewheight + bob, player.mo.?.ceilingz - 4*c.FRACUNIT);
+    player.viewz = @min(player.mo.?.z +% player.viewheight +% bob, player.mo.?.ceilingz -% 4*c.FRACUNIT);
 }
 
 
@@ -149,7 +149,7 @@ fn P_DeathThink(player: *Player) void {
 
     // fall to the ground
     if (player.viewheight > 6 * c.FRACUNIT) {
-        player.viewheight -= c.FRACUNIT;
+        player.viewheight -%= c.FRACUNIT;
     }
 
     if (player.viewheight < 6 * c.FRACUNIT) {

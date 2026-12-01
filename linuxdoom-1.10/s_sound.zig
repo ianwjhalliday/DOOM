@@ -430,11 +430,11 @@ fn S_AdjustSoundParams(listener: *MObj, source: *MObj, vol: *c_int, sep: *c_int,
     _ = pitch;
     // calculate the distance to sound origin
     //  and clip it if necessary
-    const adx = FixedAbs(listener.x - source.x);
-    const ady = FixedAbs(listener.y - source.y);
+    const adx = FixedAbs(listener.x -% source.x);
+    const ady = FixedAbs(listener.y -% source.y);
 
     // From _GG1_ p.428. Appox. eucledian distance fast.
-    var approx_dist = adx + ady - ((if (adx < ady) adx else ady) >> 1);
+    var approx_dist = adx +% ady -% ((if (adx < ady) adx else ady) >> 1);
 
     if (g_game.gamemap != 8 and approx_dist > S_CLIPPING_DIST) {
         return false;
@@ -447,9 +447,9 @@ fn S_AdjustSoundParams(listener: *MObj, source: *MObj, vol: *c_int, sep: *c_int,
                             source.y);
 
     if (angle > listener.angle) {
-        angle = angle - listener.angle;
+        angle = angle -% listener.angle;
     } else {
-        angle = angle + (0xffffffff - listener.angle);
+        angle = angle +% (0xffffffff -% listener.angle);
     }
 
     angle >>= ANGLETOFINESHIFT;

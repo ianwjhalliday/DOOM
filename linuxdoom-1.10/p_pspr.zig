@@ -202,8 +202,8 @@ pub export fn A_WeaponReady(player: *Player, psp: *PspDef) void {
     // bob the weapon based on movement speed
     const anglex = (128 *% p_tick.leveltime) & FINEMASK;
     const angley = anglex & (FINEANGLES / 2 - 1);
-    psp.sx = FRACUNIT + FixedMul(player.bob, m_angle.finecosine[@intCast(anglex)]);
-    psp.sy = WEAPONTOP + FixedMul(player.bob, m_angle.finesine[@intCast(angley)]);
+    psp.sx = FRACUNIT +% FixedMul(player.bob, m_angle.finecosine[@intCast(anglex)]);
+    psp.sy = WEAPONTOP +% FixedMul(player.bob, m_angle.finesine[@intCast(angley)]);
 }
 
 /// The player can re-fire the weapon without lowering it entirely.
@@ -228,7 +228,7 @@ pub export fn A_CheckReload(player: *Player, _: *PspDef) void {
 
 /// Lowers current weapon and changes weapon at bottom.
 pub export fn A_Lower(player: *Player, psp: *PspDef) void {
-    psp.sy += LOWERSPEED;
+    psp.sy +%= LOWERSPEED;
 
     // Is already down.
     if (psp.sy < WEAPONBOTTOM) return;
@@ -255,7 +255,7 @@ pub export fn A_Lower(player: *Player, psp: *PspDef) void {
 }
 
 pub export fn A_Raise(player: *Player, psp: *PspDef) void {
-    psp.sy -= RAISESPEED;
+    psp.sy -%= RAISESPEED;
 
     if (psp.sy > WEAPONTOP) return;
 
@@ -414,7 +414,7 @@ pub export fn A_FireShotgun2(player: *Player, _: *PspDef) void {
         const spread = (P_Random() - P_Random()) << 19;
         const angle = player.mo.?.angle +% @as(angle_t, @bitCast(spread));
 
-        const bslope = bulletslope + ((P_Random() - P_Random()) << 5);
+        const bslope = bulletslope +% ((P_Random() - P_Random()) << 5);
         p_map.P_LineAttack(player.mo.?, angle, c.MISSILERANGE, bslope, damage);
     }
 }
@@ -451,7 +451,7 @@ pub export fn A_Light2(player: *Player, _: *PspDef) void {
 
 pub export fn A_BFGSpray(mo: *MObj) void {
     for (0..40) |i| {
-        const an = mo.angle -% ANG90 / 2 +% @as(angle_t, ANG90 / 40) * @as(angle_t, @intCast(i));
+        const an = mo.angle -% ANG90 / 2 +% @as(angle_t, ANG90 / 40) *% @as(angle_t, @intCast(i));
 
         // mo.target is the originator (player) of the missle
         // BUG: loading a save clears mobj targets, so a BFG ball fired
@@ -463,7 +463,7 @@ pub export fn A_BFGSpray(mo: *MObj) void {
         _ = p_mobj.P_SpawnMobj(
             linetarget.x,
             linetarget.y,
-            linetarget.z + (linetarget.height >> 2),
+            linetarget.z +% (linetarget.height >> 2),
             .EXTRABFG,
         );
 

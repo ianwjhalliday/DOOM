@@ -827,8 +827,8 @@ fn G_CheckSpot(playernum: usize, mthing: *MapThing) bool {
     const an = (@as(i32, ANG45) *% @as(i32, @divTrunc(mthing.angle, 45))) >> ANGLETOFINESHIFT;
 
     const mo = P_SpawnMobj(
-        x+20*m_angle.vanillaFineSine(an + m_angle.FINEANGLES / 4), // finecosine[an]
-        y+20*m_angle.vanillaFineSine(an),
+        x +% 20 *% m_angle.vanillaFineSine(an + m_angle.FINEANGLES / 4), // finecosine[an]
+        y +% 20 *% m_angle.vanillaFineSine(an),
         ss[0].sector[0].floorheight,
         .TFOG,
     );

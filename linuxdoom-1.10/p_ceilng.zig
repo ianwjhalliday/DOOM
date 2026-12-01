@@ -129,7 +129,7 @@ pub fn EV_DoCeiling(line: *c.line_t, ceiltype: CeilingType) bool {
             .fastCrushAndRaise => {
                 ceil.crush = c.true;
                 ceil.topheight = sec.ceilingheight;
-                ceil.bottomheight = sec.floorheight + 8 * FRACUNIT;
+                ceil.bottomheight = sec.floorheight +% 8 * FRACUNIT;
                 ceil.direction = .Down;
                 ceil.speed = CEILSPEED * 2;
             },
@@ -140,7 +140,7 @@ pub fn EV_DoCeiling(line: *c.line_t, ceiltype: CeilingType) bool {
             },
             .lowerAndCrush, .lowerToFloor => {
                 ceil.bottomheight = sec.floorheight;
-                if (ceiltype != .lowerToFloor) ceil.bottomheight += 8 * FRACUNIT;
+                if (ceiltype != .lowerToFloor) ceil.bottomheight +%= 8 * FRACUNIT;
                 ceil.direction = .Down;
                 ceil.speed = CEILSPEED;
             },

@@ -21,9 +21,9 @@ pub fn P_AproxDistance(dx: fixed_t, dy: fixed_t) fixed_t {
     const adx = FixedAbs(dx);
     const ady = FixedAbs(dy);
     if (adx < ady) {
-        return adx + ady - (adx >> 1);
+        return adx +% ady -% (adx >> 1);
     }
-    return adx + ady - (ady >> 1);
+    return adx +% ady -% (ady >> 1);
 }
 
 /// Returns 0 (front side) or 1 (back side)
@@ -42,8 +42,8 @@ pub fn P_PointOnLineSide(x: fixed_t, y: fixed_t, line: *const c.line_t) c_int {
         return @intFromBool(line.dx > 0);
     }
 
-    const dx = x - line.v1.*.x;
-    const dy = y - line.v1.*.y;
+    const dx = x -% line.v1.*.x;
+    const dy = y -% line.v1.*.y;
 
     const left = FixedMul(line.dy >> FRACBITS, dx);
     const right = FixedMul(dy, line.dx >> FRACBITS);
@@ -99,8 +99,8 @@ fn P_PointOnDivlineSide(x: fixed_t, y: fixed_t, line: *const c.divline_t) c_int 
         return if (y <= line.y) @intFromBool(line.dx < 0) else @intFromBool(line.dx > 0);
     }
 
-    const dx = x - line.x;
-    const dy = y - line.y;
+    const dx = x -% line.x;
+    const dy = y -% line.y;
 
     // try to quickly decide by looking at sign bits
     if ((line.dy ^ line.dx ^ dx ^ dy) < 0) {
@@ -129,13 +129,13 @@ fn P_MakeDivline(li: *const c.line_t, dl: *c.divline_t) void {
 /// Returns the fractional intercept point along the first divline.
 /// This is only called by the addthings and addlines traversers.
 pub fn P_InterceptVector(v2: *const c.divline_t, v1: *const c.divline_t) fixed_t {
-    const den = FixedMul(v1.dy >> 8, v2.dx) - FixedMul(v1.dx >> 8, v2.dy);
+    const den = FixedMul(v1.dy >> 8, v2.dx) -% FixedMul(v1.dx >> 8, v2.dy);
 
     if (den == 0) {
         return 0;
     }
 
-    const num = FixedMul((v1.x - v2.x) >> 8, v1.dy) + FixedMul((v2.y - v1.y) >> 8, v1.dx);
+    const num = FixedMul((v1.x -% v2.x) >> 8, v1.dy) +% FixedMul((v2.y -% v1.y) >> 8, v1.dx);
 
     return FixedDiv(num, den);
 }
@@ -166,7 +166,7 @@ pub fn P_LineOpening(linedef: *const c.line_t) void {
         lowfloor = front.*.floorheight;
     }
 
-    openrange = opentop - openbottom;
+    openrange = opentop -% openbottom;
 }
 
 /// Unlinks a thing from block map and sectors. On each position change,
@@ -325,7 +325,7 @@ fn PIT_AddLineIntercepts(ld: *c.line_t) bool {
         P_PointOnDivlineSide(ld.v2.*.x, ld.v2.*.y, &trace),
     } else .{
         P_PointOnLineSide(trace.x, trace.y, ld),
-        P_PointOnLineSide(trace.x + trace.dx, trace.y + trace.dy, ld),
+        P_PointOnLineSide(trace.x +% trace.dx, trace.y +% trace.dy, ld),
     };
 
     if (s1 == s2) {
@@ -358,15 +358,15 @@ fn PIT_AddLineIntercepts(ld: *c.line_t) bool {
 
 fn PIT_AddThingIntercepts(thing: *MObj) bool {
     // check a corner to corner cross section for hit
-    const x1 = thing.x - thing.radius;
-    const x2 = thing.x + thing.radius;
+    const x1 = thing.x -% thing.radius;
+    const x2 = thing.x +% thing.radius;
     const tracepositive = (trace.dx ^ trace.dy) > 0;
     const y1, const y2 = if (tracepositive) .{
-        thing.y + thing.radius,
-        thing.y - thing.radius,
+        thing.y +% thing.radius,
+        thing.y -% thing.radius,
     } else .{
-        thing.y - thing.radius,
-        thing.y + thing.radius,
+        thing.y -% thing.radius,
+        thing.y +% thing.radius,
     };
 
     const s1 = P_PointOnDivlineSide(x1, y1, &trace);
@@ -379,8 +379,8 @@ fn PIT_AddThingIntercepts(thing: *MObj) bool {
     const dl = c.divline_t{
         .x = x1,
         .y = y1,
-        .dx = x2 - x1,
-        .dy = y2 - y1,
+        .dx = x2 -% x1,
+        .dy = y2 -% y1,
     };
 
     const frac = P_InterceptVector(&trace, &dl);
@@ -459,18 +459,18 @@ pub fn P_PathTraverse(_x1: fixed_t, _y1: fixed_t, _x2: fixed_t, _y2: fixed_t, fl
     intercept_n = 0;
 
     if (onBlockBoundary(x1, p_setup.bmaporgx)) {
-        x1 += FRACUNIT; // don't side exactly on a line
+        x1 +%= FRACUNIT; // don't side exactly on a line
     }
 
     if (onBlockBoundary(y1, p_setup.bmaporgy)) {
-        y1 += FRACUNIT; // don't side exactly on a line
+        y1 +%= FRACUNIT; // don't side exactly on a line
     }
 
     trace = .{
         .x = x1,
         .y = y1,
-        .dx = x2 - x1,
-        .dy = y2 - y1,
+        .dx = x2 -% x1,
+        .dy = y2 -% y1,
     };
 
     x1 -%= p_setup.bmaporgx;
@@ -484,24 +484,24 @@ pub fn P_PathTraverse(_x1: fixed_t, _y1: fixed_t, _x2: fixed_t, _y2: fixed_t, fl
     const yt2 = y2 >> c.MAPBLOCKSHIFT;
 
     const mapxstep: c_int, const xpartial, const ystep = if (xt2 > xt1) .{
-        1, FRACUNIT - fracInBlock(x1), FixedDiv(y2 - y1, FixedAbs(x2 - x1))
+        1, FRACUNIT -% fracInBlock(x1), FixedDiv(y2 -% y1, FixedAbs(x2 -% x1))
     } else if (xt2 < xt1) .{
-        -1, fracInBlock(x1), FixedDiv(y2 - y1, FixedAbs(x2 - x1))
+        -1, fracInBlock(x1), FixedDiv(y2 -% y1, FixedAbs(x2 -% x1))
     } else .{
         0, FRACUNIT, 256 * FRACUNIT
     };
 
-    var yintercept = (y1 >> c.MAPBTOFRAC) + FixedMul(xpartial, ystep);
+    var yintercept = (y1 >> c.MAPBTOFRAC) +% FixedMul(xpartial, ystep);
 
     const mapystep: c_int, const ypartial, const xstep = if (yt2 > yt1) .{
-        1, FRACUNIT - fracInBlock(y1), FixedDiv(x2 - x1, FixedAbs(y2 - y1))
+        1, FRACUNIT -% fracInBlock(y1), FixedDiv(x2 -% x1, FixedAbs(y2 -% y1))
     } else if (yt2 < yt1) .{
-        -1, fracInBlock(y1), FixedDiv(x2 - x1, FixedAbs(y2 - y1))
+        -1, fracInBlock(y1), FixedDiv(x2 -% x1, FixedAbs(y2 -% y1))
     } else .{
         0, FRACUNIT, 256 * FRACUNIT
     };
 
-    var xintercept = (x1 >> c.MAPBTOFRAC) + FixedMul(ypartial, xstep);
+    var xintercept = (x1 >> c.MAPBTOFRAC) +% FixedMul(ypartial, xstep);
 
     // Step through map blocks. Count is present to prevent a round off
     // error from skipping the break.
@@ -526,10 +526,10 @@ pub fn P_PathTraverse(_x1: fixed_t, _y1: fixed_t, _x2: fixed_t, _y2: fixed_t, fl
         }
 
         if ((yintercept >> FRACBITS) == mapy) {
-            yintercept += ystep;
+            yintercept +%= ystep;
             mapx += mapxstep;
         } else if ((xintercept >> FRACBITS) == mapx) {
-            xintercept += xstep;
+            xintercept +%= xstep;
             mapy += mapystep;
         }
     }

@@ -323,8 +323,8 @@ fn P_LoadLineDefs(lump: c_int) void {
         ld.*.v2 = &vertexes[@intCast(SHORT(mld[i].v2))];
         const v1 = ld.*.v1;
         const v2 = ld.*.v2;
-        ld.*.dx = v2.*.x - v1.*.x;
-        ld.*.dy = v2.*.y - v1.*.y;
+        ld.*.dx = v2.*.x -% v1.*.x;
+        ld.*.dy = v2.*.y -% v1.*.y;
 
         if (ld.*.dx == 0) {
             ld.*.slopetype = c.ST_VERTICAL;
@@ -476,13 +476,13 @@ fn P_GroupLines() void {
         const blocktop = (bbox.top -% bmaporgy +% c.MAXRADIUS) >> c.MAPBLOCKSHIFT;
         sector.*.blockbox[c.BOXTOP] = @min(blocktop, bmapheight - 1);
 
-        const blockbottom = (bbox.bottom - bmaporgy - c.MAXRADIUS) >> c.MAPBLOCKSHIFT;
+        const blockbottom = (bbox.bottom -% bmaporgy -% c.MAXRADIUS) >> c.MAPBLOCKSHIFT;
         sector.*.blockbox[c.BOXBOTTOM] = @max(blockbottom, 0);
 
         const blockright = (bbox.right -% bmaporgx +% c.MAXRADIUS) >> c.MAPBLOCKSHIFT;
         sector.*.blockbox[c.BOXRIGHT] = @min(blockright, bmapwidth - 1);
 
-        const blockleft = (bbox.left - bmaporgx - c.MAXRADIUS) >> c.MAPBLOCKSHIFT;
+        const blockleft = (bbox.left -% bmaporgx -% c.MAXRADIUS) >> c.MAPBLOCKSHIFT;
         sector.*.blockbox[c.BOXLEFT] = @max(blockleft, 0);
     }
 }

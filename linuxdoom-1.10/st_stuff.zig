@@ -705,11 +705,11 @@ fn ST_updateFaceWidget() void {
 
                 if (badguyangle > plyr.mo.?.angle) {
                     // whether right or left
-                    diffang = badguyangle - plyr.mo.?.angle;
+                    diffang = badguyangle -% plyr.mo.?.angle;
                     lookright = diffang > ANG180;
                 } else {
                     // whether left or right
-                    diffang = plyr.mo.?.angle - badguyangle;
+                    diffang = plyr.mo.?.angle -% badguyangle;
                     lookright = diffang <= ANG180;
                 } // confusing, aint it?
 

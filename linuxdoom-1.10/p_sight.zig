@@ -45,11 +45,11 @@ fn P_DivlineSide(x: fixed_t, y: fixed_t, node: *const c.divline_t) usize {
         return if (node.dx > 0) 1 else 0;
     }
 
-    const dx = x - node.x;
-    const dy = y - node.y;
+    const dx = x -% node.x;
+    const dy = y -% node.y;
 
-    const left = (node.dy >> FRACBITS) * (dx >> FRACBITS);
-    const right = (node.dx >> FRACBITS) * (dy >> FRACBITS);
+    const left = (node.dy >> FRACBITS) *% (dx >> FRACBITS);
+    const right = (node.dx >> FRACBITS) *% (dy >> FRACBITS);
 
     if (right < left) {
         return 0; // front side
@@ -93,8 +93,8 @@ fn P_CrossSubsector(num: usize) bool {
         const divl: c.divline_t = .{
             .x = v1.x,
             .y = v1.y,
-            .dx = v2.x - v1.x,
-            .dy = v2.y - v1.y,
+            .dx = v2.x -% v1.x,
+            .dy = v2.y -% v1.y,
         };
         s1 = P_DivlineSide(strace.x, strace.y, &divl);
         s2 = P_DivlineSide(t2x, t2y, &divl);
@@ -131,14 +131,14 @@ fn P_CrossSubsector(num: usize) bool {
         const frac = p_maputil.P_InterceptVector(&strace, &divl);
 
         if (front.floorheight != back.floorheight) {
-            const slope = FixedDiv(openbottom - sightzstart, frac);
+            const slope = FixedDiv(openbottom -% sightzstart, frac);
             if (slope > bottomslope) {
                 bottomslope = slope;
             }
         }
 
         if (front.ceilingheight != back.ceilingheight) {
-            const slope = FixedDiv(opentop - sightzstart, frac);
+            const slope = FixedDiv(opentop -% sightzstart, frac);
             if (slope < topslope) {
                 topslope = slope;
             }
@@ -208,16 +208,16 @@ pub fn P_CheckSight(t1: *MObj, t2: *MObj) bool {
     // of t2.
     c.validcount += 1;
 
-    sightzstart = t1.z + t1.height - (t1.height >> 2);
-    topslope = t2.z + t2.height - sightzstart;
-    bottomslope = t2.z - sightzstart;
+    sightzstart = t1.z +% t1.height -% (t1.height >> 2);
+    topslope = t2.z +% t2.height -% sightzstart;
+    bottomslope = t2.z -% sightzstart;
 
     strace.x = t1.x;
     strace.y = t1.y;
     t2x = t2.x;
     t2y = t2.y;
-    strace.dx = t2.x - t1.x;
-    strace.dy = t2.y - t1.y;
+    strace.dx = t2.x -% t1.x;
+    strace.dy = t2.y -% t1.y;
 
     // the head node is the last node output
     return P_CrossBSPNode(p_setup.numnodes - 1);

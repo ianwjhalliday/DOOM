@@ -150,7 +150,7 @@ pub fn EV_DoLockedDoor(line: *c.line_t, doortype: DoorType, thing: *MObj) bool {
 
 /// Doors open to 4 units below the lowest surrounding ceiling.
 fn doorOpenHeight(sector: *c.sector_t) fixed_t {
-    return p_spec.P_FindLowestCeilingSurrounding(sector) - 4 * FRACUNIT;
+    return p_spec.P_FindLowestCeilingSurrounding(sector) -% 4 * FRACUNIT;
 }
 
 pub fn EV_DoDoor(line: *c.line_t, doortype: DoorType) bool {

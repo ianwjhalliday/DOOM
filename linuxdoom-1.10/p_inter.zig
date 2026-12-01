@@ -296,7 +296,7 @@ pub fn P_GivePower(player: *Player, power: PowerType) bool {
 // P_TouchSpecialThing
 //
 pub fn P_TouchSpecialThing(special: *MObj, toucher: *MObj) void {
-    const delta = special.z - toucher.z;
+    const delta = special.z -% toucher.z;
 
     if (delta > toucher.height or delta < -8 * FRACUNIT) {
         // out of reach
@@ -785,15 +785,15 @@ pub export fn P_DamageMobj(target: *MObj, inflictor: ?*MObj, source: ?*MObj, _da
         // make fall forwards sometimes
         if (damage < 40
             and damage > target.health
-            and target.z - inflictor.?.z > 64 * FRACUNIT
+            and target.z -% inflictor.?.z > 64 * FRACUNIT
             and P_Random() & 1 != 0) {
             ang +%= ANG180;
-            thrust *= 4;
+            thrust *%= 4;
         }
 
         ang >>= ANGLETOFINESHIFT;
-        target.momx += FixedMul(thrust, m_angle.finecosine[ang]);
-        target.momy += FixedMul(thrust, m_angle.finesine[ang]);
+        target.momx +%= FixedMul(thrust, m_angle.finecosine[ang]);
+        target.momy +%= FixedMul(thrust, m_angle.finesine[ang]);
     }
 
     // player specific

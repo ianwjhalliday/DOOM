@@ -269,34 +269,34 @@ fn R_InitFlats() void {
     for (flat_translations, 0..) |*f, i| f.* = @intCast(i);
 }
 
-pub var firstspritelump: c_int = 0;
-pub var lastspritelump: c_int = 0;
+pub const SpritePatch = struct {
+    width: fixed_t,
+    left_offset: fixed_t,
+    top_offset: fixed_t,
+};
 
-pub var spritewidth: []fixed_t = undefined;
-pub var spriteoffset: []fixed_t = undefined;
-pub var spritetopoffset: []fixed_t = undefined;
+pub var firstspritelump: c_int = 0;
+pub var sprite_patches: []SpritePatch = &.{};
 
 /// Finds the width and hoffset of all sprites in the wad, so the sprite does
 /// not need to be cached completely just for having the header info ready
 /// during rendering.
 fn R_InitSprites() void {
     firstspritelump = w_wad.W_GetNumForName("S_START") + 1;
-    lastspritelump = w_wad.W_GetNumForName("S_END") - 1;
+    const lastspritelump = w_wad.W_GetNumForName("S_END") - 1;
     const numspritelumps: usize = @intCast(lastspritelump - firstspritelump + 1);
 
-    spritewidth  = z_zone.alloc(fixed_t, numspritelumps, .Static, null);
-    spriteoffset = z_zone.alloc(fixed_t, numspritelumps, .Static, null);
-    spritetopoffset = z_zone.alloc(fixed_t, numspritelumps, .Static, null);
+    sprite_patches = z_zone.alloc(SpritePatch, numspritelumps, .Static, null);
 
-    for (spritewidth, spriteoffset, spritetopoffset, 0..) |*width, *offset, *topoffset, i| {
+    for (sprite_patches, 0..) |*sprite_patch, i| {
         if (i % 64 == 0) {
             i_system.stdout().print(".", .{}) catch {};
         }
 
         const patch = w_wad.W_CacheLumpNum([*]u8, firstspritelump + @as(c_int, @intCast(i)), .Cache);
-        width.* = @as(fixed_t, std.mem.readInt(i16, patch[0..2], .little)) << FRACBITS;
-        offset.* = @as(fixed_t, std.mem.readInt(i16, patch[4..6], .little)) << FRACBITS;
-        topoffset.* = @as(fixed_t, std.mem.readInt(i16, patch[6..8], .little)) << FRACBITS;
+        sprite_patch.width = @as(fixed_t, std.mem.readInt(i16, patch[0..2], .little)) << FRACBITS;
+        sprite_patch.left_offset = @as(fixed_t, std.mem.readInt(i16, patch[4..6], .little)) << FRACBITS;
+        sprite_patch.top_offset = @as(fixed_t, std.mem.readInt(i16, patch[6..8], .little)) << FRACBITS;
     }
 }
 

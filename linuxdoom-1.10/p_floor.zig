@@ -104,8 +104,8 @@ pub fn T_MovePlane(
     const lastpos = height.*;
 
     const pastdest = switch (direction) {
-        .Down => lastpos - speed < dest,
-        .Up => lastpos + speed > dest,
+        .Down => lastpos -% speed < dest,
+        .Up => lastpos +% speed > dest,
     };
 
     if (pastdest) {
@@ -118,8 +118,8 @@ pub fn T_MovePlane(
     }
 
     height.* = switch (direction) {
-        .Down => lastpos - speed,
-        .Up => lastpos + speed,
+        .Down => lastpos -% speed,
+        .Up => lastpos +% speed,
     };
 
     if (p_map.P_ChangeSector(sector, crush) == c.false) return .Ok;
@@ -215,20 +215,20 @@ pub fn EV_DoFloor(line: *c.line_t, floortype: FloorType) bool {
             .turboLower => dest: {
                 const dest = p_spec.P_FindHighestFloorSurrounding(sec);
                 break :dest if (dest != sec.floorheight)
-                    dest + 8 * FRACUNIT
+                    dest +% 8 * FRACUNIT
                 else
                     dest;
             },
             .raiseFloor, .raiseFloorCrush => dest: {
                 const dest = @min(p_spec.P_FindLowestCeilingSurrounding(sec), sec.ceilingheight);
                 break :dest if (floortype == .raiseFloorCrush)
-                    dest - 8 * FRACUNIT
+                    dest -% 8 * FRACUNIT
                 else
                     dest;
             },
             .raiseFloorTurbo, .raiseFloorToNearest => p_spec.P_FindNextHighestFloor(sec, sec.floorheight),
-            .raiseFloor24, .raiseFloor24AndChange => sec.floorheight + 24 * FRACUNIT,
-            .raiseFloor512 => sec.floorheight + 512 * FRACUNIT,
+            .raiseFloor24, .raiseFloor24AndChange => sec.floorheight +% 24 * FRACUNIT,
+            .raiseFloor512 => sec.floorheight +% 512 * FRACUNIT,
             .raiseToTexture => sec.floorheight +% minBottomTextureHeight(secnum, sec),
             .donutRaise => unreachable, // EV_DoDonut builds its own floor thinkers
         };
@@ -282,7 +282,7 @@ pub fn EV_BuildStairs(line: *c.line_t, stairtype: StairType) bool {
         if (sec.specialdata != null) continue;
 
         rtn = true;
-        var height = sec.floorheight + stairsize;
+        var height = sec.floorheight +% stairsize;
         addStairStep(sec, speed, height);
 
         const texture = sec.floorpic;
@@ -298,7 +298,7 @@ pub fn EV_BuildStairs(line: *c.line_t, stairtype: StairType) bool {
                 const next: *c.sector_t = ln.*.backsector;
                 if (next.floorpic != texture) continue;
 
-                height += stairsize;
+                height +%= stairsize;
 
                 if (next.specialdata != null) continue;
 
