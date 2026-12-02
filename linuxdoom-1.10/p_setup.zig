@@ -57,31 +57,20 @@ const z_zone = @import("z_zone.zig");
 // Store VERTEXES, LINEDEFS, SIDEDEFS, etc.
 //
 pub var vertexes: []c.vertex_t = undefined;
+pub var segs: []c.seg_t = undefined;
+pub var sectors: []c.sector_t = undefined;
 
 // TODO: Switch all zig uses to the slices
 
-var segs_slice: []c.seg_t = undefined;
-pub export var segs: [*]c.seg_t = undefined;
-
-pub export var numsectors: c_int = undefined;
-pub export var sectors: [*]c.sector_t = undefined;
-pub var sectors_slice: []c.sector_t = undefined;
-
-export var numsubsectors: c_int = undefined;
 pub export var subsectors: [*]c.subsector_t = undefined;
-var subsectors_slice: []c.subsector_t = undefined;
+pub var subsectors_slice: []c.subsector_t = undefined;
 
 pub export var numnodes: c_int = undefined;
 pub export var nodes: [*]c.node_t = undefined;
-var nodes_slice: []c.node_t = undefined;
+pub var nodes_slice: []c.node_t = undefined;
 
-export var numlines: c_int = undefined;
-pub export var lines: [*]c.line_t = undefined;
-pub var lines_slice: []c.line_t = undefined;
-
-export var numsides: c_int = undefined;
-pub export var sides: [*]c.side_t = undefined;
-pub var sides_slice: []c.side_t = undefined;
+pub var lines: []c.line_t = undefined;
+pub var sides: []c.side_t = undefined;
 
 
 // BLOCKMAP
@@ -122,6 +111,10 @@ pub var deathmatch_p: [*]MapThing = undefined;
 pub var playerstarts: [MAXPLAYERS]MapThing = undefined;
 
 
+/// The index of a sector in sectors.
+pub fn sectorIndex(sector: *const c.sector_t) usize {
+    return sector - sectors.ptr;
+}
 
 //
 // P_LoadVertexes
@@ -153,14 +146,13 @@ fn P_LoadVertexes(lump: c_int) void {
 fn P_LoadSegs(lump: c_int) void {
     const numsegs = @divTrunc(W_LumpLength(lump), @sizeOf(MapSeg));
 
-    segs_slice = z_zone.alloc(c.seg_t, numsegs, .Level, null);
-    @memset(segs_slice, std.mem.zeroes(c.seg_t));
-    segs = segs_slice.ptr;
+    segs = z_zone.alloc(c.seg_t, numsegs, .Level, null);
+    @memset(segs, std.mem.zeroes(c.seg_t));
 
     const ml = W_CacheLumpNum([*]MapSeg, lump, .Static);
     defer z_zone.Z_Free(ml);
 
-    for (segs_slice, 0..) |*li, i| {
+    for (segs, 0..) |*li, i| {
         li.*.v1 = &vertexes[@intCast(SHORT(ml[i].v1))];
         li.*.v2 = &vertexes[@intCast(SHORT(ml[i].v2))];
 
@@ -168,7 +160,7 @@ fn P_LoadSegs(lump: c_int) void {
         li.*.offset = @as(fixed_t, SHORT(ml[i].offset)) << 16;
 
         const linedef = SHORT(ml[i].linedef);
-        const ldef = &lines_slice[@intCast(linedef)];
+        const ldef = &lines[@intCast(linedef)];
         const side = SHORT(ml[i].side);
         li.*.linedef = ldef;
         li.*.sidedef = &sides[@intCast(ldef.sidenum[@intCast(side)])];
@@ -187,9 +179,8 @@ fn P_LoadSegs(lump: c_int) void {
 // P_LoadSubsectors
 //
 fn P_LoadSubsectors(lump: c_int) void {
-    numsubsectors = @intCast(@divTrunc(W_LumpLength(lump), @sizeOf(MapSubSector)));
-
-    subsectors_slice = z_zone.alloc(c.subsector_t, @intCast(numsubsectors), .Level, null);
+    const numsubsectors = W_LumpLength(lump) / @sizeOf(MapSubSector);
+    subsectors_slice = z_zone.alloc(c.subsector_t, numsubsectors, .Level, null);
     @memset(subsectors_slice, std.mem.zeroes(c.subsector_t));
     subsectors = subsectors_slice.ptr;
 
@@ -207,16 +198,14 @@ fn P_LoadSubsectors(lump: c_int) void {
 // P_LoadSectors
 //
 fn P_LoadSectors(lump: c_int) void {
-    numsectors = @intCast(@divTrunc(W_LumpLength(lump), @sizeOf(MapSector)));
-
-    sectors_slice = z_zone.alloc(c.sector_t, @intCast(numsectors), .Level, null);
-    @memset(sectors_slice, std.mem.zeroes(c.sector_t));
-    sectors = sectors_slice.ptr;
+    const numsectors = W_LumpLength(lump) / @sizeOf(MapSector);
+    sectors = z_zone.alloc(c.sector_t, numsectors, .Level, null);
+    @memset(sectors, std.mem.zeroes(c.sector_t));
 
     const ms = W_CacheLumpNum([*]MapSector, lump, .Static);
     defer z_zone.Z_Free(ms);
 
-    for (sectors_slice, 0..) |*ss, i| {
+    for (sectors, 0..) |*ss, i| {
         ss.floorheight = @as(fixed_t, SHORT(ms[i].floorheight)) << FRACBITS;
         ss.ceilingheight = @as(fixed_t, SHORT(ms[i].ceilingheight)) << FRACBITS;
         ss.floorpic = @intCast(r_data.R_FlatNumForName(&ms[i].floorpic));
@@ -307,15 +296,14 @@ fn P_LoadThings(lump: c_int) void {
 // Also counts secret lines for intermissions.
 //
 fn P_LoadLineDefs(lump: c_int) void {
-    numlines = @intCast(@divTrunc(W_LumpLength(lump), @sizeOf(MapLineDef)));
-    lines_slice = z_zone.alloc(c.line_t, @intCast(numlines), .Level, null);
-    @memset(lines_slice, std.mem.zeroes(c.line_t));
-    lines = lines_slice.ptr;
+    const numlines = W_LumpLength(lump) / @sizeOf(MapLineDef);
+    lines = z_zone.alloc(c.line_t, numlines, .Level, null);
+    @memset(lines, std.mem.zeroes(c.line_t));
 
     const mld = W_CacheLumpNum([*]MapLineDef, lump, .Static);
     defer z_zone.Z_Free(mld);
 
-    for (lines_slice, 0..) |*ld, i| {
+    for (lines, 0..) |*ld, i| {
         ld.*.flags = SHORT(mld[i].flags);
         ld.*.special = SHORT(mld[i].special);
         ld.*.tag = SHORT(mld[i].tag);
@@ -356,12 +344,12 @@ fn P_LoadLineDefs(lump: c_int) void {
         ld.*.sidenum[1] = SHORT(mld[i].sidenum[1]);
 
         ld.*.frontsector = if (ld.*.sidenum[0] != -1)
-            sides_slice[@intCast(ld.*.sidenum[0])].sector
+            sides[@intCast(ld.*.sidenum[0])].sector
         else
             0;
 
         ld.*.backsector = if (ld.*.sidenum[1] != -1)
-            sides_slice[@intCast(ld.*.sidenum[1])].sector
+            sides[@intCast(ld.*.sidenum[1])].sector
         else
             0;
     }
@@ -372,15 +360,14 @@ fn P_LoadLineDefs(lump: c_int) void {
 // P_LoadSideDefs
 //
 fn P_LoadSideDefs(lump: c_int) void {
-    numsides = @intCast(@divTrunc(W_LumpLength(lump), @sizeOf(MapSideDef)));
-    sides_slice = z_zone.alloc(c.side_t, @intCast(numsides), .Level, null);
-    @memset(sides_slice, std.mem.zeroes(c.side_t));
-    sides = sides_slice.ptr;
+    const numsides = W_LumpLength(lump) / @sizeOf(MapSideDef);
+    sides = z_zone.alloc(c.side_t, numsides, .Level, null);
+    @memset(sides, std.mem.zeroes(c.side_t));
 
     const msd = W_CacheLumpNum([*]MapSideDef, lump, .Static);
     defer z_zone.Z_Free(msd);
 
-    for (sides_slice, 0..) |*sd, i| {
+    for (sides, 0..) |*sd, i| {
         sd.*.textureoffset = @as(fixed_t, SHORT(msd[i].textureoffset)) << FRACBITS;
         sd.*.rowoffset = @as(fixed_t, SHORT(msd[i].rowoffset)) << FRACBITS;
         sd.*.toptexture = @intCast(r_data.R_TextureNumForName(&msd[i].toptexture));
@@ -423,13 +410,13 @@ fn P_LoadBlockMap(lump: c_int) void {
 fn P_GroupLines() void {
     // look up sector number for each subsector
     for (subsectors_slice) |*ss| {
-        const seg = &segs_slice[@intCast(ss.*.firstline)];
+        const seg = &segs[@intCast(ss.*.firstline)];
         ss.*.sector = seg.*.sidedef[0].sector;
     }
 
     // count number of lines in each sector
     var total: usize = 0;
-    for (lines_slice) |li| {
+    for (lines) |li| {
         total += 1;
         li.frontsector[0].linecount += 1;
 
@@ -443,12 +430,12 @@ fn P_GroupLines() void {
     const linebuffer_slice = z_zone.alloc([*c]c.line_t, total, .Level, null);
     var linebuffer = linebuffer_slice.ptr;
 
-    for (sectors_slice) |*sector| {
+    for (sectors) |*sector| {
         var bbox: BBox = .empty;
         sector.lines = linebuffer;
 
         var j: usize = 0;
-        for (lines_slice) |*li| {
+        for (lines) |*li| {
             if (li.frontsector == sector or li.backsector == sector) {
                 linebuffer[j] = li;
                 j += 1;

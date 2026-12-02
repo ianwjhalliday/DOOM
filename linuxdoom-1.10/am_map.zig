@@ -1072,7 +1072,7 @@ fn AM_drawGrid(color: u8) void {
 // This is LineDef based, not LineSeg based.
 //
 fn AM_drawWalls() void {
-    for (c.lines[0..@intCast(c.numlines)]) |line| {
+    for (p_setup.lines) |line| {
         var l: mline_t = undefined;
 
         l.a.x = line.v1[0].x;
@@ -1187,7 +1187,7 @@ fn AM_drawPlayers() void {
 }
 
 fn AM_drawThings(color: u8) void {
-    for (p_setup.sectors[0..@intCast(c.numsectors)]) |sector| {
+    for (p_setup.sectors) |sector| {
         var t = sector.thinglist;
         while (t != null) : (t = t[0].snext) {
             AM_drawLineCharacter(&thintriangle_guy, 16 << FRACBITS, t[0].angle, color + lightlev, t[0].x, t[0].y);

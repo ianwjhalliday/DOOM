@@ -56,13 +56,9 @@ fn stateFromIndex(index: usize) !*State {
     return &d_info.states[index];
 }
 
-fn sectorIndex(sector: *const c.sector_t) usize {
-    return sector - &p_setup.sectors_slice[0];
-}
-
 fn sectorFromIndex(index: usize) !*c.sector_t {
-    if (index >= p_setup.sectors_slice.len) return error.BadSaveGame;
-    return &p_setup.sectors_slice[index];
+    if (index >= p_setup.sectors.len) return error.BadSaveGame;
+    return &p_setup.sectors[index];
 }
 
 pub fn P_ArchivePlayers(writer: *std.Io.Writer) !void {
@@ -91,7 +87,7 @@ pub fn P_UnArchivePlayers(reader: *std.Io.Reader) !void {
 }
 
 pub fn P_ArchiveWorld(writer: *std.Io.Writer) !void {
-    for (p_setup.sectors_slice) |*sector| {
+    for (p_setup.sectors) |*sector| {
         // BUG: Heights are saved as whole map units. A sector saved
         // mid-move at a fractional height reloads snapped down a unit.
         try writer.writeInt(c_short, @intCast(sector.floorheight >> FRACBITS), .little);
@@ -103,7 +99,7 @@ pub fn P_ArchiveWorld(writer: *std.Io.Writer) !void {
         try writer.writeInt(c_short, sector.tag, .little);
     }
 
-    for (p_setup.lines_slice) |*line| {
+    for (p_setup.lines) |*line| {
         try writer.writeInt(c_short, line.flags, .little);
         try writer.writeInt(c_short, line.special, .little);
         try writer.writeInt(c_short, line.tag, .little);
@@ -121,7 +117,7 @@ pub fn P_ArchiveWorld(writer: *std.Io.Writer) !void {
 }
 
 pub fn P_UnArchiveWorld(reader: *std.Io.Reader) !void {
-    for (p_setup.sectors_slice) |*sector| {
+    for (p_setup.sectors) |*sector| {
         sector.floorheight = @as(c_int, try reader.takeInt(c_short, .little)) << FRACBITS;
         sector.ceilingheight = @as(c_int, try reader.takeInt(c_short, .little)) << FRACBITS;
         sector.floorpic = try reader.takeInt(c_short, .little);
@@ -133,7 +129,7 @@ pub fn P_UnArchiveWorld(reader: *std.Io.Reader) !void {
         sector.soundtarget = null;
     }
 
-    for (p_setup.lines_slice) |*line| {
+    for (p_setup.lines) |*line| {
         line.flags = try reader.takeInt(c_short, .little);
         line.special = try reader.takeInt(c_short, .little);
         line.tag = try reader.takeInt(c_short, .little);
@@ -244,7 +240,7 @@ fn archiveSpecial(writer: *std.Io.Writer, comptime tc: u8, th: *p_tick.Thinker) 
     try writer.writeByte(tc);
     try padWrite(writer);
     var saved: T = @as(*const T, @ptrCast(th)).*;
-    storeIndex(&saved.sector, sectorIndex(saved.sector));
+    storeIndex(&saved.sector, p_setup.sectorIndex(saved.sector));
     try writer.writeAll(std.mem.asBytes(&saved));
 }
 

@@ -110,7 +110,7 @@ pub fn EV_DoCeiling(line: *c.line_t, ceiltype: CeilingType) bool {
         secnum = p_spec.P_FindSectorFromLineTag(line, secnum);
         if (secnum < 0) break;
 
-        const sec = &p_setup.sectors_slice[@intCast(secnum)];
+        const sec = &p_setup.sectors[@intCast(secnum)];
 
         // Already moving? If so, keep going...
         if (sec.specialdata != null) continue;

@@ -163,13 +163,13 @@ pub fn T_MoveFloor(floor: *Floor) callconv(.c) void {
     s_sound.S_StartSound(@ptrCast(&floor.sector.soundorg), .pstop);
 }
 
-fn minBottomTextureHeight(secnum: c_int, sec: *c.sector_t) fixed_t {
+fn minBottomTextureHeight(sec: *c.sector_t) fixed_t {
     var minsize: fixed_t = std.math.maxInt(fixed_t);
     var i: c_int = 0;
     while (i < sec.linecount) : (i += 1) {
-        if (!p_spec.twoSided(secnum, i)) continue;
+        if (!p_spec.twoSided(sec, i)) continue;
         for ([_]c_int{ 0, 1 }) |side| {
-            const tex = p_spec.getSide(secnum, i, side).bottomtexture;
+            const tex = p_spec.getSide(sec, i, side).bottomtexture;
             if (tex >= 0) minsize = @min(minsize, r_data.texture_heights[@intCast(tex)]);
         }
     }
@@ -184,7 +184,7 @@ pub fn EV_DoFloor(line: *c.line_t, floortype: FloorType) bool {
         secnum = p_spec.P_FindSectorFromLineTag(line, secnum);
         if (secnum < 0) break;
 
-        const sec = &p_setup.sectors_slice[@intCast(secnum)];
+        const sec = &p_setup.sectors[@intCast(secnum)];
 
         // Already moving? If so, keep going...
         if (sec.specialdata != null) continue;
@@ -229,7 +229,7 @@ pub fn EV_DoFloor(line: *c.line_t, floortype: FloorType) bool {
             .raiseFloorTurbo, .raiseFloorToNearest => p_spec.P_FindNextHighestFloor(sec, sec.floorheight),
             .raiseFloor24, .raiseFloor24AndChange => sec.floorheight +% 24 * FRACUNIT,
             .raiseFloor512 => sec.floorheight +% 512 * FRACUNIT,
-            .raiseToTexture => sec.floorheight +% minBottomTextureHeight(secnum, sec),
+            .raiseToTexture => sec.floorheight +% minBottomTextureHeight(sec),
             .donutRaise => unreachable, // EV_DoDonut builds its own floor thinkers
         };
 
@@ -246,10 +246,10 @@ pub fn EV_DoFloor(line: *c.line_t, floortype: FloorType) bool {
                 var s: *c.sector_t = sec;
                 var i: c_int = 0;
                 while (i < s.linecount) : (i += 1) {
-                    if (!p_spec.twoSided(secnum, i)) continue;
+                    if (!p_spec.twoSided(sec, i)) continue;
 
-                    const other: c_int = if (p_spec.getSide(secnum, i, 0).sector - p_setup.sectors == secnum) 1 else 0;
-                    s = p_spec.getSector(secnum, i, other);
+                    const other: c_int = if (p_spec.getSide(sec, i, 0).sector == sec) 1 else 0;
+                    s = p_spec.getSector(sec, i, other);
                     if (s.floorheight == floor.floordestheight) {
                         floor.texture = s.floorpic;
                         floor.newspecial = s.special;
@@ -276,7 +276,7 @@ pub fn EV_BuildStairs(line: *c.line_t, stairtype: StairType) bool {
         secnum = p_spec.P_FindSectorFromLineTag(line, secnum);
         if (secnum < 0) break;
 
-        var sec = &p_setup.sectors_slice[@intCast(secnum)];
+        var sec = &p_setup.sectors[@intCast(secnum)];
 
         // Already moving? If so, keep going...
         if (sec.specialdata != null) continue;
@@ -305,7 +305,7 @@ pub fn EV_BuildStairs(line: *c.line_t, stairtype: StairType) bool {
                 sec = next;
                 // BUG: P_FindSectorFromLineTag resumes from the last step's
                 // sector number, so it skips tagged sectors numbered below it.
-                secnum = @intCast(next - p_setup.sectors);
+                secnum = @intCast(p_setup.sectorIndex(next));
                 addStairStep(sec, speed, height);
                 break;
             } else break;

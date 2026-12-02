@@ -4,7 +4,7 @@ const m_argv = @import("m_argv.zig");
 const D_DoomMain = @import("d_main.zig").D_DoomMain;
 
 comptime {
-    _ = @import("r_plane.zig");
+    _ = @import("r_bsp.zig");
 }
 
 pub fn main(init: std.process.Init) noreturn {

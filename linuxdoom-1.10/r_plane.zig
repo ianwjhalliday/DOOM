@@ -35,8 +35,8 @@ const VisPlane = struct {
 const MAXVISPLANES = 128;
 var visplanes: [MAXVISPLANES]VisPlane = undefined;
 var visplane_count: usize = 0;
-pub export var floorplane: ?*VisPlane = null;
-pub export var ceilingplane: ?*VisPlane = null;
+pub var floorplane: ?*VisPlane = null;
+pub var ceilingplane: ?*VisPlane = null;
 
 const MAXOPENINGS = doomdef.SCREENWIDTH * 64;
 var openings: [MAXOPENINGS]c_short = @splat(0);
@@ -125,7 +125,7 @@ pub export fn R_ClearPlanes() void {
     baseyscale = -%FixedDiv(m_angle.finesine[angle], c.centerxfrac);
 }
 
-pub export fn R_FindPlane(height: fixed_t, picnum: c_int, lightlevel: c_int) *VisPlane {
+pub fn R_FindPlane(height: fixed_t, picnum: c_int, lightlevel: c_int) *VisPlane {
     const h = if (picnum == r_sky.skyflatnum) 0 else height;
     const ll = if (picnum == r_sky.skyflatnum) 0 else lightlevel;
 

@@ -160,7 +160,7 @@ pub fn EV_DoDoor(line: *c.line_t, doortype: DoorType) bool {
         secnum = p_spec.P_FindSectorFromLineTag(line, secnum);
         if (secnum < 0) break;
 
-        const sec = &p_setup.sectors_slice[@intCast(secnum)];
+        const sec = &p_setup.sectors[@intCast(secnum)];
 
         if (sec.specialdata != null) continue;
 

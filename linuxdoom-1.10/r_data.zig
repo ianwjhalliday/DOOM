@@ -423,7 +423,7 @@ pub fn R_PrecacheLevel() void {
     defer std.heap.c_allocator.free(flatpresent);
     @memset(flatpresent, false);
 
-    for (p_setup.sectors_slice) |*sector| {
+    for (p_setup.sectors) |*sector| {
         flatpresent[@intCast(sector.floorpic)] = true;
         flatpresent[@intCast(sector.ceilingpic)] = true;
     }
@@ -440,7 +440,7 @@ pub fn R_PrecacheLevel() void {
     defer std.heap.c_allocator.free(texturepresent);
     @memset(texturepresent, false);
 
-    for (p_setup.sides_slice) |*side| {
+    for (p_setup.sides) |*side| {
         texturepresent[@intCast(side.toptexture)] = true;
         texturepresent[@intCast(side.midtexture)] = true;
         texturepresent[@intCast(side.bottomtexture)] = true;

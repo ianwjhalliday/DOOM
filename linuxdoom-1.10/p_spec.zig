@@ -133,20 +133,20 @@ pub fn P_InitPicAnims() void {
 
 /// Will return a side_t* given the number of the current sector, the line
 /// number, and the side (0/1) that you want.
-pub fn getSide(currentSector: c_int, line: c_int, side: c_int) *c.side_t {
-    return &p_setup.sides[@intCast(p_setup.sectors[@intCast(currentSector)].lines[@intCast(line)].*.sidenum[@intCast(side)])];
+pub fn getSide(sector: *const c.sector_t, line: c_int, side: c_int) *c.side_t {
+    return &p_setup.sides[@intCast(sector.lines[@intCast(line)].*.sidenum[@intCast(side)])];
 }
 
 /// Will return a sector_t* given the number of the current sector, the line
 /// number and the side (0/1) that you want.
-pub fn getSector(currentSector: c_int, line: c_int, side: c_int) *c.sector_t {
-    return getSide(currentSector, line, side).sector;
+pub fn getSector(sector: *const c.sector_t, line: c_int, side: c_int) *c.sector_t {
+    return getSide(sector, line, side).sector;
 }
 
 /// Given the sector number and the line number, it will tell you whether the
 /// line is two-sided or not.
-pub fn twoSided(sector: c_int, line: c_int) bool {
-    return p_setup.sectors[@intCast(sector)].lines[@intCast(line)].*.flags & c.ML_TWOSIDED != 0;
+pub fn twoSided(sector: *const c.sector_t, line: c_int) bool {
+    return sector.lines[@intCast(line)].*.flags & c.ML_TWOSIDED != 0;
 }
 
 /// Return *sector_t of sector next to current. null if not two-sided line.
@@ -238,7 +238,7 @@ pub fn P_FindHighestCeilingSurrounding(sec: *c.sector_t) fixed_t {
 
 /// Return the next sector number that line tag refers to.
 pub fn P_FindSectorFromLineTag(line: *c.line_t, start: c_int) c_int {
-    for (@intCast(start + 1)..@intCast(p_setup.numsectors)) |i| {
+    for (@intCast(start + 1)..p_setup.sectors.len) |i| {
         if (p_setup.sectors[i].tag == line.tag) {
             return @intCast(i);
         }
@@ -522,7 +522,7 @@ pub fn EV_DoDonut(line: *c.line_t) bool {
         secnum = P_FindSectorFromLineTag(line, secnum);
         if (secnum < 0) break;
 
-        const s1 = &p_setup.sectors_slice[@intCast(secnum)];
+        const s1 = &p_setup.sectors[@intCast(secnum)];
 
         // Already moving? If so, keep going...
         if (s1.specialdata != null) continue;
@@ -591,7 +591,7 @@ pub fn P_SpawnSpecials() void {
     }
 
     // Init special sectors
-    for (p_setup.sectors_slice) |*sector| {
+    for (p_setup.sectors) |*sector| {
         switch (sector.special) {
             1 => p_lights.P_SpawnLightFlash(sector), // Flickering lights
             2 => p_lights.P_SpawnStrobeFlash(sector, p_lights.FASTDARK, false), // Strobe fast
@@ -613,7 +613,7 @@ pub fn P_SpawnSpecials() void {
 
     // Init line effects
     var index: usize = 0;
-    for (p_setup.lines_slice) |*line| switch (line.special) {
+    for (p_setup.lines) |*line| switch (line.special) {
         48 => { // Effect Firstcol Scroll+
             linespeciallist_buf[index] = line;
             index += 1;

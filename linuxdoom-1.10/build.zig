@@ -7,7 +7,6 @@ pub fn build(b: *std.Build) void {
     const c_files = [_][]const u8{
         "tsf.c",
         "i_sound_device.c",
-        "r_bsp.c",
         "r_main.c",
     };
 

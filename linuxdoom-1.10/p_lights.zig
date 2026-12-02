@@ -174,7 +174,7 @@ pub fn EV_StartLightStrobing(line: *c.line_t) void {
         secnum = p_spec.P_FindSectorFromLineTag(line, secnum);
         if (secnum < 0) break;
 
-        const sec = &p_setup.sectors_slice[@intCast(secnum)];
+        const sec = &p_setup.sectors[@intCast(secnum)];
 
         if (sec.specialdata != null) continue;
 
@@ -183,7 +183,7 @@ pub fn EV_StartLightStrobing(line: *c.line_t) void {
 }
 
 pub fn EV_TurnTagLightsOff(line: *c.line_t) void {
-    for (p_setup.sectors_slice) |*sector| if (sector.tag == line.tag) {
+    for (p_setup.sectors) |*sector| if (sector.tag == line.tag) {
         var min = sector.lightlevel;
         for (sector.lines[0..@intCast(sector.linecount)]) |l| {
             const s = p_spec.getNextSector(l, sector) orelse continue;
@@ -195,7 +195,7 @@ pub fn EV_TurnTagLightsOff(line: *c.line_t) void {
 
 pub fn EV_LightTurnOn(line: *c.line_t, brightness: c_int) void {
     var bright = brightness;
-    for (p_setup.sectors_slice) |*sector| if (sector.tag == line.tag) {
+    for (p_setup.sectors) |*sector| if (sector.tag == line.tag) {
         // bright = 0 means to search for highest light level surrounding sector
         // BUG: bright isn't reset per sector, so only the first tagged
         // sector searches its neighbors and the rest reuse its result.

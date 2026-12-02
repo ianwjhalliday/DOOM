@@ -142,7 +142,7 @@ pub fn EV_DoPlat(line: *c.line_t, plattype: PlatType, amount: c_int) bool {
         secnum = p_spec.P_FindSectorFromLineTag(line, secnum);
         if (secnum < 0) break;
 
-        const sec = &p_setup.sectors_slice[@intCast(secnum)];
+        const sec = &p_setup.sectors[@intCast(secnum)];
 
         // Already moving? If so, keep going...
         if (sec.specialdata != null) continue;

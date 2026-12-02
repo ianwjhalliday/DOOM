@@ -11,7 +11,7 @@ pub const ANGLETOSKYSHIFT = 22;
 //
 // sky mapping
 //
-pub export var skyflatnum: c_int = undefined;
+pub var skyflatnum: c_int = undefined;
 pub var skytexture: c_int = undefined;
 pub var skytexturemid: fixed_t = undefined;
 

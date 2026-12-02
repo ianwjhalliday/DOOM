@@ -192,9 +192,9 @@ pub fn P_CheckSight(t1: *MObj, t2: *MObj) bool {
     // First check for trivial rejection.
 
     // Determine subsector entries in REJECT table.
-    const s1 = t1.subsector.sector - p_setup.sectors;
-    const s2 = t2.subsector.sector - p_setup.sectors;
-    const pnum = s1 * p_setup.sectors_slice.len + s2;
+    const s1 = p_setup.sectorIndex(t1.subsector.sector);
+    const s2 = p_setup.sectorIndex(t2.subsector.sector);
+    const pnum = s1 * p_setup.sectors.len + s2;
     const bytenum = pnum >> 3;
     const bitnum = @as(u8, 1) << @intCast(pnum & 7);
 

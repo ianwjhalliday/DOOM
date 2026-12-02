@@ -14,6 +14,7 @@ const m_fixed = @import("m_fixed.zig");
 const fixed_t = m_fixed.fixed_t;
 const FixedMul = m_fixed.FixedMul;
 const FRACBITS = m_fixed.FRACBITS;
+const r_bsp = @import("r_bsp.zig");
 const r_data = @import("r_data.zig");
 const r_draw = @import("r_draw.zig");
 const r_plane = @import("r_plane.zig");
@@ -36,8 +37,6 @@ var bottomtexture: ?c_int = null;
 var midtexture: ?c_int = null;
 
 pub export var rw_normalangle: angle_t = 0;
-/// angle to line origin
-pub export var rw_angle1: angle_t = 0;
 
 var rw_x: c_int = 0;
 var rw_stopx: c_int = 0;
@@ -279,6 +278,15 @@ fn R_RenderSegLoop() void {
     }
 }
 
+/// The seg being clipped and stored, with what R_StoreWallRange needs about it.
+pub const Wall = struct {
+    line: *c.seg_t,
+    /// The subsector's sector, which vanilla uses rather than line.frontsector.
+    front: *c.sector_t,
+    /// The unclipped angle from the viewer to the seg's first vertex.
+    angle1: angle_t,
+};
+
 /// A side's texture after animation, or null for none. Texture 0 doubles
 /// as the "no texture" marker, so it's never drawn (vanilla).
 fn wallTexture(texture: c_short) ?c_int {
@@ -286,11 +294,11 @@ fn wallTexture(texture: c_short) ?c_int {
     return if (t == 0) null else t;
 }
 
-pub export fn R_StoreWallRange(start: c_int, stop: c_int) void {
+pub fn R_StoreWallRange(wall: Wall, start: c_int, stop: c_int) void {
     // don't overflow and crash
     if (drawsegs_count == MAXDRAWSEGS) return;
 
-    const line: *c.seg_t = c.curline;
+    const line = wall.line;
     const sidedef: *c.side_t = line.sidedef;
     const linedef: *c.line_t = line.linedef;
 
@@ -301,7 +309,7 @@ pub export fn R_StoreWallRange(start: c_int, stop: c_int) void {
     rw_normalangle = line.angle +% ANG90;
     // The angle between the wall's normal and the direction from the viewer to
     // the seg's first vertex, folded into 0..90 degrees.
-    const v1_angle = @min(@abs(@as(i32, @bitCast(rw_normalangle -% rw_angle1))), ANG90);
+    const v1_angle = @min(@abs(@as(i32, @bitCast(rw_normalangle -% wall.angle1))), ANG90);
     const hyp = c.R_PointToDist(line.v1.*.x, line.v1.*.y);
     // The viewer's perpendicular distance to the wall's line.
     rw_distance = FixedMul(hyp, m_angle.finesine[(ANG90 - v1_angle) >> ANGLETOFINESHIFT]);
@@ -330,8 +338,8 @@ pub export fn R_StoreWallRange(start: c_int, stop: c_int) void {
         seg.scalestep = 0;
     }
 
-    const front: *c.sector_t = c.frontsector;
-    const back_sector: ?*c.sector_t = c.backsector;
+    const front = wall.front;
+    const back_sector: ?*c.sector_t = line.backsector;
 
     // calculate texture boundaries and decide if floor / ceiling marks are
     // needed
@@ -461,7 +469,7 @@ pub export fn R_StoreWallRange(start: c_int, stop: c_int) void {
         // How far along the wall the first vertex is from the foot of that
         // perpendicular, for texture alignment.
         rw_offset = FixedMul(hyp, m_angle.finesine[v1_angle >> ANGLETOFINESHIFT]);
-        if (rw_normalangle -% rw_angle1 < ANG180) rw_offset = -%rw_offset;
+        if (rw_normalangle -% wall.angle1 < ANG180) rw_offset = -%rw_offset;
 
         rw_offset +%= sidedef.textureoffset +% line.offset;
         rw_centerangle = ANG90 +% c.viewangle -% rw_normalangle;

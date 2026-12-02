@@ -385,7 +385,7 @@ fn R_ProjectSprite(thing: *MObj) void {
         spritelights[@intCast(@min(xscale >> @intCast(c.LIGHTSCALESHIFT - c.detailshift), c.MAXLIGHTSCALE - 1))];
 }
 
-pub export fn R_AddSprites(sec: *c.sector_t) void {
+pub fn R_AddSprites(sec: *c.sector_t) void {
     // BSP is traversed by subsector. A sector might have been split into
     // several subsectors during BSP building. Thus we check whether its
     // already added.

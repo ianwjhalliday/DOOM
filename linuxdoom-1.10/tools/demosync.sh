@@ -78,16 +78,20 @@ tic_print='            {
                     std.hash.autoHash(&ds_hash, .{ m.x, m.y, m.z, m.momx, m.momy, m.momz, m.angle, m.health, m.tics, m.flags, m.type });
                 }
                 const ds_setup = @import("p_setup.zig");
+                // Revisions before the pointer copies were dropped name the slices *_slice.
+                const ds_sector_list = if (@hasDecl(ds_setup, "sectors_slice")) ds_setup.sectors_slice else ds_setup.sectors;
+                const ds_side_list = if (@hasDecl(ds_setup, "sides_slice")) ds_setup.sides_slice else ds_setup.sides;
+                const ds_line_list = if (@hasDecl(ds_setup, "lines_slice")) ds_setup.lines_slice else ds_setup.lines;
                 var ds_sectors = std.hash.Wyhash.init(0);
-                for (ds_setup.sectors_slice) |s| {
+                for (ds_sector_list) |s| {
                     std.hash.autoHash(&ds_sectors, .{ s.floorheight, s.ceilingheight, s.floorpic, s.ceilingpic, s.lightlevel, s.special, s.tag, s.soundtraversed, s.specialdata != null });
                 }
                 var ds_sides = std.hash.Wyhash.init(0);
-                for (ds_setup.sides_slice) |s| {
+                for (ds_side_list) |s| {
                     std.hash.autoHash(&ds_sides, .{ s.textureoffset, s.rowoffset, s.toptexture, s.bottomtexture, s.midtexture });
                 }
                 var ds_lines = std.hash.Wyhash.init(0);
-                for (ds_setup.lines_slice) |l| std.hash.autoHash(&ds_lines, l.special);
+                for (ds_line_list) |l| std.hash.autoHash(&ds_lines, l.special);
                 std.debug.print("TIC {d} rnd={d} prnd={d} mobjs={d} hash={x} sectors={x} sides={x} lines={x}", .{ gametic, ds_rnd.rndindex, ds_rnd.prndindex, ds_mobjs, ds_hash.final(), ds_sectors.final(), ds_sides.final(), ds_lines.final() });
                 for (playeringame, &players, 0..) |ds_in, *ds_pl, ds_i| if (ds_in != c.false) {
                     const m = ds_pl.mo.?;
@@ -117,7 +121,8 @@ resolve() {
     # Keep the copy's .zig-cache so rebuilds are incremental.
     rsync -a --delete --exclude .git --exclude .zig-cache --exclude zig-out "$src/" "$dir/"
     echo "building the working tree in $dir" >&2
-    patch_and_build "$dir"
+    rm -f "$dir/zig-out/bin/doomzig"
+    patch_and_build "$dir" || return 1
   else
     local sha key
     sha=$(git -C "$src" rev-parse --verify "$1^{commit}")
@@ -128,7 +133,7 @@ resolve() {
       mkdir -p "$dir"
       git -C "$src" archive "$sha" . | tar -x -C "$dir"
       echo "building $1 ($sha) in $dir" >&2
-      patch_and_build "$dir"
+      patch_and_build "$dir" || return 1
     fi
   fi
   echo "$dir/zig-out/bin/doomzig"
