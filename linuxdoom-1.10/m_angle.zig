@@ -32,24 +32,29 @@ pub fn SlopeDiv(num_s: fixed_t, den_s: fixed_t) u32 {
     return @min((num << 3) / (den >> 8), SLOPERANGE);
 }
 
-// The DOS build's tables.c laid finetangent out directly before finesine,
-// and a few vanilla code paths index past the end of one into the other.
-// These reproduce those reads.
+/// finetangent followed by finesine, as the DOS build's tables.c laid them
+/// out. A few vanilla code paths read past the end of one into the other;
+/// vanillaFineSine and vanillaFineTangent reproduce those reads.
+const fine_tables = tangent_values ++ sine_values;
 
-/// finesine indexed as vanilla does. A negative index reads backwards into
-/// the end of finetangent.
+pub const finetangent: *const [FINEANGLES / 2]fixed_t = fine_tables[0 .. FINEANGLES / 2];
+pub const finesine: *const [5 * FINEANGLES / 4]fixed_t = fine_tables[FINEANGLES / 2 ..];
+/// Cosine is sine shifted a quarter turn.
+pub const finecosine = finesine[FINEANGLES / 4 ..];
+
+/// finesine indexed as vanilla does: a negative index reads back into the
+/// end of finetangent.
 pub fn vanillaFineSine(i: i32) fixed_t {
-    return if (i >= 0) finesine[@intCast(i)] else finetangent[@intCast(FINEANGLES / 2 + i)];
+    return fine_tables[@intCast(FINEANGLES / 2 + i)];
 }
 
-/// finetangent indexed as vanilla does. An index of FINEANGLES / 2 or more
-/// reads on into finesine.
+/// finetangent indexed as vanilla does: an index past its end reads on into
+/// finesine.
 pub fn vanillaFineTangent(i: usize) fixed_t {
-    const half = FINEANGLES / 2;
-    return if (i < half) finetangent[i] else finesine[i - half];
+    return fine_tables[i];
 }
 
-pub const finetangent: [FINEANGLES / 2]fixed_t = .{
+const tangent_values: [FINEANGLES / 2]fixed_t = .{
     -170910304,-56965752,-34178904,-24413316,-18988036,-15535599,-13145455,-11392683,
     -10052327,-8994149,-8137527,-7429880,-6835455,-6329090,-5892567,-5512368,
     -5178251,-4882318,-4618375,-4381502,-4167737,-3973855,-3797206,-3635590,
@@ -564,7 +569,7 @@ pub const finetangent: [FINEANGLES / 2]fixed_t = .{
     11392683,13145455,15535599,18988036,24413316,34178904,56965752,170910304,
 };
 
-pub const finesine: [5 * FINEANGLES / 4]fixed_t = .{
+const sine_values: [5 * FINEANGLES / 4]fixed_t = .{
     25,75,125,175,226,276,326,376,
     427,477,527,578,628,678,728,779,
     829,879,929,980,1030,1080,1130,1181,
@@ -1846,9 +1851,6 @@ pub const finesine: [5 * FINEANGLES / 4]fixed_t = .{
     65531,65531,65532,65532,65533,65533,65534,65534,
     65534,65535,65535,65535,65535,65535,65535,65535,
 };
-
-/// Cosine is sine shifted a quarter turn.
-pub const finecosine = finesine[FINEANGLES / 4 ..];
 
 // The +1 size is to handle the case when x==y without additional checking.
 pub const tantoangle: [SLOPERANGE + 1]angle_t = .{
