@@ -369,6 +369,7 @@ fn P_ExplodeMissile(mo: *MObj) void {
 //
 const STOPSPEED = 0x1000;
 const FRICTION = 0xe800;
+const MAXMOVE = 30 * FRACUNIT;
 
 fn P_XYMovement(mo: *MObj) void {
     if (mo.momx == 0 and mo.momy == 0) {
@@ -386,16 +387,16 @@ fn P_XYMovement(mo: *MObj) void {
 
     const player = mo.player;
 
-    if (mo.momx > c.MAXMOVE) {
-        mo.momx = c.MAXMOVE;
-    } else if (mo.momx < -c.MAXMOVE) {
-        mo.momx = -c.MAXMOVE;
+    if (mo.momx > MAXMOVE) {
+        mo.momx = MAXMOVE;
+    } else if (mo.momx < -MAXMOVE) {
+        mo.momx = -MAXMOVE;
     }
 
-    if (mo.momy > c.MAXMOVE) {
-        mo.momy = c.MAXMOVE;
-    } else if (mo.momy < -c.MAXMOVE) {
-        mo.momy = -c.MAXMOVE;
+    if (mo.momy > MAXMOVE) {
+        mo.momy = MAXMOVE;
+    } else if (mo.momy < -MAXMOVE) {
+        mo.momy = -MAXMOVE;
     }
 
     var xmove = mo.momx;
@@ -405,7 +406,7 @@ fn P_XYMovement(mo: *MObj) void {
         var ptryx: fixed_t = undefined;
         var ptryy: fixed_t = undefined;
 
-        if (xmove > c.MAXMOVE / 2 or ymove > c.MAXMOVE / 2) {
+        if (xmove > MAXMOVE / 2 or ymove > MAXMOVE / 2) {
             ptryx = mo.x +% @divTrunc(xmove, 2);
             ptryy = mo.y +% @divTrunc(ymove, 2);
             xmove >>= 1;
@@ -486,10 +487,11 @@ fn P_XYMovement(mo: *MObj) void {
     }
 }
 
-
 //
 // P_ZMovement
 //
+const GRAVITY = FRACUNIT;
+
 fn P_ZMovement(mo: *MObj) void {
     // check for smooth step up
     if (mo.player != null and mo.z < mo.floorz) {
@@ -529,7 +531,7 @@ fn P_ZMovement(mo: *MObj) void {
         }
 
         if (mo.momz < 0) {
-            if (mo.player != null and mo.momz < -c.GRAVITY * 8) {
+            if (mo.player != null and mo.momz < -GRAVITY * 8) {
                 // Squat down.
                 // Decrease viewheight for a moment
                 // after hitting the ground (hard),
@@ -547,9 +549,9 @@ fn P_ZMovement(mo: *MObj) void {
         }
     } else if (mo.flags & MF_NOGRAVITY == 0) {
         if (mo.momz == 0) {
-            mo.momz = -c.GRAVITY * 2;
+            mo.momz = -GRAVITY * 2;
         } else {
-            mo.momz -%= c.GRAVITY;
+            mo.momz -%= GRAVITY;
         }
     }
 
@@ -645,7 +647,7 @@ pub const mobj_thinker = p_tick.thinkFn(MObj, &P_MobjThinker);
 //
 // P_MobjThinker
 //
-pub export fn P_MobjThinker(mobj: *MObj) void {
+pub fn P_MobjThinker(mobj: *MObj) void {
     // momentum movement
     if (mobj.momx != 0 or mobj.momy != 0 or mobj.flags & MF_SKULLFLY != 0) {
         P_XYMovement(mobj);
@@ -764,7 +766,7 @@ pub var iquehead: usize = 0;
 pub var iquetail: usize = 0;
 
 
-pub export fn P_RemoveMobj(mobj: *MObj) void {
+pub fn P_RemoveMobj(mobj: *MObj) void {
     if (mobj.flags & MF_SPECIAL != 0
         and mobj.flags & MF_DROPPED == 0
         and mobj.type != .INV
@@ -864,7 +866,7 @@ pub fn P_SpawnPlayer(mthing: *MapThing) void {
 
     // set color translations for player sprites
     if (mthing.type > 1) {
-        mobj.flags |= @as(c_int, mthing.type - 1) << c.MF_TRANSSHIFT;
+        mobj.flags |= @as(c_int, mthing.type - 1) << MF_TRANSSHIFT;
     }
 
     mobj.angle = @as(angle_t, @bitCast(@as(i32, @divTrunc(mthing.angle, 45)))) *% ANG45;
@@ -986,7 +988,7 @@ pub fn P_SpawnMapThing(mthing: *MapThing) void {
 
     mobj.angle = @as(angle_t, @bitCast(@as(i32, @divTrunc(mthing.angle, 45)))) *% ANG45;
 
-    if (mthing.options & c.MTF_AMBUSH != 0) {
+    if (mthing.options & MTF_AMBUSH != 0) {
         mobj.flags |= MF_AMBUSH;
     }
 }

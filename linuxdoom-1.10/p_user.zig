@@ -25,10 +25,13 @@ const FINEMASK = m_angle.FINEMASK;
 const m_fixed = @import("m_fixed.zig");
 const fixed_t = m_fixed.fixed_t;
 const FixedMul = m_fixed.FixedMul;
+const FRACUNIT = m_fixed.FRACUNIT;
 
 const p_map = @import("p_map.zig");
 
 const p_mobj = @import("p_mobj.zig");
+const MF_JUSTATTACKED = p_mobj.MF_JUSTATTACKED;
+const MF_NOCLIP = p_mobj.MF_NOCLIP;
 const MF_SHADOW = p_mobj.MF_SHADOW;
 
 const p_pspr = @import("p_pspr.zig");
@@ -77,7 +80,7 @@ fn P_CalcHeight(player: *Player) void {
     if (player.cheats & CF_NOMOMENTUM != 0 or !onground) {
         // BUG: This block is suspicious, setting viewz three different ways
         player.viewz = player.mo.?.z +% c.VIEWHEIGHT;
-        player.viewz = @min(player.viewz, player.mo.?.ceilingz -% 4*c.FRACUNIT);
+        player.viewz = @min(player.viewz, player.mo.?.ceilingz -% 4*FRACUNIT);
         player.viewz = player.mo.?.z +% player.viewheight;
         return;
     }
@@ -103,13 +106,13 @@ fn P_CalcHeight(player: *Player) void {
         }
 
         if (player.deltaviewheight != 0) {
-            player.deltaviewheight +%= c.FRACUNIT/4;
+            player.deltaviewheight +%= FRACUNIT/4;
             if (player.deltaviewheight == 0) {
                 player.deltaviewheight = 1;
             }
         }
     }
-    player.viewz = @min(player.mo.?.z +% player.viewheight +% bob, player.mo.?.ceilingz -% 4*c.FRACUNIT);
+    player.viewz = @min(player.mo.?.z +% player.viewheight +% bob, player.mo.?.ceilingz -% 4*FRACUNIT);
 }
 
 
@@ -150,12 +153,12 @@ fn P_DeathThink(player: *Player) void {
     p_pspr.P_MovePsprites(player);
 
     // fall to the ground
-    if (player.viewheight > 6 * c.FRACUNIT) {
-        player.viewheight -%= c.FRACUNIT;
+    if (player.viewheight > 6 * FRACUNIT) {
+        player.viewheight -%= FRACUNIT;
     }
 
-    if (player.viewheight < 6 * c.FRACUNIT) {
-        player.viewheight = 6 * c.FRACUNIT;
+    if (player.viewheight < 6 * FRACUNIT) {
+        player.viewheight = 6 * FRACUNIT;
     }
 
     player.deltaviewheight = 0;
@@ -195,18 +198,18 @@ fn P_DeathThink(player: *Player) void {
 pub fn P_PlayerThink(player: *Player) void {
     // fixme: do this in the cheat code
     if (player.cheats & CF_NOCLIP != 0) {
-        player.mo.?.flags |= c.MF_NOCLIP;
+        player.mo.?.flags |= MF_NOCLIP;
     } else {
-        player.mo.?.flags &= ~c.MF_NOCLIP;
+        player.mo.?.flags &= ~MF_NOCLIP;
     }
 
     // chain saw run forward
     const cmd = &player.cmd;
-    if (player.mo.?.flags & c.MF_JUSTATTACKED != 0) {
+    if (player.mo.?.flags & MF_JUSTATTACKED != 0) {
         cmd.angleturn = 0;
         cmd.forwardmove = 0xc800/512;
         cmd.sidemove = 0;
-        player.mo.?.flags &= ~c.MF_JUSTATTACKED;
+        player.mo.?.flags &= ~MF_JUSTATTACKED;
     }
 
     if (player.playerstate == .Dead) {

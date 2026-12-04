@@ -1236,11 +1236,11 @@ pub const MObjInfo = struct {
     raisestate: StateNum,
 };
 
-fn mobjAction(f: *const fn (*MObj) callconv(.c) void) ActionFn {
+fn mobjAction(f: *const fn (*MObj) void) ActionFn {
     return .{ .acp1 = p_tick.thinkFn(MObj, f) };
 }
 
-fn pspAction(f: *const fn (*Player, *PspDef) callconv(.c) void) ActionFn {
+fn pspAction(f: *const fn (*Player, *PspDef) void) ActionFn {
     return .{ .acp2 = @ptrCast(f) };
 }
 

@@ -1034,7 +1034,7 @@ fn PIT_ChangeSector(thing: *MObj) bool {
 /// true, they will take damage as they are being crushed. If crunch is
 /// false, you should set the sector height back the way it was and call
 /// P_ChangeSector again to undo the changes.
-pub export fn P_ChangeSector(sector: *c.sector_t, crunch: c.boolean) c.boolean {
+pub fn P_ChangeSector(sector: *c.sector_t, crunch: c.boolean) c.boolean {
     nofit = false;
     crushchange = crunch != c.false;
 

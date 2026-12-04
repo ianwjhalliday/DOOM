@@ -10,6 +10,8 @@ const d_main = @import("d_main.zig");
 const Event = d_main.Event;
 
 const d_player = @import("d_player.zig");
+const CF_GODMODE = d_player.CF_GODMODE;
+const CF_NOCLIP = d_player.CF_NOCLIP;
 const Player = d_player.Player;
 
 const d_strings = @import("d_strings.zig");
@@ -396,7 +398,7 @@ fn ST_refreshBackground() void {
     if (st_statusbaron) {
         V_DrawPatch(ST_X, 0, BG, sbar);
 
-        if (c.netgame != c.false) {
+        if (g_game.netgame != c.false) {
             V_DrawPatch(ST_FX, 0, BG, faceback);
         }
 
@@ -423,14 +425,14 @@ pub fn ST_Responder(ev: *const Event) bool {
 
   // if a user keypress...
   else if (ev.type == .KeyDown) {
-    if (c.netgame == c.false) {
+    if (g_game.netgame == c.false) {
       // b. - enabled for more debug fun.
       // if (gameskill != sk_nightmare)
 
       // 'dqd' cheat for toggleable god mode
       if (cht_CheckCheat(&cheat_god, @intCast(ev.data1))) {
-        plyr.cheats ^= c.CF_GODMODE;
-        if (plyr.cheats & c.CF_GODMODE != 0)
+        plyr.cheats ^= CF_GODMODE;
+        if (plyr.cheats & CF_GODMODE != 0)
         {
           if (plyr.mo != null) {
             plyr.mo.?.health = 100;
@@ -512,9 +514,9 @@ pub fn ST_Responder(ev: *const Event) bool {
       else if (cht_CheckCheat(&cheat_noclip, @intCast(ev.data1))
                or cht_CheckCheat(&cheat_commercial_noclip, @intCast(ev.data1)))
       {
-        plyr.cheats ^= c.CF_NOCLIP;
+        plyr.cheats ^= CF_NOCLIP;
 
-        if (plyr.cheats & c.CF_NOCLIP != 0) {
+        if (plyr.cheats & CF_NOCLIP != 0) {
           plyr.message = d_strings.text.STSTR_NCON;
         } else {
           plyr.message = d_strings.text.STSTR_NCOFF;
@@ -770,7 +772,7 @@ fn ST_updateFaceWidget() void {
     if (S.priority < 5)
     {
         // invulnerability
-        if ((plyr.cheats & c.CF_GODMODE) != 0
+        if ((plyr.cheats & CF_GODMODE) != 0
             or plyr.power(PowerType.Invulnerability).* != 0)
         {
             S.priority = 4;
@@ -833,13 +835,13 @@ fn ST_updateWidgets() void {
     ST_updateFaceWidget();
 
     // used by the w_armsbg widget
-    st_notdeathmatch = c.deathmatch == 0;
+    st_notdeathmatch = g_game.deathmatch == 0;
 
     // used by w_arms[] widgets
-    st_armson = st_statusbaron and c.deathmatch == 0;
+    st_armson = st_statusbaron and g_game.deathmatch == 0;
 
     // used by w_frags widget
-    st_fragson = c.deathmatch != 0 and st_statusbaron;
+    st_fragson = g_game.deathmatch != 0 and st_statusbaron;
     st_fragscount = 0;
 
     for (0..MAXPLAYERS) |i| {
@@ -851,7 +853,7 @@ fn ST_updateWidgets() void {
     }
 }
 
-pub export fn ST_Ticker() void {
+pub fn ST_Ticker() void {
     st_randomnumber = M_Random();
     ST_updateWidgets();
     st_oldhealth = plyr.health;
@@ -890,10 +892,10 @@ fn ST_doPaletteStuff() void {
 
 fn ST_drawWidgets(refresh: bool) void {
     // used by w_arms[] widgets
-    st_armson = st_statusbaron and c.deathmatch == 0;
+    st_armson = st_statusbaron and g_game.deathmatch == 0;
 
     // used by w_frags widget
-    st_fragson = c.deathmatch != 0 and st_statusbaron;
+    st_fragson = g_game.deathmatch != 0 and st_statusbaron;
 
     STlib_updateNum(&w_ready, refresh);
 

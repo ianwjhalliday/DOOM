@@ -293,52 +293,43 @@ fn P_LoadLineDefs(lump: c_int) void {
     defer z_zone.Z_Free(mld);
 
     for (lines, 0..) |*ld, i| {
-        ld.*.flags = SHORT(mld[i].flags);
-        ld.*.special = SHORT(mld[i].special);
-        ld.*.tag = SHORT(mld[i].tag);
-        ld.*.v1 = &vertexes[@intCast(SHORT(mld[i].v1))];
-        ld.*.v2 = &vertexes[@intCast(SHORT(mld[i].v2))];
-        const v1 = ld.*.v1;
-        const v2 = ld.*.v2;
-        ld.*.dx = v2.*.x -% v1.*.x;
-        ld.*.dy = v2.*.y -% v1.*.y;
+        ld.flags = SHORT(mld[i].flags);
+        ld.special = SHORT(mld[i].special);
+        ld.tag = SHORT(mld[i].tag);
+        ld.v1 = &vertexes[@intCast(SHORT(mld[i].v1))];
+        ld.v2 = &vertexes[@intCast(SHORT(mld[i].v2))];
+        const v1: *c.vertex_t = ld.v1;
+        const v2: *c.vertex_t = ld.v2;
+        ld.dx = v2.x -% v1.x;
+        ld.dy = v2.y -% v1.y;
 
-        if (ld.*.dx == 0) {
-            ld.*.slopetype = c.ST_VERTICAL;
-        } else if (ld.*.dy == 0) {
-            ld.*.slopetype = c.ST_HORIZONTAL;
-        } else if (FixedDiv(ld.*.dy, ld.*.dx) > 0) {
-            ld.*.slopetype = c.ST_POSITIVE;
+        if (ld.dx == 0) {
+            ld.slopetype = c.ST_VERTICAL;
+        } else if (ld.dy == 0) {
+            ld.slopetype = c.ST_HORIZONTAL;
+        } else if (FixedDiv(ld.dy, ld.dx) > 0) {
+            ld.slopetype = c.ST_POSITIVE;
         } else {
-            ld.*.slopetype = c.ST_NEGATIVE;
+            ld.slopetype = c.ST_NEGATIVE;
         }
 
-        if (v1.*.x < v2.*.x) {
-            ld.*.bbox[c.BOXLEFT] = v1.*.x;
-            ld.*.bbox[c.BOXRIGHT] = v2.*.x;
-        } else {
-            ld.*.bbox[c.BOXLEFT] = v2.*.x;
-            ld.*.bbox[c.BOXRIGHT] = v1.*.x;
-        }
+        ld.bbox = (BBox{
+            .left = @min(v1.x, v2.x),
+            .right = @max(v1.x, v2.x),
+            .bottom = @min(v1.y, v2.y),
+            .top = @max(v1.y, v2.y),
+        }).toArray();
 
-        if (v1.*.y < v2.*.y) {
-            ld.*.bbox[c.BOXBOTTOM] = v1.*.y;
-            ld.*.bbox[c.BOXTOP] = v2.*.y;
-        } else {
-            ld.*.bbox[c.BOXBOTTOM] = v2.*.y;
-            ld.*.bbox[c.BOXTOP] = v1.*.y;
-        }
+        ld.sidenum[0] = SHORT(mld[i].sidenum[0]);
+        ld.sidenum[1] = SHORT(mld[i].sidenum[1]);
 
-        ld.*.sidenum[0] = SHORT(mld[i].sidenum[0]);
-        ld.*.sidenum[1] = SHORT(mld[i].sidenum[1]);
-
-        ld.*.frontsector = if (ld.*.sidenum[0] != -1)
-            sides[@intCast(ld.*.sidenum[0])].sector
+        ld.frontsector = if (ld.sidenum[0] != -1)
+            sides[@intCast(ld.sidenum[0])].sector
         else
             0;
 
-        ld.*.backsector = if (ld.*.sidenum[1] != -1)
-            sides[@intCast(ld.*.sidenum[1])].sector
+        ld.backsector = if (ld.sidenum[1] != -1)
+            sides[@intCast(ld.sidenum[1])].sector
         else
             0;
     }
@@ -432,7 +423,7 @@ fn P_GroupLines() void {
                 bbox.add(li.v2.*.x, li.v2.*.y);
             }
         }
-        if (j != sector.*.linecount) {
+        if (j != sector.linecount) {
             I_Error("P_GroupLines: miscounted");
         }
         linebuffer += j;
@@ -441,8 +432,8 @@ fn P_GroupLines() void {
         // BUG: BBox.add's else-if can leave top or right at .empty's minInt,
         // so the sum overflows (MAP14, MAP18, MAP22, MAP30) and the sound
         // origin lands far off the map. Wrapping matches vanilla.
-        sector.*.soundorg.x = @divTrunc(bbox.right +% bbox.left, 2);
-        sector.*.soundorg.y = @divTrunc(bbox.top +% bbox.bottom, 2);
+        sector.soundorg.x = @divTrunc(bbox.right +% bbox.left, 2);
+        sector.soundorg.y = @divTrunc(bbox.top +% bbox.bottom, 2);
 
         // adjust bounding box to map blocks
         // top and right can still be minInt here (see above), which overflows
@@ -450,16 +441,15 @@ fn P_GroupLines() void {
         // PWAD could. Vanilla wraps to a large value that @min clamps to the
         // map edge. bottom and left are always set by the first point.
         const blocktop = (bbox.top -% bmaporgy +% c.MAXRADIUS) >> c.MAPBLOCKSHIFT;
-        sector.*.blockbox[c.BOXTOP] = @min(blocktop, bmapheight - 1);
-
         const blockbottom = (bbox.bottom -% bmaporgy -% c.MAXRADIUS) >> c.MAPBLOCKSHIFT;
-        sector.*.blockbox[c.BOXBOTTOM] = @max(blockbottom, 0);
-
-        const blockright = (bbox.right -% bmaporgx +% c.MAXRADIUS) >> c.MAPBLOCKSHIFT;
-        sector.*.blockbox[c.BOXRIGHT] = @min(blockright, bmapwidth - 1);
-
         const blockleft = (bbox.left -% bmaporgx -% c.MAXRADIUS) >> c.MAPBLOCKSHIFT;
-        sector.*.blockbox[c.BOXLEFT] = @max(blockleft, 0);
+        const blockright = (bbox.right -% bmaporgx +% c.MAXRADIUS) >> c.MAPBLOCKSHIFT;
+        sector.blockbox = (BBox{
+            .top = @min(blocktop, bmapheight - 1),
+            .bottom = @max(blockbottom, 0),
+            .left = @max(blockleft, 0),
+            .right = @min(blockright, bmapwidth - 1),
+        }).toArray();
     }
 }
 

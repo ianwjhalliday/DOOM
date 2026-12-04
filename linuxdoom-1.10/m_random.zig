@@ -21,25 +21,25 @@ const rndtable = [256]u8{
 };
 
 // TODO: Make `rndindex` a `usize`
-export var rndindex: c_int = 0;
+pub var rndindex: c_int = 0;
 var prndindex: usize = 0;
 
 // Returns a number from 0 to 255,
 // from a lookup table.
-pub export fn M_Random() c_int {
+pub fn M_Random() c_int {
     rndindex = (rndindex + 1) & 0xff;
     return rndtable[@intCast(rndindex)];
 }
 
 // Fix randoms for demos.
-pub export fn M_ClearRandom() void {
+pub fn M_ClearRandom() void {
     rndindex = 0;
     prndindex = 0;
 }
 
 // As M_Random, but used only by the play simulation.
 // TODO: Return u8 directly to avoid intcasts?
-pub export fn P_Random() c_int {
+pub fn P_Random() c_int {
     prndindex = (prndindex + 1) & 0xff;
     return rndtable[prndindex];
 }

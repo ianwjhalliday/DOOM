@@ -9,7 +9,7 @@ const g_game = @import("g_game.zig");
 const m_menu = @import("m_menu.zig");
 const z_zone = @import("z_zone.zig");
 
-pub export var leveltime: c_int = 0;
+pub var leveltime: c_int = 0;
 
 //
 // THINKERS
@@ -20,14 +20,14 @@ pub export var leveltime: c_int = 0;
 //
 
 
-pub const actionf_v = *const fn (...) callconv(.c) void;
-pub const actionf_p1 = *const fn (*anyopaque) callconv(.c) void;
-pub const actionf_p2 = *const fn (*anyopaque, *anyopaque) callconv(.c) void;
+pub const actionf_v = *const fn ([]*anyopaque) void;
+pub const actionf_p1 = *const fn (*anyopaque) void;
+pub const actionf_p2 = *const fn (*anyopaque, *anyopaque) void;
 
 /// The think function pointer P_RunThinkers will call with the thinker
 /// pointer. Taking `f` as a C-convention `*T` function makes a wrong
 /// signature or calling convention a compile error, which @ptrCast hides.
-pub fn thinkFn(comptime T: type, f: *const fn (*T) callconv(.c) void) actionf_p1 {
+pub fn thinkFn(comptime T: type, f: *const fn (*T) void) actionf_p1 {
     return @ptrCast(f);
 }
 
@@ -46,7 +46,7 @@ pub const Thinker = extern struct {
 
 
 // Both the head and tail of the thinker list.
-pub export var thinkercap = Thinker{
+var thinkercap = Thinker{
     .next = null,
     .prev = null,
     .function = ActionFn{.acv = null},
@@ -90,7 +90,7 @@ pub fn mobj_thinkers() MObjThinkerIterator {
 //
 // P_InitThinkers
 //
-pub export fn P_InitThinkers() void {
+pub fn P_InitThinkers() void {
     thinkercap.prev = &thinkercap;
     thinkercap.next = &thinkercap;
 }
@@ -100,7 +100,7 @@ pub export fn P_InitThinkers() void {
 // P_AddThinker
 // Adds a new thinker at the end of the list.
 //
-pub export fn P_AddThinker(thinker: *Thinker) void {
+pub fn P_AddThinker(thinker: *Thinker) void {
     thinkercap.prev.?.next = thinker;
     thinker.next = &thinkercap;
     thinker.prev = thinkercap.prev;
@@ -113,8 +113,8 @@ pub export fn P_AddThinker(thinker: *Thinker) void {
 // Deallocation is lazy -- it will not actually be freed
 // until its thinking turn comes up.
 //
-fn removeThinkerSentinel(...) callconv(.c) void {}
-pub export fn P_RemoveThinker(thinker: *Thinker) void {
+fn removeThinkerSentinel(_: []*anyopaque) void {}
+pub fn P_RemoveThinker(thinker: *Thinker) void {
     thinker.function.acv = &removeThinkerSentinel;
 }
 
@@ -165,7 +165,7 @@ pub fn P_Ticker() void {
     }
 
     for (&g_game.players, 0..) |*player, i| {
-        if (c.playeringame[i] != c.false) {
+        if (g_game.playeringame[i] != c.false) {
             p_user.P_PlayerThink(player);
         }
     }

@@ -3,6 +3,7 @@ const std = @import("std");
 
 const d_info = @import("d_info.zig");
 const MObjType = d_info.MObjType;
+const d_main = @import("d_main.zig");
 const d_player = @import("d_player.zig");
 const Player = d_player.Player;
 const doomdata = @import("doomdata.zig");
@@ -118,7 +119,7 @@ fn P_RecursiveSound(sec: *c.sector_t, soundblocks: c_int) void {
 }
 
 /// If a monster yells at a player it will alert other monsters to the player.
-pub export fn P_NoiseAlert(target: *MObj, emitter: *MObj) void {
+pub fn P_NoiseAlert(target: *MObj, emitter: *MObj) void {
     soundtarget = target;
     r_main.validcount += 1;
     P_RecursiveSound(emitter.subsector.sector, 0);
@@ -408,7 +409,7 @@ fn P_OthersAlive(actor: *MObj) bool {
 
 /// DOOM II special, map 32.
 /// Uses special tag 666.
-pub export fn A_KeenDie(mo: *MObj) void {
+pub fn A_KeenDie(mo: *MObj) void {
     A_Fall(mo);
 
     // scan the remaining thinkers to see if all Keens are dead
@@ -422,7 +423,7 @@ pub export fn A_KeenDie(mo: *MObj) void {
 }
 
 /// Stay in state until a player is sighted.
-pub export fn A_Look(actor: *MObj) void {
+pub fn A_Look(actor: *MObj) void {
     actor.threshold = 0; // any shot will wake up
 
     var seeyou = false;
@@ -459,7 +460,7 @@ pub export fn A_Look(actor: *MObj) void {
 }
 
 // Actor has a melee attack, so it tries to close as fast as possible
-pub export fn A_Chase(actor: *MObj) void {
+pub fn A_Chase(actor: *MObj) void {
     if (actor.reactiontime != 0) {
         actor.reactiontime -= 1;
     }
@@ -500,7 +501,7 @@ pub export fn A_Chase(actor: *MObj) void {
     if (actor.flags & MF_JUSTATTACKED != 0) {
         actor.flags &= ~MF_JUSTATTACKED;
 
-        if (g_game.gameskill != .Nightmare and c.fastparm == c.false) {
+        if (g_game.gameskill != .Nightmare and d_main.fastparm == c.false) {
             P_NewChaseDir(actor);
         }
 
@@ -519,7 +520,7 @@ pub export fn A_Chase(actor: *MObj) void {
 
     // check for missile attack
     // Below nightmare, a monster that is still moving holds its fire.
-    const holdingfire = g_game.gameskill != .Nightmare and c.fastparm == c.false and actor.movecount != 0;
+    const holdingfire = g_game.gameskill != .Nightmare and d_main.fastparm == c.false and actor.movecount != 0;
     if (actor.info.missilestate != .NULL and !holdingfire and P_CheckMissileRange(actor)) {
         _ = p_mobj.P_SetMobjState(actor, actor.info.missilestate);
         actor.flags |= MF_JUSTATTACKED;
@@ -548,7 +549,7 @@ pub export fn A_Chase(actor: *MObj) void {
     }
 }
 
-pub export fn A_FaceTarget(actor: *MObj) void {
+pub fn A_FaceTarget(actor: *MObj) void {
     const target = actor.target orelse return;
 
     actor.flags &= ~MF_AMBUSH;
@@ -561,7 +562,7 @@ pub export fn A_FaceTarget(actor: *MObj) void {
     }
 }
 
-pub export fn A_PosAttack(actor: *MObj) void {
+pub fn A_PosAttack(actor: *MObj) void {
     if (actor.target == null) {
         return;
     }
@@ -577,7 +578,7 @@ pub export fn A_PosAttack(actor: *MObj) void {
     p_map.P_LineAttack(actor, angle, c.MISSILERANGE, slope, damage);
 }
 
-pub export fn A_SPosAttack(actor: *MObj) void {
+pub fn A_SPosAttack(actor: *MObj) void {
     if (actor.target == null) {
         return;
     }
@@ -595,7 +596,7 @@ pub export fn A_SPosAttack(actor: *MObj) void {
     }
 }
 
-pub export fn A_CPosAttack(actor: *MObj) void {
+pub fn A_CPosAttack(actor: *MObj) void {
     if (actor.target == null) {
         return;
     }
@@ -611,7 +612,7 @@ pub export fn A_CPosAttack(actor: *MObj) void {
     p_map.P_LineAttack(actor, angle, c.MISSILERANGE, slope, damage);
 }
 
-pub export fn A_CPosRefire(actor: *MObj) void {
+pub fn A_CPosRefire(actor: *MObj) void {
     // keep firing unless target got out of sight
     A_FaceTarget(actor);
 
@@ -626,7 +627,7 @@ pub export fn A_CPosRefire(actor: *MObj) void {
     }
 }
 
-pub export fn A_SpidRefire(actor: *MObj) void {
+pub fn A_SpidRefire(actor: *MObj) void {
     // keep firing unless target got out of sight
     A_FaceTarget(actor);
 
@@ -642,7 +643,7 @@ pub export fn A_SpidRefire(actor: *MObj) void {
     }
 }
 
-pub export fn A_BspiAttack(actor: *MObj) void {
+pub fn A_BspiAttack(actor: *MObj) void {
     const target = actor.target orelse return;
 
     A_FaceTarget(actor);
@@ -651,7 +652,7 @@ pub export fn A_BspiAttack(actor: *MObj) void {
     _ = p_mobj.P_SpawnMissile(actor, target, .ARACHPLAZ);
 }
 
-pub export fn A_TroopAttack(actor: *MObj) void {
+pub fn A_TroopAttack(actor: *MObj) void {
     const target = actor.target orelse return;
 
     A_FaceTarget(actor);
@@ -666,7 +667,7 @@ pub export fn A_TroopAttack(actor: *MObj) void {
     _ = p_mobj.P_SpawnMissile(actor, target, .TROOPSHOT);
 }
 
-pub export fn A_SargAttack(actor: *MObj) void {
+pub fn A_SargAttack(actor: *MObj) void {
     const target = actor.target orelse return;
 
     A_FaceTarget(actor);
@@ -676,7 +677,7 @@ pub export fn A_SargAttack(actor: *MObj) void {
     }
 }
 
-pub export fn A_HeadAttack(actor: *MObj) void {
+pub fn A_HeadAttack(actor: *MObj) void {
     const target = actor.target orelse return;
 
     A_FaceTarget(actor);
@@ -690,14 +691,14 @@ pub export fn A_HeadAttack(actor: *MObj) void {
     _ = p_mobj.P_SpawnMissile(actor, target, .HEADSHOT);
 }
 
-pub export fn A_CyberAttack(actor: *MObj) void {
+pub fn A_CyberAttack(actor: *MObj) void {
     const target = actor.target orelse return;
 
     A_FaceTarget(actor);
     _ = p_mobj.P_SpawnMissile(actor, target, .ROCKET);
 }
 
-pub export fn A_BruisAttack(actor: *MObj) void {
+pub fn A_BruisAttack(actor: *MObj) void {
     const target = actor.target orelse return;
 
     if (P_CheckMeleeRange(actor)) {
@@ -710,7 +711,7 @@ pub export fn A_BruisAttack(actor: *MObj) void {
     }
 }
 
-pub export fn A_SkelMissile(actor: *MObj) void {
+pub fn A_SkelMissile(actor: *MObj) void {
     const target = actor.target orelse return;
 
     A_FaceTarget(actor);
@@ -724,7 +725,7 @@ pub export fn A_SkelMissile(actor: *MObj) void {
     mo.tracer = actor.target;
 }
 
-pub export fn A_Tracer(actor: *MObj) void {
+pub fn A_Tracer(actor: *MObj) void {
     if (@mod(g_game.gametic, 4) != 0) {
         return;
     }
@@ -784,7 +785,7 @@ pub export fn A_Tracer(actor: *MObj) void {
     }
 }
 
-pub export fn A_SkelWhoosh(actor: *MObj) void {
+pub fn A_SkelWhoosh(actor: *MObj) void {
     if (actor.target == null) {
         return;
     }
@@ -793,7 +794,7 @@ pub export fn A_SkelWhoosh(actor: *MObj) void {
     s_sound.S_StartSound(actor, .skeswg);
 }
 
-pub export fn A_SkelFist(actor: *MObj) void {
+pub fn A_SkelFist(actor: *MObj) void {
     const target = actor.target orelse return;
 
     A_FaceTarget(actor);
@@ -847,7 +848,7 @@ fn PIT_VileCheck(thing: *MObj) bool {
 }
 
 /// Check for ressurecting a body
-pub export fn A_VileChase(actor: *MObj) void {
+pub fn A_VileChase(actor: *MObj) void {
     if (actor.movedir != .NoDir) {
         // check for corpses to raise
         viletryx = actor.x +% actor.info.speed *% xspeed[@intCast(@backingInt(actor.movedir))];
@@ -895,21 +896,21 @@ pub export fn A_VileChase(actor: *MObj) void {
     A_Chase(actor);
 }
 
-pub export fn A_VileStart(actor: *MObj) void {
+pub fn A_VileStart(actor: *MObj) void {
     s_sound.S_StartSound(actor, .vilatk);
 }
 
-pub export fn A_StartFire(actor: *MObj) void {
+pub fn A_StartFire(actor: *MObj) void {
     s_sound.S_StartSound(actor, .flamst);
     A_Fire(actor);
 }
 
-pub export fn A_FireCrackle(actor: *MObj) void {
+pub fn A_FireCrackle(actor: *MObj) void {
     s_sound.S_StartSound(actor, .flame);
     A_Fire(actor);
 }
 
-pub export fn A_Fire(actor: *MObj) void {
+pub fn A_Fire(actor: *MObj) void {
     const dest = actor.tracer orelse return;
 
     // don't move it if the vile lost sight
@@ -927,7 +928,7 @@ pub export fn A_Fire(actor: *MObj) void {
 }
 
 /// Spawn the hellfire
-pub export fn A_VileTarget(actor: *MObj) void {
+pub fn A_VileTarget(actor: *MObj) void {
     const target = actor.target orelse return;
 
     A_FaceTarget(actor);
@@ -942,7 +943,7 @@ pub export fn A_VileTarget(actor: *MObj) void {
     A_Fire(fog);
 }
 
-pub export fn A_VileAttack(actor: *MObj) void {
+pub fn A_VileAttack(actor: *MObj) void {
     const target = actor.target orelse return;
 
     A_FaceTarget(actor);
@@ -965,7 +966,7 @@ pub export fn A_VileAttack(actor: *MObj) void {
     p_map.P_RadiusAttack(fire, actor, 70);
 }
 
-pub export fn A_FatRaise(actor: *MObj) void {
+pub fn A_FatRaise(actor: *MObj) void {
     A_FaceTarget(actor);
     s_sound.S_StartSound(actor, .manatk);
 }
@@ -1002,22 +1003,22 @@ fn A_FatAttack(actor: *MObj, turn: i32, spread1: i32, spread2: i32) void {
 
 const FATSPREAD: i32 = ANG90 / 8;
 
-pub export fn A_FatAttack1(actor: *MObj) void {
+pub fn A_FatAttack1(actor: *MObj) void {
     A_FatAttack(actor, FATSPREAD, 0, FATSPREAD);
 }
 
-pub export fn A_FatAttack2(actor: *MObj) void {
+pub fn A_FatAttack2(actor: *MObj) void {
     A_FatAttack(actor, -FATSPREAD, 0, -FATSPREAD * 2);
 }
 
-pub export fn A_FatAttack3(actor: *MObj) void {
+pub fn A_FatAttack3(actor: *MObj) void {
     A_FatAttack(actor, 0, -FATSPREAD / 2, FATSPREAD / 2);
 }
 
 const SKULLSPEED = 20 * FRACUNIT;
 
 /// Fly at the player like a missile.
-pub export fn A_SkullAttack(actor: *MObj) void {
+pub fn A_SkullAttack(actor: *MObj) void {
     const target = actor.target orelse return;
 
     actor.flags |= MF_SKULLFLY;
@@ -1068,7 +1069,7 @@ fn A_PainShootSkull(actor: *MObj, angle: angle_t) void {
 }
 
 /// Spawn a lost soul and launch it at the target
-pub export fn A_PainAttack(actor: *MObj) void {
+pub fn A_PainAttack(actor: *MObj) void {
     if (actor.target == null) {
         return;
     }
@@ -1077,14 +1078,14 @@ pub export fn A_PainAttack(actor: *MObj) void {
     A_PainShootSkull(actor, actor.angle);
 }
 
-pub export fn A_PainDie(actor: *MObj) void {
+pub fn A_PainDie(actor: *MObj) void {
     A_Fall(actor);
     A_PainShootSkull(actor, actor.angle +% ANG90);
     A_PainShootSkull(actor, actor.angle +% ANG180);
     A_PainShootSkull(actor, actor.angle +% ANG270);
 }
 
-pub export fn A_Scream(actor: *MObj) void {
+pub fn A_Scream(actor: *MObj) void {
     const sound = switch (actor.info.deathsound) {
         .None => return,
         .podth1, .podth2, .podth3 => Sfx.podth1.offset(@mod(P_Random(), 3)),
@@ -1098,29 +1099,29 @@ pub export fn A_Scream(actor: *MObj) void {
     s_sound.S_StartSound(origin, sound);
 }
 
-pub export fn A_XScream(actor: *MObj) void {
+pub fn A_XScream(actor: *MObj) void {
     s_sound.S_StartSound(actor, .slop);
 }
 
-pub export fn A_Pain(actor: *MObj) void {
+pub fn A_Pain(actor: *MObj) void {
     if (actor.info.painsound != .None) {
         s_sound.S_StartSound(actor, actor.info.painsound);
     }
 }
 
-pub export fn A_Fall(actor: *MObj) void {
+pub fn A_Fall(actor: *MObj) void {
     // actor is on ground, it can be walked over
     actor.flags &= ~MF_SOLID;
 
     // So change this if corpse objects are meant to be obstacles.
 }
 
-pub export fn A_Explode(actor: *MObj) void {
+pub fn A_Explode(actor: *MObj) void {
     p_map.P_RadiusAttack(actor, actor.target, 128);
 }
 
 /// Possibly trigger special effects if on first boss level
-pub export fn A_BossDeath(actor: *MObj) void {
+pub fn A_BossDeath(actor: *MObj) void {
     const isboss = if (doomstat.gamemode == .Commercial)
         g_game.gamemap == 7 and (actor.type == .FATSO or actor.type == .BABY)
     else switch (g_game.gameepisode) {
@@ -1175,30 +1176,30 @@ pub export fn A_BossDeath(actor: *MObj) void {
     }
 }
 
-pub export fn A_Hoof(actor: *MObj) void {
+pub fn A_Hoof(actor: *MObj) void {
     s_sound.S_StartSound(actor, .hoof);
     A_Chase(actor);
 }
 
-pub export fn A_Metal(actor: *MObj) void {
+pub fn A_Metal(actor: *MObj) void {
     s_sound.S_StartSound(actor, .metal);
     A_Chase(actor);
 }
 
-pub export fn A_BabyMetal(actor: *MObj) void {
+pub fn A_BabyMetal(actor: *MObj) void {
     s_sound.S_StartSound(actor, .bspwlk);
     A_Chase(actor);
 }
 
-pub export fn A_OpenShotgun2(player: *Player, _: *PspDef) void {
+pub fn A_OpenShotgun2(player: *Player, _: *PspDef) void {
     s_sound.S_StartSound(player.mo, .dbopn);
 }
 
-pub export fn A_LoadShotgun2(player: *Player, _: *PspDef) void {
+pub fn A_LoadShotgun2(player: *Player, _: *PspDef) void {
     s_sound.S_StartSound(player.mo, .dbload);
 }
 
-pub export fn A_CloseShotgun2(player: *Player, psp: *PspDef) void {
+pub fn A_CloseShotgun2(player: *Player, psp: *PspDef) void {
     s_sound.S_StartSound(player.mo, .dbcls);
     p_pspr.A_ReFire(player, psp);
 }
@@ -1207,7 +1208,7 @@ var braintargets: [32]*MObj = undefined;
 var numbraintargets: usize = 0;
 var braintargeton: usize = 0;
 
-pub export fn A_BrainAwake(_: *MObj) void {
+pub fn A_BrainAwake(_: *MObj) void {
     numbraintargets = 0;
     braintargeton = 0;
 
@@ -1222,11 +1223,11 @@ pub export fn A_BrainAwake(_: *MObj) void {
     s_sound.S_StartSound(null, .bossit);
 }
 
-pub export fn A_BrainPain(_: *MObj) void {
+pub fn A_BrainPain(_: *MObj) void {
     s_sound.S_StartSound(null, .bospn);
 }
 
-pub export fn A_BrainScream(mo: *MObj) void {
+pub fn A_BrainScream(mo: *MObj) void {
     var x = mo.x -% 196 * FRACUNIT;
     while (x < mo.x +% 320 * FRACUNIT) : (x +%= 8 * FRACUNIT) {
         const y = mo.y -% 320 * FRACUNIT;
@@ -1246,7 +1247,7 @@ pub export fn A_BrainScream(mo: *MObj) void {
     s_sound.S_StartSound(null, .bosdth);
 }
 
-pub export fn A_BrainExplode(mo: *MObj) void {
+pub fn A_BrainExplode(mo: *MObj) void {
     const x = mo.x +% (P_Random() - P_Random()) *% 2048;
     const y = mo.y;
     const z = 128 +% P_Random() *% 2 * FRACUNIT;
@@ -1261,11 +1262,11 @@ pub export fn A_BrainExplode(mo: *MObj) void {
     }
 }
 
-pub export fn A_BrainDie(_: *MObj) void {
+pub fn A_BrainDie(_: *MObj) void {
     g_game.G_ExitLevel();
 }
 
-pub export fn A_BrainSpit(mo: *MObj) void {
+pub fn A_BrainSpit(mo: *MObj) void {
     const S = struct {
         var easy: c_int = 0;
     };
@@ -1287,12 +1288,12 @@ pub export fn A_BrainSpit(mo: *MObj) void {
     s_sound.S_StartSound(null, .bospit);
 }
 
-pub export fn A_SpawnSound(mo: *MObj) void {
+pub fn A_SpawnSound(mo: *MObj) void {
     s_sound.S_StartSound(mo, .boscub);
     A_SpawnFly(mo);
 }
 
-pub export fn A_SpawnFly(mo: *MObj) void {
+pub fn A_SpawnFly(mo: *MObj) void {
     mo.reactiontime -= 1;
     if (mo.reactiontime != 0) {
         return; // still flying
@@ -1345,7 +1346,7 @@ pub export fn A_SpawnFly(mo: *MObj) void {
     p_mobj.P_RemoveMobj(mo);
 }
 
-pub export fn A_PlayerScream(mo: *MObj) void {
+pub fn A_PlayerScream(mo: *MObj) void {
     // Default death sound
     const sound: Sfx = if (doomstat.gamemode == .Commercial and mo.health < -50)
         // If the player dies with less than -50% without gibbing

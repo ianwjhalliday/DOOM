@@ -1,5 +1,3 @@
-pub const c = @import("c");
-
 const std = @import("std");
 
 const am_map = @import("am_map.zig");

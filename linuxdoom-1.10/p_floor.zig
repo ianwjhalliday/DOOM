@@ -140,7 +140,7 @@ pub fn T_MovePlane(
     return .Crushed;
 }
 
-pub fn T_MoveFloor(floor: *Floor) callconv(.c) void {
+pub fn T_MoveFloor(floor: *Floor) void {
     const res = T_MovePlane(floor.sector, floor.speed, floor.floordestheight, floor.crush, .Floor, floor.direction);
 
     if (@mod(p_tick.leveltime, 8) == 0) {

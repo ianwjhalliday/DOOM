@@ -11,6 +11,8 @@ const d_net = @import("d_net.zig");
 const DoomCom = d_net.DoomCom;
 const DoomData = d_net.DoomData;
 
+const g_game = @import("g_game.zig");
+
 const I_Error = @import("i_system.zig").I_Error;
 const m_argv = @import("m_argv.zig");
 const M_CheckParm = @import("m_argv.zig").M_CheckParm;
@@ -160,7 +162,7 @@ fn PacketGet() void {
 //
 // I_InitNetwork
 //
-pub export fn I_InitNetwork() void {
+pub fn I_InitNetwork() void {
     // struct hostent*     hostentry;      // host information entry
 
     d_net.doomcom = std.heap.c_allocator.create(DoomCom) catch unreachable;
@@ -200,7 +202,7 @@ pub export fn I_InitNetwork() void {
     i = M_CheckParm("-net");
     if (i == 0) {
         // single player game
-        c.netgame = c.false;
+        g_game.netgame = c.false;
         d_net.doomcom.id = d_net.DOOMCOM_ID;
         d_net.doomcom.numplayers = 1;
         d_net.doomcom.numnodes = 1;
@@ -209,7 +211,7 @@ pub export fn I_InitNetwork() void {
         return;
     }
 
-    c.netgame = c.true;
+    g_game.netgame = c.true;
 
     // parse player number and host list
     d_net.doomcom.consoleplayer = m_argv.myargv[@intCast(i+1)][0]-'1';

@@ -1,7 +1,10 @@
 const c = @import("c");
 const std = @import("std");
 
+const doomdata = @import("doomdata.zig");
+const ML_TWOSIDED = doomdata.ML_TWOSIDED;
 const d_player = @import("d_player.zig");
+const CF_GODMODE = d_player.CF_GODMODE;
 const Player = d_player.Player;
 const g_game = @import("g_game.zig");
 const i_system = @import("i_system.zig");
@@ -146,12 +149,12 @@ pub fn getSector(sector: *const c.sector_t, line: c_int, side: c_int) *c.sector_
 /// Given the sector number and the line number, it will tell you whether the
 /// line is two-sided or not.
 pub fn twoSided(sector: *const c.sector_t, line: c_int) bool {
-    return sector.lines[@intCast(line)].*.flags & c.ML_TWOSIDED != 0;
+    return sector.lines[@intCast(line)].*.flags & ML_TWOSIDED != 0;
 }
 
 /// Return *sector_t of sector next to current. null if not two-sided line.
 pub fn getNextSector(line: *c.line_t, sec: *c.sector_t) ?*c.sector_t {
-    if (line.flags & c.ML_TWOSIDED == 0) return null;
+    if (line.flags & ML_TWOSIDED == 0) return null;
 
     return if (line.frontsector == sec)
         line.backsector
@@ -446,7 +449,7 @@ pub fn P_PlayerInSpecialSector(player: *Player) void {
 
         // Exit Super Damage! (for E1M8 finale)
         11 => {
-            player.cheats &= ~c.CF_GODMODE;
+            player.cheats &= ~@as(c_int, CF_GODMODE);
 
             if (p_tick.leveltime & 0x1f == 0) {
                 p_inter.P_DamageMobj(player.mo.?, null, null, 20);
@@ -533,7 +536,7 @@ pub fn EV_DoDonut(line: *c.line_t) bool {
         const s2 = getNextSector(s1.lines[0], s1).?;
 
         for (s2.lines[0..@intCast(s2.linecount)]) |s2_line| {
-            if (s2_line.*.flags & c.ML_TWOSIDED == 0 or s2_line.*.backsector == s1) continue;
+            if (s2_line.*.flags & ML_TWOSIDED == 0 or s2_line.*.backsector == s1) continue;
 
             // BUG: A two-sided line can lack a back sector in a malformed
             // map. Vanilla reads garbage through it. We panic here instead.

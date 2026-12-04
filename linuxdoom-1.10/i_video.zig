@@ -279,13 +279,13 @@ pub fn I_ShutdownGraphics() void {
     c.glfwTerminate();
 }
 
-pub export fn I_PauseMouseCapture() void {
+pub fn I_PauseMouseCapture() void {
     c.glfwSetInputMode(mainWindow, c.GLFW_CURSOR, c.GLFW_CURSOR_NORMAL);
     _ = c.glfwSetMouseButtonCallback(mainWindow, null);
     _ = c.glfwSetCursorPosCallback(mainWindow, null);
 }
 
-pub export fn I_ResumeMouseCapture() void {
+pub fn I_ResumeMouseCapture() void {
     GLFWCallback.validLastCursorPos = false;
     c.glfwSetInputMode(mainWindow, c.GLFW_CURSOR, c.GLFW_CURSOR_DISABLED);
     _ = c.glfwSetMouseButtonCallback(mainWindow, GLFWCallback.MouseButton);
@@ -344,7 +344,7 @@ pub fn I_FinishUpdate() void {
 //
 // I_ReadScreen
 //
-pub export fn I_ReadScreen(scr: [*]u8) void {
+pub fn I_ReadScreen(scr: [*]u8) void {
     @memcpy(scr, v_video.screens[0][0..SCREENWIDTH*SCREENHEIGHT]);
 }
 

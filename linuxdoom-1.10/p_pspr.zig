@@ -53,11 +53,6 @@ pub const PspDef = extern struct {
     sy: fixed_t,
 };
 
-comptime {
-    std.debug.assert(@sizeOf(PspDef) == @sizeOf(c.pspdef_t));
-    std.debug.assert(@sizeOf(State) == @sizeOf(c.state_t));
-}
-
 fn P_SetPsprite(player: *Player, position: PSprNum, initial: StateNum) void {
     const psp = player.psprite(position);
     var stnum = initial;
@@ -165,7 +160,7 @@ pub fn P_DropWeapon(player: *Player) void {
 
 /// The player can fire the weapon or change to another weapon at this time.
 /// Follows after getting weapon up, or after previous attack/fire sequence.
-pub export fn A_WeaponReady(player: *Player, psp: *PspDef) void {
+pub fn A_WeaponReady(player: *Player, psp: *PspDef) void {
     // get out of attack state
     if (player.mo.?.state == StateNum.PLAY_ATK1.state() or
         player.mo.?.state == StateNum.PLAY_ATK2.state())
@@ -208,7 +203,7 @@ pub export fn A_WeaponReady(player: *Player, psp: *PspDef) void {
 }
 
 /// The player can re-fire the weapon without lowering it entirely.
-pub export fn A_ReFire(player: *Player, _: *PspDef) void {
+pub fn A_ReFire(player: *Player, _: *PspDef) void {
     // check for fire
     //  (if a weaponchange is pending, let it go through instead)
     if (player.cmd.buttons & c.BT_ATTACK != 0 and
@@ -223,12 +218,12 @@ pub export fn A_ReFire(player: *Player, _: *PspDef) void {
     }
 }
 
-pub export fn A_CheckReload(player: *Player, _: *PspDef) void {
+pub fn A_CheckReload(player: *Player, _: *PspDef) void {
     _ = P_CheckAmmo(player);
 }
 
 /// Lowers current weapon and changes weapon at bottom.
-pub export fn A_Lower(player: *Player, psp: *PspDef) void {
+pub fn A_Lower(player: *Player, psp: *PspDef) void {
     psp.sy +%= LOWERSPEED;
 
     // Is already down.
@@ -255,7 +250,7 @@ pub export fn A_Lower(player: *Player, psp: *PspDef) void {
     P_BringUpWeapon(player);
 }
 
-pub export fn A_Raise(player: *Player, psp: *PspDef) void {
+pub fn A_Raise(player: *Player, psp: *PspDef) void {
     psp.sy -%= RAISESPEED;
 
     if (psp.sy > WEAPONTOP) return;
@@ -266,12 +261,12 @@ pub export fn A_Raise(player: *Player, psp: *PspDef) void {
     P_SetPsprite(player, .Weapon, d_items.weaponInfo(player.readyweapon).readystate);
 }
 
-pub export fn A_GunFlash(player: *Player, _: *PspDef) void {
+pub fn A_GunFlash(player: *Player, _: *PspDef) void {
     _ = p_mobj.P_SetMobjState(player.mo.?, .PLAY_ATK2);
     P_SetPsprite(player, .Flash, d_items.weaponInfo(player.readyweapon).flashstate);
 }
 
-pub export fn A_Punch(player: *Player, _: *PspDef) void {
+pub fn A_Punch(player: *Player, _: *PspDef) void {
     const multiplier: c_int = if (player.power(.Strength).* != 0) 10 else 1;
     const damage = 2 * (@mod(P_Random(), 10) + 1) * multiplier;
 
@@ -287,7 +282,7 @@ pub export fn A_Punch(player: *Player, _: *PspDef) void {
     }
 }
 
-pub export fn A_Saw(player: *Player, _: *PspDef) void {
+pub fn A_Saw(player: *Player, _: *PspDef) void {
     const damage = 2 * (@mod(P_Random(), 10) + 1);
 
     const spread = (P_Random() - P_Random()) << 18;
@@ -325,17 +320,17 @@ pub export fn A_Saw(player: *Player, _: *PspDef) void {
     player.mo.?.flags |= MF_JUSTATTACKED;
 }
 
-pub export fn A_FireMissile(player: *Player, _: *PspDef) void {
+pub fn A_FireMissile(player: *Player, _: *PspDef) void {
     player.readyAmmo().* -= 1;
     p_mobj.P_SpawnPlayerMissile(player.mo.?, .ROCKET);
 }
 
-pub export fn A_FireBFG(player: *Player, _: *PspDef) void {
+pub fn A_FireBFG(player: *Player, _: *PspDef) void {
     player.readyAmmo().* -= BFGCELLS;
     p_mobj.P_SpawnPlayerMissile(player.mo.?, .BFG);
 }
 
-pub export fn A_FirePlasma(player: *Player, _: *PspDef) void {
+pub fn A_FirePlasma(player: *Player, _: *PspDef) void {
     player.readyAmmo().* -= 1;
     const flash = d_items.weaponInfo(player.readyweapon).flashstate.offset(P_Random() & 1);
     P_SetPsprite(player, .Flash, flash);
@@ -373,7 +368,7 @@ fn P_GunShot(mo: *MObj, accurate: bool) void {
     p_map.P_LineAttack(mo, angle, c.MISSILERANGE, bulletslope, damage);
 }
 
-pub export fn A_FirePistol(player: *Player, _: *PspDef) void {
+pub fn A_FirePistol(player: *Player, _: *PspDef) void {
     s_sound.S_StartSound(player.mo, .pistol);
     _ = p_mobj.P_SetMobjState(player.mo.?, .PLAY_ATK2);
 
@@ -385,7 +380,7 @@ pub export fn A_FirePistol(player: *Player, _: *PspDef) void {
     P_GunShot(player.mo.?, player.refire == c.false);
 }
 
-pub export fn A_FireShotgun(player: *Player, _: *PspDef) void {
+pub fn A_FireShotgun(player: *Player, _: *PspDef) void {
     s_sound.S_StartSound(player.mo, .shotgn);
     _ = p_mobj.P_SetMobjState(player.mo.?, .PLAY_ATK2);
 
@@ -400,7 +395,7 @@ pub export fn A_FireShotgun(player: *Player, _: *PspDef) void {
     }
 }
 
-pub export fn A_FireShotgun2(player: *Player, _: *PspDef) void {
+pub fn A_FireShotgun2(player: *Player, _: *PspDef) void {
     s_sound.S_StartSound(player.mo, .dshtgn);
     _ = p_mobj.P_SetMobjState(player.mo.?, .PLAY_ATK2);
 
@@ -420,7 +415,7 @@ pub export fn A_FireShotgun2(player: *Player, _: *PspDef) void {
     }
 }
 
-pub export fn A_FireCGun(player: *Player, psp: *PspDef) void {
+pub fn A_FireCGun(player: *Player, psp: *PspDef) void {
     s_sound.S_StartSound(player.mo, .pistol);
 
     if (player.readyAmmo().* == 0) {
@@ -438,19 +433,19 @@ pub export fn A_FireCGun(player: *Player, psp: *PspDef) void {
     P_GunShot(player.mo.?, player.refire == 0);
 }
 
-pub export fn A_Light0(player: *Player, _: *PspDef) void {
+pub fn A_Light0(player: *Player, _: *PspDef) void {
     player.extralight = 0;
 }
 
-pub export fn A_Light1(player: *Player, _: *PspDef) void {
+pub fn A_Light1(player: *Player, _: *PspDef) void {
     player.extralight = 1;
 }
 
-pub export fn A_Light2(player: *Player, _: *PspDef) void {
+pub fn A_Light2(player: *Player, _: *PspDef) void {
     player.extralight = 2;
 }
 
-pub export fn A_BFGSpray(mo: *MObj) void {
+pub fn A_BFGSpray(mo: *MObj) void {
     for (0..40) |i| {
         const an = mo.angle -% ANG90 / 2 +% @as(angle_t, ANG90 / 40) *% @as(angle_t, @intCast(i));
 
@@ -477,7 +472,7 @@ pub export fn A_BFGSpray(mo: *MObj) void {
     }
 }
 
-pub export fn A_BFGsound(player: *Player, _: *PspDef) void {
+pub fn A_BFGsound(player: *Player, _: *PspDef) void {
     s_sound.S_StartSound(player.mo, .bfg);
 }
 

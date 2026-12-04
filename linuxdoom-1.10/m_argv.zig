@@ -20,7 +20,7 @@ pub var myargs: []const [:0]const u8 = undefined;
 // in the program's command line arguments.
 // Returns the argument number (1 to argc-1)
 // or 0 if not present
-pub export fn M_CheckParm(check: [*:0]const u8) c_int {
+pub fn M_CheckParm(check: [*:0]const u8) c_int {
     var i: usize = 1;
     while (i < myargc) : (i += 1) {
         if (std.ascii.eqlIgnoreCase(

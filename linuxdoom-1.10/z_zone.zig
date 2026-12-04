@@ -110,7 +110,7 @@ pub fn destroy(ptr: anytype) void {
 }
 
 /// You can pass `null` user if the tag is < Z_Tag.PurgeLevel
-export fn Z_Malloc(requested_size: i32, tag: Z_Tag, user: ?*?*anyopaque) *anyopaque {
+fn Z_Malloc(requested_size: i32, tag: Z_Tag, user: ?*?*anyopaque) *anyopaque {
     // TODO: `requested_size` should be `usize` once all code is zig
     const MINFRAGMENT = 64;
 
@@ -211,7 +211,7 @@ export fn Z_Malloc(requested_size: i32, tag: Z_Tag, user: ?*?*anyopaque) *anyopa
     return @as([*]u8, @ptrCast(base)) + @sizeOf(MemBlock);
 }
 
-pub export fn Z_Free(ptr: *anyopaque) void {
+pub fn Z_Free(ptr: *anyopaque) void {
     var block = MemBlock.fromPtr(ptr);
 
     if (block.id != ZONEID) {
@@ -262,7 +262,7 @@ pub export fn Z_Free(ptr: *anyopaque) void {
     }
 }
 
-pub export fn Z_ChangeTag(ptr: *anyopaque, tag: Z_Tag) void {
+pub fn Z_ChangeTag(ptr: *anyopaque, tag: Z_Tag) void {
     const block = MemBlock.fromPtr(ptr);
 
     if (block.id != ZONEID) {
@@ -300,7 +300,7 @@ pub fn Z_FreeTags(lowtag: Z_Tag, hightag: Z_Tag) void {
 // Debugging Utilities
 
 // TODO: Zig converted Z_DumpHeap is untested
-export fn Z_DumpHeap(lowtag: Z_Tag, hightag: Z_Tag) void {
+fn Z_DumpHeap(lowtag: Z_Tag, hightag: Z_Tag) void {
     const print = @import("std").debug.print;
 
     print("zone size: {}  location: {}\n", .{mainzone.size, mainzone});
@@ -338,7 +338,7 @@ extern "c" fn fprintf(noalias stream: *FILE, format: [*:0]const u8, ...) c_int;
 
 // TODO: Zig converted Z_FileDumpHeap is untested
 // TODO: Switch from C fprintf to zig file writer
-export fn Z_FileDumpHeap(f: *FILE) void {
+fn Z_FileDumpHeap(f: *FILE) void {
     _ = fprintf(f, "zone size: %i  location: %p\n", mainzone.size, mainzone);
 
     var block = mainzone.blocklist.next;

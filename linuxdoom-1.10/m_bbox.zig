@@ -21,6 +21,11 @@ pub const BBox = extern struct {
         return @ptrCast(a);
     }
 
+    /// Returns a copy of BBox as a C `fixed_t[4]` box, indexed by BOX*.
+    pub fn toArray(box: *const BBox) [4]fixed_t {
+        return .{ box.top, box.bottom, box.left, box.right };
+    }
+
     /// Grows the box to include the point at (x, y).
     /// Like vanilla M_AddToBox, a point only moves one side per axis, so the
     /// first point added to `.empty` sets left and bottom but not right and top.
@@ -45,10 +50,16 @@ pub const BBox = extern struct {
 };
 
 comptime {
-    const c = @import("c");
+    // TODO: Remove this and the fromArray and toArray helpers after all
+    // instances of [4]fixed_t are converted to BBox proper.
+    const BOXTOP: c_int = 0;
+    const BOXBOTTOM: c_int = 1;
+    const BOXLEFT: c_int = 2;
+    const BOXRIGHT: c_int = 3;
+
     // Ensure BBox remains an ABI identical view of fixed_t[4] and BOX* enum
-    std.debug.assert(@offsetOf(BBox, "top") == c.BOXTOP * @sizeOf(fixed_t));
-    std.debug.assert(@offsetOf(BBox, "bottom") == c.BOXBOTTOM * @sizeOf(fixed_t));
-    std.debug.assert(@offsetOf(BBox, "left") == c.BOXLEFT * @sizeOf(fixed_t));
-    std.debug.assert(@offsetOf(BBox, "right") == c.BOXRIGHT * @sizeOf(fixed_t));
+    std.debug.assert(@offsetOf(BBox, "top") == BOXTOP * @sizeOf(fixed_t));
+    std.debug.assert(@offsetOf(BBox, "bottom") == BOXBOTTOM * @sizeOf(fixed_t));
+    std.debug.assert(@offsetOf(BBox, "left") == BOXLEFT * @sizeOf(fixed_t));
+    std.debug.assert(@offsetOf(BBox, "right") == BOXRIGHT * @sizeOf(fixed_t));
 }

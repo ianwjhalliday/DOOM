@@ -1,6 +1,7 @@
 const std = @import("std");
 const mem = std.mem;
 
+const d_main = @import("d_main.zig");
 const d_strings = @import("d_strings.zig");
 const i_system = @import("i_system.zig");
 const zone = @import("z_zone.zig");
@@ -18,7 +19,6 @@ const doomdef = @import("doomdef.zig");
 const SCREENWIDTH = doomdef.SCREENWIDTH;
 const SCREENHEIGHT = doomdef.SCREENHEIGHT;
 
-extern var basedefault: [1023:0]u8;
 //
 // M_WriteFile
 //
@@ -58,30 +58,8 @@ pub fn M_ReadFile(name: []const u8) []u8 {
 //
 // DEFAULTS
 //
-export var usemouse: c_int = 0;
-export var usejoystick: c_int = 0;
-
-extern var key_right: c_int;
-extern var key_left: c_int;
-extern var key_up: c_int;
-extern var key_down: c_int;
-
-extern var key_strafeleft: c_int;
-extern var key_straferight: c_int;
-
-extern var key_fire: c_int;
-extern var key_use: c_int;
-extern var key_strafe: c_int;
-extern var key_speed: c_int;
-
-extern var mousebfire: c_int;
-extern var mousebstrafe: c_int;
-extern var mousebforward: c_int;
-
-extern var joybfire: c_int;
-extern var joybstrafe: c_int;
-extern var joybuse: c_int;
-extern var joybspeed: c_int;
+var usemouse: c_int = 0; // TODO: usemouse and usejoystick are never read, remove?
+var usejoystick: c_int = 0;
 
 pub const Default = struct {
     name: [*:0]const u8,
@@ -131,29 +109,29 @@ const defaults = [_]Default{
     Default.int("show_messages", &m_menu.showMessages, 1),
 
     // #ifdef NORMALUNIX
-    Default.int("key_right", &key_right, doomdef.KEY_RIGHTARROW),
-    Default.int("key_left", &key_left, doomdef.KEY_LEFTARROW),
-    Default.int("key_up", &key_up, doomdef.KEY_UPARROW),
-    Default.int("key_down", &key_down, doomdef.KEY_DOWNARROW),
-    Default.int("key_strafeleft", &key_strafeleft, ','),
-    Default.int("key_straferight", &key_straferight, '.'),
+    Default.int("key_right", &g_game.key_right, doomdef.KEY_RIGHTARROW),
+    Default.int("key_left", &g_game.key_left, doomdef.KEY_LEFTARROW),
+    Default.int("key_up", &g_game.key_up, doomdef.KEY_UPARROW),
+    Default.int("key_down", &g_game.key_down, doomdef.KEY_DOWNARROW),
+    Default.int("key_strafeleft", &g_game.key_strafeleft, ','),
+    Default.int("key_straferight", &g_game.key_straferight, '.'),
 
-    Default.int("key_fire", &key_fire, doomdef.KEY_RCTRL),
-    Default.int("key_use", &key_use, ' '),
-    Default.int("key_strafe", &key_strafe, doomdef.KEY_RALT),
-    Default.int("key_speed", &key_speed, doomdef.KEY_RSHIFT),
+    Default.int("key_fire", &g_game.key_fire, doomdef.KEY_RCTRL),
+    Default.int("key_use", &g_game.key_use, ' '),
+    Default.int("key_strafe", &g_game.key_strafe, doomdef.KEY_RALT),
+    Default.int("key_speed", &g_game.key_speed, doomdef.KEY_RSHIFT),
     // #endif
 
     Default.int("use_mouse", &usemouse, 1),
-    Default.int("mouseb_fire", &mousebfire, 0),
-    Default.int("mouseb_strafe", &mousebstrafe, 1),
-    Default.int("mouseb_forward", &mousebforward, 2),
+    Default.int("mouseb_fire", &g_game.mousebfire, 0),
+    Default.int("mouseb_strafe", &g_game.mousebstrafe, 1),
+    Default.int("mouseb_forward", &g_game.mousebforward, 2),
 
     Default.int("use_joystick", &usejoystick, 0),
-    Default.int("joyb_fire", &joybfire, 0),
-    Default.int("joyb_strafe", &joybstrafe, 1),
-    Default.int("joyb_use", &joybuse, 3),
-    Default.int("joyb_speed", &joybspeed, 2),
+    Default.int("joyb_fire", &g_game.joybfire, 0),
+    Default.int("joyb_strafe", &g_game.joybstrafe, 1),
+    Default.int("joyb_use", &g_game.joybuse, 3),
+    Default.int("joyb_speed", &g_game.joybspeed, 2),
 
     Default.int("screenblocks", &m_menu.screenblocks, 9),
     Default.int("detaillevel", &m_menu.detailLevel, 0),
@@ -219,7 +197,7 @@ pub fn M_LoadDefaults() void {
         defaultfile = mem.span(m_argv.myargv[arg_i + 1]);
         i_system.stdout().print("\tdefault file: {s}\n", .{defaultfile}) catch {};
     } else {
-        defaultfile = mem.span(@as([*:0]u8, &basedefault));
+        defaultfile = d_main.basedefault;
     }
 
     const stderr = i_system.stderr();

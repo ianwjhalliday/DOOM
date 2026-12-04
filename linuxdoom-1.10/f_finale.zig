@@ -17,6 +17,8 @@ const hu_stuff = @import("hu_stuff.zig");
 const m_swap = @import("m_swap.zig");
 const LONG = m_swap.LONG;
 const SHORT = m_swap.SHORT;
+const p_pspr = @import("p_pspr.zig");
+const FF_FRAMEMASK = p_pspr.FF_FRAMEMASK;
 const r_data = @import("r_data.zig");
 const r_things = @import("r_things.zig");
 const sounds = @import("sounds.zig");
@@ -26,7 +28,7 @@ const S_ChangeMusic = s_sound.S_ChangeMusic;
 const S_StartMusic = s_sound.S_StartMusic;
 const S_StartSound = s_sound.S_StartSound;
 const v_video = @import("v_video.zig");
-const V_DrawPatch = v_video.c.V_DrawPatch;
+const V_DrawPatch = v_video.V_DrawPatch;
 const V_DrawPatchFlipped = v_video.V_DrawPatchFlipped;
 const w_wad = @import("w_wad.zig");
 const W_CacheLumpName = w_wad.W_CacheLumpName;
@@ -206,8 +208,8 @@ fn F_TextWrite() void {
     }
 
     // draw some of the text onto the screen
-    var cx: c_int = 10;
-    var cy: c_int = 10;
+    var cx: u32 = 10;
+    var cy: u32 = 10;
 
     const count = @min(finaletext.len, @divTrunc(@as(usize, @intCast(@max(0, finalecount - 10))), TEXTSPEED));
     for (finaletext[0..count]) |ch| {
@@ -224,7 +226,7 @@ fn F_TextWrite() void {
         }
         const chidx = chup - hu_stuff.HU_FONTSTART;
 
-        const w = SHORT(hu_stuff.hu_font[chidx].width);
+        const w: u16 = @intCast(SHORT(hu_stuff.hu_font[chidx].width));
         if (cx + w > doomdef.SCREENWIDTH) {
             break;
         }
@@ -481,7 +483,7 @@ fn F_CastDrawer() void {
 
     // draw the current frame in the middle of the screen
     const sprdef = &r_things.sprites[@intCast(@backingInt(caststate.sprite))];
-    const sprframe = &sprdef.frames[@intCast(caststate.frame & c.FF_FRAMEMASK)];
+    const sprframe = &sprdef.frames[@intCast(caststate.frame & FF_FRAMEMASK)];
     const lump = sprframe.lump[0];
     const flip = sprframe.flip[0];
 

@@ -56,8 +56,8 @@ pub var showMessages: c_int = 0;
 
 // Blocky mode, has default, 0 = high, 1 = normal
 // TODO: Would be easier if this is a usize for array indexing
-pub export var detailLevel: c_int = 0;
-pub export var screenblocks: c_int = 0;        // has default
+pub var detailLevel: c_int = 0;
+pub var screenblocks: c_int = 0;        // has default
 
 // temp for screenblocks (0-9)
 var screenSize: c_int = 0;
@@ -239,7 +239,7 @@ var NewDef = Menu{
 //
 // OPTIONS MENU
 //
-const OptionsEnum = enum(c_int) {
+const OptionsEnum = enum(c_uint) {
     EndGame,
     Messages,
     Detail,
@@ -318,7 +318,7 @@ var ReadDef2 = Menu{
 //
 // SOUND VOLUME MENU
 //
-const SoundEnum = enum(c_int) {
+const SoundEnum = enum(c_uint) {
     SfxVol,
     Sfx_empty1,
     MusicVol,
@@ -431,7 +431,7 @@ fn M_ReadSaveStrings() void {
 // M_LoadGame & Cie.
 //
 fn M_DrawLoad() void {
-    c.V_DrawPatch(72, 28, 0, W_CacheLumpName(*c.patch_t, "M_LOADG", .Cache));
+    v_video.V_DrawPatch(72, 28, 0, W_CacheLumpName(*c.patch_t, "M_LOADG", .Cache));
     for (0..@backingInt(LoadEnum.LoadCount)) |i| {
         M_DrawSaveLoadBorder(LoadDef.x,LoadDef.y+LINEHEIGHT*@as(u16, @intCast(i)));
         M_WriteText(LoadDef.x,LoadDef.y+LINEHEIGHT*@as(u16, @intCast(i)),&savegamestrings[i]);
@@ -444,13 +444,13 @@ fn M_DrawLoad() void {
 // Draw border for the savegame description
 //
 fn M_DrawSaveLoadBorder(x: u16, y: u16) void {
-    c.V_DrawPatch(x-8, y+7, 0, W_CacheLumpName(*c.patch_t, "M_LSLEFT", .Cache));
+    v_video.V_DrawPatch(x-8, y+7, 0, W_CacheLumpName(*c.patch_t, "M_LSLEFT", .Cache));
 
     for (0..24) |i| {
-        c.V_DrawPatch(x+8*@as(u8, @intCast(i)), y+7, 0, W_CacheLumpName(*c.patch_t, "M_LSCNTR", .Cache));
+        v_video.V_DrawPatch(x+8*@as(u8, @intCast(i)), y+7, 0, W_CacheLumpName(*c.patch_t, "M_LSCNTR", .Cache));
     }
 
-    c.V_DrawPatch(x+8*24, y+7, 0, W_CacheLumpName(*c.patch_t, "M_LSRGHT", .Cache));
+    v_video.V_DrawPatch(x+8*24, y+7, 0, W_CacheLumpName(*c.patch_t, "M_LSRGHT", .Cache));
 }
 
 
@@ -490,7 +490,7 @@ fn M_LoadGame(choice: c_int) void {
 //  M_SaveGame & Cie.
 //
 fn M_DrawSave() void {
-    c.V_DrawPatch(72, 28, 0, W_CacheLumpName(*c.patch_t, "M_SAVEG", .Cache));
+    v_video.V_DrawPatch(72, 28, 0, W_CacheLumpName(*c.patch_t, "M_SAVEG", .Cache));
     for (0..@backingInt(LoadEnum.LoadCount)) |i| {
         M_DrawSaveLoadBorder(LoadDef.x, LoadDef.y+LINEHEIGHT*@as(u16, @intCast(i)));
         M_WriteText(LoadDef.x, LoadDef.y+LINEHEIGHT*@as(u16, @intCast(i)), &savegamestrings[i]);
@@ -634,10 +634,10 @@ fn M_DrawReadThis1() void {
     inhelpscreens = true;
     switch (doomstat.gamemode) {
         .Commercial => {
-            c.V_DrawPatch(0, 0, 0, W_CacheLumpName(*c.patch_t, "HELP", .Cache));
+            v_video.V_DrawPatch(0, 0, 0, W_CacheLumpName(*c.patch_t, "HELP", .Cache));
         },
         .Shareware, .Registered, .Retail => {
-            c.V_DrawPatch(0, 0, 0, W_CacheLumpName(*c.patch_t, "HELP1", .Cache));
+            v_video.V_DrawPatch(0, 0, 0, W_CacheLumpName(*c.patch_t, "HELP1", .Cache));
         },
         .Indetermined => {},
     }
@@ -653,10 +653,10 @@ fn M_DrawReadThis2() void {
     switch (doomstat.gamemode) {
       .Retail, .Commercial => {
         // This hack keeps us from having to change menus.
-        c.V_DrawPatch(0, 0, 0, W_CacheLumpName(*c.patch_t, "CREDIT", .Cache));
+        v_video.V_DrawPatch(0, 0, 0, W_CacheLumpName(*c.patch_t, "CREDIT", .Cache));
       },
       .Shareware, .Registered => {
-        c.V_DrawPatch(0, 0, 0, W_CacheLumpName(*c.patch_t, "HELP2", .Cache));
+        v_video.V_DrawPatch(0, 0, 0, W_CacheLumpName(*c.patch_t, "HELP2", .Cache));
       },
       .Indetermined => {},
     }
@@ -667,7 +667,7 @@ fn M_DrawReadThis2() void {
 // Change Sfx & Music volumes
 //
 fn M_DrawSound() void {
-    c.V_DrawPatch(60, 38, 0, W_CacheLumpName(*c.patch_t, "M_SVOL", .Cache));
+    v_video.V_DrawPatch(60, 38, 0, W_CacheLumpName(*c.patch_t, "M_SVOL", .Cache));
 
     const sfx_pos = @backingInt(SoundEnum.SfxVol);
     const music_pos = @backingInt(SoundEnum.MusicVol);
@@ -727,7 +727,7 @@ fn M_MusicVol(choice: c_int) void {
 // M_DrawMainMenu
 //
 fn M_DrawMainMenu() void {
-    c.V_DrawPatch(94, 2, 0, W_CacheLumpName(*c.patch_t, "M_DOOM", .Cache));
+    v_video.V_DrawPatch(94, 2, 0, W_CacheLumpName(*c.patch_t, "M_DOOM", .Cache));
 }
 
 
@@ -737,8 +737,8 @@ fn M_DrawMainMenu() void {
 // M_NewGame
 //
 fn M_DrawNewGame() void {
-    c.V_DrawPatch(96, 14, 0, W_CacheLumpName(*c.patch_t, "M_NEWG", .Cache));
-    c.V_DrawPatch(54, 38, 0, W_CacheLumpName(*c.patch_t, "M_SKILL", .Cache));
+    v_video.V_DrawPatch(96, 14, 0, W_CacheLumpName(*c.patch_t, "M_NEWG", .Cache));
+    v_video.V_DrawPatch(54, 38, 0, W_CacheLumpName(*c.patch_t, "M_SKILL", .Cache));
 }
 
 fn M_NewGame(choice: c_int) void {
@@ -762,7 +762,7 @@ fn M_NewGame(choice: c_int) void {
 var epi: c_int = undefined;
 
 fn M_DrawEpisode() void {
-    c.V_DrawPatch(54, 38, 0, W_CacheLumpName(*c.patch_t, "M_EPISOD", .Cache));
+    v_video.V_DrawPatch(54, 38, 0, W_CacheLumpName(*c.patch_t, "M_EPISOD", .Cache));
 }
 
 fn M_VerifyNightmare(ch: c_int) void {
@@ -814,17 +814,17 @@ const msgNames = [2][]const u8{"M_MSGOFF", "M_MSGON"};
 
 
 fn M_DrawOptions() void {
-    c.V_DrawPatch(108, 15, 0, W_CacheLumpName(*c.patch_t, "M_OPTTTL", .Cache));
+    v_video.V_DrawPatch(108, 15, 0, W_CacheLumpName(*c.patch_t, "M_OPTTTL", .Cache));
 
     const detail_pos = @backingInt(OptionsEnum.Detail);
     const messages_pos = @backingInt(OptionsEnum.Messages);
     const mousesens_pos = @backingInt(OptionsEnum.MouseSens);
     const scrnsize_pos = @backingInt(OptionsEnum.ScrnSize);
 
-    c.V_DrawPatch(OptionsDef.x + 175, OptionsDef.y+LINEHEIGHT*detail_pos, 0,
+    v_video.V_DrawPatch(OptionsDef.x + 175, OptionsDef.y+LINEHEIGHT*detail_pos, 0,
                        W_CacheLumpName(*c.patch_t, detailNames[@intCast(detailLevel)], .Cache));
 
-    c.V_DrawPatch(OptionsDef.x + 120, OptionsDef.y+LINEHEIGHT*messages_pos, 0,
+    v_video.V_DrawPatch(OptionsDef.x + 120, OptionsDef.y+LINEHEIGHT*messages_pos, 0,
                        W_CacheLumpName(*c.patch_t, msgNames[@intCast(showMessages)], .Cache));
 
     M_DrawThermo(OptionsDef.x, OptionsDef.y+LINEHEIGHT*(mousesens_pos+1),
@@ -1039,30 +1039,30 @@ fn M_SizeDisplay(choice: c_int) void {
 //
 //      Menu Functions
 //
-fn M_DrawThermo(x: c_int, y: c_int, thermWidth: usize, thermDot: c_int) void {
+fn M_DrawThermo(x: u32, y: u32, thermWidth: usize, thermDot: c_int) void {
     var xx = x;
-    c.V_DrawPatch(xx, y, 0, W_CacheLumpName(*c.patch_t, "M_THERML", .Cache));
+    v_video.V_DrawPatch(xx, y, 0, W_CacheLumpName(*c.patch_t, "M_THERML", .Cache));
 
     xx += 8;
     for (0..thermWidth) |_| {
-        c.V_DrawPatch(xx, y, 0, W_CacheLumpName(*c.patch_t, "M_THERMM", .Cache));
+        v_video.V_DrawPatch(xx, y, 0, W_CacheLumpName(*c.patch_t, "M_THERMM", .Cache));
         xx += 8;
     }
 
-    c.V_DrawPatch(xx, y, 0, W_CacheLumpName(*c.patch_t, "M_THERMR", .Cache));
+    v_video.V_DrawPatch(xx, y, 0, W_CacheLumpName(*c.patch_t, "M_THERMR", .Cache));
 
-    c.V_DrawPatch(x + 8 + thermDot*8, y, 0, W_CacheLumpName(*c.patch_t, "M_THERMO", .Cache));
+    v_video.V_DrawPatch(x + 8 + @as(u32, @intCast(thermDot))*8, y, 0, W_CacheLumpName(*c.patch_t, "M_THERMO", .Cache));
 }
 
 
 
 fn M_DrawEmptyCell(menu: *Menu, item: c_int) void {
-    c.V_DrawPatch(menu.x - 10, menu.y+item*LINEHEIGHT - 1, 0,
+    v_video.V_DrawPatch(menu.x - 10, menu.y+item*LINEHEIGHT - 1, 0,
                       W_CacheLumpName(*c.patch_t, "M_CELL1", .Cache));
 }
 
 fn M_DrawSelCell(menu: *Menu, item: c_int) void {
-    c.V_DrawPatch(menu.x - 10, menu.y+item*LINEHEIGHT - 1, 0,
+    v_video.V_DrawPatch(menu.x - 10, menu.y+item*LINEHEIGHT - 1, 0,
                       W_CacheLumpName(*c.patch_t, "M_CELL2", .Cache));
 }
 
@@ -1148,7 +1148,7 @@ fn M_WriteText(x: u16, y: u16, string: [*:0]const u8) void {
             break;
         }
 
-        c.V_DrawPatch(cx, cy, 0, hu_stuff.hu_font[@intCast(fch)]);
+        v_video.V_DrawPatch(cx, cy, 0, hu_stuff.hu_font[@intCast(fch)]);
         cx += w;
     }
 }
@@ -1597,7 +1597,7 @@ pub fn M_Drawer() void {
 
     for (0..max) |i| {
         if (currentMenu.menuitems[i].name.len > 0) {
-            c.V_DrawPatch(
+            v_video.V_DrawPatch(
                 x, y, 0,
                 W_CacheLumpName(*c.patch_t, currentMenu.menuitems[i].name, .Cache)
             );
@@ -1607,7 +1607,7 @@ pub fn M_Drawer() void {
 
 
     // DRAW SKULL
-    c.V_DrawPatch(x - SKULLXOFF, currentMenu.y - 5 + itemOn*LINEHEIGHT, 0,
+    v_video.V_DrawPatch(x - SKULLXOFF, currentMenu.y - 5 + itemOn*LINEHEIGHT, 0,
                         W_CacheLumpName(*c.patch_t, skullName[whichSkull], .Cache));
 
 }

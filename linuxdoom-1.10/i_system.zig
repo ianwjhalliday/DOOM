@@ -74,7 +74,7 @@ pub fn stderr() *std.Io.Writer {
 
 const mb_used: c_int = 6;
 
-pub export fn I_Tactile(on: c_int, off: c_int, total: c_int) void {
+pub fn I_Tactile(on: c_int, off: c_int, total: c_int) void {
     // UNUSED
     // NOTE: It appears this is intended for player input feedback
     // like controller vibration. On and off referring to intensity
@@ -92,7 +92,7 @@ const emptycmd = TicCmd{
     .chatchar = 0,
     .buttons = 0,
 };
-pub export fn I_BaseTiccmd() *const TicCmd {
+pub fn I_BaseTiccmd() *const TicCmd {
     return &emptycmd;
 }
 
@@ -146,7 +146,8 @@ pub fn I_AllocLow(length: c_int) ?[*]u8 {
     }
 }
 
-pub export fn I_Error(errormsg: [*:0]const u8, ...) noreturn {
+// TODO: Switch to slice for variadic args and remove `callconv(.c)`
+pub fn I_Error(errormsg: [*:0]const u8, ...) callconv(.c) noreturn {
     // Flush pending stdout first so the error comes after it.
     _ = c.fflush(c.stdout());
     var argptr = @cVaStart();

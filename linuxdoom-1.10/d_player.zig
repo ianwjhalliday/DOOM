@@ -48,12 +48,6 @@ pub const PSprNum = enum {
     pub const count = @typeInfo(PSprNum).@"enum".field_names.len;
 };
 
-comptime {
-    const assert = @import("std").debug.assert;
-    // C still sizes psprites with NUMPSPRITES (d_player.h, p_saveg.c, r_things.c)
-    assert(PSprNum.count == c.NUMPSPRITES);
-}
-
 //
 // Extended player object info: player_t
 //

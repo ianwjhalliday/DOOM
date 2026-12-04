@@ -530,7 +530,7 @@ fn AM_LevelInit() void {
 //
 //
 //
-pub export fn AM_Stop() void {
+pub fn AM_Stop() void {
     const st_notify = Event{.type = .KeyUp, .data1 = AM_MSGEXITED, .data2 = undefined, .data3 = undefined };
 
     AM_unloadPics();
@@ -687,7 +687,7 @@ pub fn AM_Responder(ev: *Event) bool {
             }
         }
 
-        if (c.deathmatch == c.false and cht_CheckCheat(&cheat_amap, @intCast(ev.data1))) {
+        if (g_game.deathmatch == c.false and cht_CheckCheat(&cheat_amap, @intCast(ev.data1))) {
             rc = false;
             cheating = @mod(cheating + 1, 3);
         }

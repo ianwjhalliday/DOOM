@@ -23,9 +23,7 @@
 #ifndef __P_LOCAL__
 #define __P_LOCAL__
 
-#ifndef __R_LOCAL__
-#include "r_local.h"
-#endif
+#include "r_defs.h"
 
 #define FLOATSPEED		(FRACUNIT*4)
 

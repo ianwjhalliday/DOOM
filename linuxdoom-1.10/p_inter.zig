@@ -13,6 +13,7 @@ const d_info = @import("d_info.zig");
 const MObjType = d_info.MObjType;
 const d_items = @import("d_items.zig");
 const d_player = @import("d_player.zig");
+const CF_GODMODE = d_player.CF_GODMODE;
 const Player = d_player.Player;
 const d_strings = @import("d_strings.zig");
 const g_game = @import("g_game.zig");
@@ -57,7 +58,7 @@ const BONUSADD = 6;
 
 // a weapon is found with two clip loads,
 // a big item has five clip loads
-pub export const maxammo = [AmmoType.count]c_int{200, 50, 300, 50};
+pub const maxammo = [AmmoType.count]c_int{200, 50, 300, 50};
 const clipammo = [AmmoType.count]c_int{10, 4, 20, 1};
 
 
@@ -743,7 +744,7 @@ fn P_KillMobj(source: ?*MObj, target: *MObj) void {
 // Source can be NULL for slime, barrel explosions
 // and other environmental stuff.
 //
-pub export fn P_DamageMobj(target: *MObj, inflictor: ?*MObj, source: ?*MObj, _damage: c_int) void {
+pub fn P_DamageMobj(target: *MObj, inflictor: ?*MObj, source: ?*MObj, _damage: c_int) void {
     var damage = _damage;
 
     if (target.flags & MF_SHOOTABLE == 0) {
@@ -808,7 +809,7 @@ pub export fn P_DamageMobj(target: *MObj, inflictor: ?*MObj, source: ?*MObj, _da
         // Below certain threshold,
         // ignore damage in GOD mode, or with INVUL power.
         if (damage < 1000
-            and (player.cheats & c.CF_GODMODE != 0
+            and (player.cheats & CF_GODMODE != 0
                 or player.power(PowerType.Invulnerability).* != c.false)) {
             return;
         }

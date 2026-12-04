@@ -5,11 +5,11 @@ const GameMode = doomdef.GameMode;
 const Language = doomdef.Language;
 
 // Game Mode - identify IWAD as shareware, retail etc.
-pub export var gamemode: GameMode = .Indetermined;
+pub var gamemode: GameMode = .Indetermined;
 
 // Language.
-pub export var language: Language = .English;
+pub var language: Language = .English;
 
 // Set if homebrew PWAD stuff has been added.
-pub export var modifiedgame: c.boolean = c.false;
+pub var modifiedgame: c.boolean = c.false;
 

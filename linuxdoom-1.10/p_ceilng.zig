@@ -50,7 +50,7 @@ comptime {
     std.debug.assert(@sizeOf(Ceiling) == 72); // saved as raw bytes by p_saveg
 }
 
-pub fn T_MoveCeiling(ceil: *Ceiling) callconv(.c) void {
+pub fn T_MoveCeiling(ceil: *Ceiling) void {
     switch (ceil.direction) {
         .InStasis => {},
         .Up => {

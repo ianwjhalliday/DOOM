@@ -42,6 +42,8 @@ const F_StartFinale = f_finale.F_StartFinale;
 const F_Responder = f_finale.F_Responder;
 const F_Ticker = f_finale.F_Ticker;
 
+const g_game = @import("g_game.zig");
+
 const hu_stuff = @import("hu_stuff.zig");
 const HU_Ticker = hu_stuff.HU_Ticker;
 const HU_Responder = hu_stuff.HU_Responder;
@@ -57,6 +59,7 @@ const M_CheckParm = m_argv.M_CheckParm;
 const m_fixed = @import("m_fixed.zig");
 const fixed_t = m_fixed.fixed_t;
 const FRACUNIT = m_fixed.FRACUNIT;
+const FRACBITS = m_fixed.FRACBITS;
 
 const m_menu = @import("m_menu.zig");
 const M_StartControlPanel = m_menu.M_StartControlPanel;
@@ -72,6 +75,8 @@ const P_Random = m_random.P_Random;
 
 const p_enemy = @import("p_enemy.zig");
 
+const p_inter = @import("p_inter.zig");
+
 const p_mobj = @import("p_mobj.zig");
 const MF_SHADOW = p_mobj.MF_SHADOW;
 const MObj = p_mobj.MObj;
@@ -86,10 +91,7 @@ const p_saveg = @import("p_saveg.zig");
 const p_setup = @import("p_setup.zig");
 const P_SetupLevel = p_setup.P_SetupLevel;
 
-
-// HACK: importing p_tick from p_telept.zig to work around duplicate export issue
-// TODO: import p_tick.zig directly once p_spec is converted to zig
-const p_tick = @import("p_telept.zig").p_tick;
+const p_tick = @import("p_tick.zig");
 const P_Ticker = p_tick.P_Ticker;
 
 const r_data = @import("r_data.zig");
@@ -123,6 +125,7 @@ const MapThing = doomdata.MapThing;
 
 const doomdef = @import("doomdef.zig");
 const MAXPLAYERS = doomdef.MAXPLAYERS;
+const VERSION = doomdef.VERSION;
 const GameAction = doomdef.GameAction;
 const GameState = doomdef.GameState;
 const Skill = doomdef.Skill;
@@ -134,12 +137,12 @@ const SAVESTRINGSIZE = 24;
 
 pub var gameaction: GameAction = undefined;
 pub var gamestate: GameState = undefined;
-pub export var gameskill: Skill = undefined;
+pub var gameskill: Skill = undefined;
 pub var respawnmonsters = false;
-pub export var gameepisode: c_int = 0;
-pub export var gamemap: c_int = 0;
+pub var gameepisode: c_int = 0;
+pub var gamemap: c_int = 0;
 
-pub export var paused = false;
+pub var paused = false;
 var sendpause = false;     // send a pause event next tic
 var sendsave = false;      // send a save event next tic
 pub var usergame = false;      // ok to save / end game
@@ -150,19 +153,19 @@ var starttime: c_int = 0;               // for comparative timing purposes
 
 pub var viewactive = false;
 
-pub export var deathmatch: c.boolean = c.false;    // only if started as net death
-pub export var netgame: c.boolean = c.false;       // only true if packets are broadcast
-pub export var playeringame: [MAXPLAYERS]c.boolean = undefined;
-pub export var players: [MAXPLAYERS]Player = undefined;
+pub var deathmatch: c.boolean = c.false;    // only if started as net death
+pub var netgame: c.boolean = c.false;       // only true if packets are broadcast
+pub var playeringame: [MAXPLAYERS]c.boolean = undefined;
+pub var players: [MAXPLAYERS]Player = undefined;
 
 pub var consoleplayer: usize = 0;           // player taking events and displaying
 pub var displayplayer: usize = 0;           // view being displayed
-pub export var gametic: c_int = 0;
+pub var gametic: c_int = 0;
 pub var totalkills: c_int = 0;          // for intermission
 pub var totalitems: c_int = 0;          // for intermission
-pub export var totalsecret: c_int = 0;             // for intermission
+pub var totalsecret: c_int = 0;             // for intermission
 
-export var demonamebuf: [32]u8 = undefined;
+var demonamebuf: [32]u8 = undefined;
 var demoname: []const u8 = undefined;
 pub var demorecording = false;
 pub var demoplayback = false;
@@ -178,33 +181,33 @@ pub var precache = true;        // if true, load all graphics at start
 
 pub var wminfo: WbStart = undefined;  // parms for world map / intermission
 
-export var consistancy: [MAXPLAYERS][d_net.BACKUPTICS]c_short = undefined;
+var consistancy: [MAXPLAYERS][d_net.BACKUPTICS]c_short = undefined;
 
 
 //
 // controls (have defaults)
 //
 // TODO: Convert these all to unsigned values and remove @intCast usage
-export var key_right: c_int = 0;
-export var key_left: c_int = 0;
+pub var key_right: c_int = 0;
+pub var key_left: c_int = 0;
 
-export var key_up: c_int = 0;
-export var key_down: c_int = 0;
-export var key_strafeleft: c_int = 0;
-export var key_straferight: c_int = 0;
-export var key_fire: c_int = 0;
-export var key_use: c_int = 0;
-export var key_strafe: c_int = 0;
-export var key_speed: c_int = 0;
+pub var key_up: c_int = 0;
+pub var key_down: c_int = 0;
+pub var key_strafeleft: c_int = 0;
+pub var key_straferight: c_int = 0;
+pub var key_fire: c_int = 0;
+pub var key_use: c_int = 0;
+pub var key_strafe: c_int = 0;
+pub var key_speed: c_int = 0;
 
-export var mousebfire: c_int = 0;
-export var mousebstrafe: c_int = 0;
-export var mousebforward: c_int = 0;
+pub var mousebfire: c_int = 0;
+pub var mousebstrafe: c_int = 0;
+pub var mousebforward: c_int = 0;
 
-export var joybfire: c_int = 0;
-export var joybstrafe: c_int = 0;
-export var joybuse: c_int = 0;
-export var joybspeed: c_int = 0;
+pub var joybfire: c_int = 0;
+pub var joybstrafe: c_int = 0;
+pub var joybuse: c_int = 0;
+pub var joybspeed: c_int = 0;
 
 
 
@@ -212,9 +215,10 @@ const MAXPLMOVE = 0x32;
 
 const TURBOTHRESHOLD = 0x32;
 
-export const forwardmove = [_]c_int{0x19, 0x32};
-export const sidemove = [_]c_int{0x18, 0x28};
-const angleturn = [_]c_short{640, 1280, 320};        // + slow turn
+// forwardmove and sidemove are modified by -turbo so are var instead of const
+pub var forwardmove = [2]c_int{0x19, 0x32};
+pub var sidemove = [2]c_int{0x18, 0x28};
+const angleturn = [3]c_short{640, 1280, 320};        // + slow turn
 
 const SLOWTURNTICS = 6;
 
@@ -253,9 +257,6 @@ const BODYQUESIZE = 32;
 
 var bodyque: [BODYQUESIZE]*MObj = undefined;
 pub var bodyqueslot: c_int = 0;
-
-// TODO: Remove `statcopy` from codebase
-export var statcopy: *anyopaque = undefined;           // for statistics driver
 
 
 //
@@ -458,7 +459,7 @@ pub fn G_BuildTiccmd(cmd: *TicCmd) void {
 //
 // G_DoLoadLevel
 //
-export fn G_DoLoadLevel() void {
+fn G_DoLoadLevel() void {
     // Set the sky map.
     // First thing, we have a dummy sky texture name,
     //  a flat. The data is in the WAD only because
@@ -608,8 +609,6 @@ pub fn G_Responder(ev: *Event) bool {
 }
 
 
-extern var rndindex: c_int;
-
 //
 // G_Ticker
 // Make TicCmds for the players.
@@ -677,7 +676,7 @@ pub fn G_Ticker() void {
                 if (players[i].mo != null) {
                     consistancy[i][buf] = @truncate(players[i].mo.?.x);
                 } else {
-                    consistancy[i][buf] = @truncate(rndindex);
+                    consistancy[i][buf] = @truncate(m_random.rndindex);
                 }
             }
         }
@@ -739,7 +738,7 @@ pub fn G_Ticker() void {
 // G_PlayerFinishLevel
 // Can when a player completes a level.
 //
-export fn G_PlayerFinishLevel(player: usize) void {
+fn G_PlayerFinishLevel(player: usize) void {
     const p = &players[player];
 
     for (&p.powers) |*power| {
@@ -783,8 +782,8 @@ pub fn G_PlayerReborn(player: c_uint) void {
     p.pendingweapon = WeaponType.Pistol;
     p.weaponowned[@backingInt(WeaponType.Fist)] = c.true;
     p.weaponowned[@backingInt(WeaponType.Pistol)] = c.true;
-    p.ammo[c.am_clip] = 50;
-    p.maxammo = c.maxammo;
+    p.ammoOf(.Clip).* = 50;
+    p.maxammo = p_inter.maxammo;
 }
 
 //
@@ -797,16 +796,16 @@ fn G_CheckSpot(playernum: usize, mthing: *MapThing) bool {
     if (players[playernum].mo == null) {
         // first spawn of level, before corpses
         for (0..playernum) |i| {
-            if (players[i].mo.?.x == @as(c.fixed_t, mthing.x) << c.FRACBITS
-                and players[i].mo.?.y == @as(c.fixed_t, mthing.y) << c.FRACBITS) {
+            if (players[i].mo.?.x == @as(fixed_t, mthing.x) << FRACBITS
+                and players[i].mo.?.y == @as(fixed_t, mthing.y) << FRACBITS) {
                 return false;
             }
         }
         return true;
     }
 
-    const x: c.fixed_t = @as(c.fixed_t, mthing.x) << c.FRACBITS;
-    const y: c.fixed_t = @as(c.fixed_t, mthing.y) << c.FRACBITS;
+    const x = @as(fixed_t, mthing.x) << FRACBITS;
+    const y = @as(fixed_t, mthing.y) << FRACBITS;
 
     if (!p_map.P_CheckPosition(players[playernum].mo.?, x, y)) {
         return false;
@@ -871,7 +870,7 @@ pub fn G_DeathMatchSpawnPlayer(playernum: usize) void {
 // G_DoReborn
 //
 fn G_DoReborn(playernum: usize) void {
-    if (c.netgame == c.false) {
+    if (g_game.netgame == c.false) {
         // reload the level from scratch
         gameaction = .LoadLevel;
     } else {
@@ -933,21 +932,16 @@ var cpars = [32]c_int{
 // G_DoCompleted
 //
 var secretexit = false;
-extern var pagename: [*:0]u8;
 
-pub export fn G_ExitLevel() void {
+pub fn G_ExitLevel() void {
     secretexit = false;
     gameaction = .Completed;
 }
 
 // Here's for the german edition.
-pub export fn G_SecretExitLevel() void {
+pub fn G_SecretExitLevel() void {
     // IF NO WOLF3D LEVELS, NO SECRET EXIT!
-    if (doomstat.gamemode == .Commercial and W_CheckNumForName("map31") < 0) {
-        secretexit = false;
-    } else {
-        secretexit = true;
-    }
+    secretexit = !(doomstat.gamemode == .Commercial and W_CheckNumForName("map31") < 0);
     gameaction = .Completed;
 }
 
@@ -1053,11 +1047,6 @@ fn G_DoCompleted() void {
     viewactive = false;
     am_map.automapactive = false;
 
-    // NOTE: Not supporting statcopy in zig build
-    // if (statcopy) {
-    //     memcpy(statcopy, &wminfo, sizeof(wminfo));
-    // }
-
     WI_Start(&wminfo);
 }
 
@@ -1110,7 +1099,7 @@ const SAVEGAME_MARKER = 0x1d;
 
 const VERSIONSIZE = 16;
 const savegame_version: [VERSIONSIZE]u8 = blk: {
-    const s = fmt.comptimePrint("version {d}", .{c.VERSION});
+    const s = fmt.comptimePrint("version {d}", .{VERSION});
     var v: [VERSIONSIZE]u8 = @splat(0);
     @memcpy(v[0..s.len], s);
     break :blk v;
@@ -1247,7 +1236,7 @@ fn G_DoNewGame() void {
         pig.* = c.false;
     }
     d_main.respawnparm = false;
-    c.fastparm = c.false;
+    d_main.fastparm = c.false;
     d_main.nomonsters = false;
     consoleplayer = 0;
     G_InitNew(d_skill, d_episode, d_map);
@@ -1306,7 +1295,7 @@ pub fn G_InitNew(skill: Skill, episode: c_int, map: c_int) void {
 
     // BUG: with -fast this runs on every G_InitNew, so each new game or loaded
     // save halves the demon tics again until they reach 0 or 1.
-    if (c.fastparm != c.false or (skill == .Nightmare and gameskill != .Nightmare)) {
+    if (d_main.fastparm != c.false or (skill == .Nightmare and gameskill != .Nightmare)) {
         for (@backingInt(StateNum.SARG_RUN1)..@backingInt(StateNum.SARG_PAIN2)+1) |i| {
             d_info.states[i].tics >>= 1;
         }
@@ -1437,7 +1426,7 @@ pub fn G_RecordDemo(name: []const u8) void {
 pub fn G_BeginRecording() void {
     demo_p = demobuffer;
 
-    demo_p[0] = c.VERSION;
+    demo_p[0] = VERSION;
     demo_p += 1;
     demo_p[0] = @intCast(@backingInt(gameskill));
     demo_p += 1;
@@ -1449,7 +1438,7 @@ pub fn G_BeginRecording() void {
     demo_p += 1;
     demo_p[0] = @intFromBool(d_main.respawnparm);
     demo_p += 1;
-    demo_p[0] = @intCast(c.fastparm);
+    demo_p[0] = @intCast(d_main.fastparm);
     demo_p += 1;
     demo_p[0] = @intFromBool(d_main.nomonsters);
     demo_p += 1;
@@ -1480,7 +1469,7 @@ fn G_DoPlayDemo() void {
     demo_p = demobuffer;
     const demoversion = demo_p[0];
     demo_p += 1;
-    if (demoversion != c.VERSION and (c.VERSION == 110 and demoversion != 109)) {
+    if (demoversion != VERSION and (VERSION == 110 and demoversion != 109)) {
         const stderr = i_system.stderr();
         stderr.print("Demo is from a different game version!\n", .{}) catch {};
         gameaction = .Nothing;
@@ -1497,7 +1486,7 @@ fn G_DoPlayDemo() void {
     demo_p += 1;
     d_main.respawnparm = demo_p[0] != 0;
     demo_p += 1;
-    c.fastparm = demo_p[0];
+    d_main.fastparm = demo_p[0];
     demo_p += 1;
     d_main.nomonsters = demo_p[0] != 0;
     demo_p += 1;
@@ -1564,7 +1553,7 @@ pub fn G_CheckDemoStatus() bool {
         playeringame[2] = c.false;
         playeringame[3] = c.false;
         d_main.respawnparm = false;
-        c.fastparm = c.false;
+        d_main.fastparm = c.false;
         d_main.nomonsters = false;
         consoleplayer = 0;
         D_AdvanceDemo();

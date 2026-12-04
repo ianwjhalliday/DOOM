@@ -1,6 +1,8 @@
 const c = @import("c");
 const std = @import("std");
 
+const doomdata = @import("doomdata.zig");
+const ML_SECRET = doomdata.ML_SECRET;
 const doomstat = @import("doomstat.zig");
 const i_system = @import("i_system.zig");
 const I_Error = i_system.I_Error;
@@ -180,7 +182,7 @@ pub fn P_UseSpecialLine(thing: *MObj, line: *c.line_t, side: c_int) bool {
     // Switches that non-player things can activate.
     if (thing.player == null) {
         // never open secret doors
-        if (line.flags & c.ML_SECRET != 0) return false;
+        if (line.flags & ML_SECRET != 0) return false;
 
         switch (line.special) {
             1, // Manual door raise

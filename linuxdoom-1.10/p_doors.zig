@@ -81,7 +81,7 @@ fn waitAtTop(door: *Door, tics: c_int) void {
     door.topcountdown = tics;
 }
 
-pub fn T_VerticalDoor(door: *Door) callconv(.c) void {
+pub fn T_VerticalDoor(door: *Door) void {
     switch (door.direction) {
         .Waiting => {
             door.topcountdown -= 1;

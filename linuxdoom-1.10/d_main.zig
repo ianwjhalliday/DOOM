@@ -88,6 +88,7 @@ const doomdef = @import("doomdef.zig");
 const MAXPLAYERS = doomdef.MAXPLAYERS;
 const SCREENWIDTH = doomdef.SCREENWIDTH;
 const SCREENHEIGHT = doomdef.SCREENHEIGHT;
+const VERSION = doomdef.VERSION;
 const GameState = doomdef.GameState;
 const Skill = doomdef.Skill;
 
@@ -104,21 +105,22 @@ var numwadfiles: usize = 0;
 pub var devparm = false; // started game with -devparm
 pub var nomonsters = false; // checkparm of -nomonsters
 pub var respawnparm = false;    // checkparm of -respawn
-pub export var fastparm: c.boolean = c.false; // checkparm of -fast
+pub var fastparm: c.boolean = c.false; // checkparm of -fast
 
 pub var singletics = false;     // debug flag to cancel adaptiveness
 
 pub var startskill: Skill = .Medium;
 pub var startepisode: c_int = 0;
-pub export var startmap: c_int = 0;
+pub var startmap: c_int = 0;
 pub var autostart = false;
 
 pub var debugfile: ?*std.c.FILE = null;
 
 pub var advancedemo = false;
 
-// TODO: Convert to zig only pub slice
-export var basedefault: [1023:0]u8 = undefined; // default file
+var basedefault_buf: [1023]u8 = undefined;
+/// The config file path: ~/.doomrc, or the dev data default.cfg
+pub var basedefault: []const u8 = undefined;
 
 //
 // EVENT HANDLING
@@ -148,7 +150,7 @@ pub const Event = extern struct {
 // D_PostEvent
 // Called by the I/O functions when input is detected
 //
-pub export fn D_PostEvent(ev: *const Event) void {
+pub fn D_PostEvent(ev: *const Event) void {
     events[eventhead] = ev.*;
     eventhead = (1 + eventhead) % c.MAXEVENTS;
 }
@@ -510,7 +512,7 @@ fn IdentifyVersion() void {
     const home = i_system.environ_map.get("HOME") orelse {
         I_Error("Please set $HOME to your home directory");
     };
-    _ = fmt.bufPrintSentinel(&basedefault, "{s}/.doomrc", .{home}, 0) catch unreachable;
+    basedefault = fmt.bufPrint(&basedefault_buf, "{s}/.doomrc", .{home}) catch unreachable;
 
     if (M_CheckParm("-shdev") != 0) {
         doomstat.gamemode = .Shareware;
@@ -518,7 +520,7 @@ fn IdentifyVersion() void {
         D_AddFile(DEVDATA ++ "doom1.wad");
         D_AddFile(DEVMAPS ++ "data_se/texture1.lmp");
         D_AddFile(DEVMAPS ++ "data_se/pnames.lmp");
-        _ = fmt.bufPrintSentinel(&basedefault, "{s}", .{DEVDATA ++ "default.cfg"}, 0) catch unreachable;
+        basedefault = fmt.bufPrint(&basedefault_buf, "{s}", .{DEVDATA ++ "default.cfg"}) catch unreachable;
         return;
     }
 
@@ -529,7 +531,7 @@ fn IdentifyVersion() void {
         D_AddFile(DEVMAPS ++ "data_se/texture1.lmp");
         D_AddFile(DEVMAPS ++ "data_se/texture2.lmp");
         D_AddFile(DEVMAPS ++ "data_se/pnames.lmp");
-        _ = fmt.bufPrintSentinel(&basedefault, "{s}", .{DEVDATA ++ "default.cfg"}, 0) catch unreachable;
+        basedefault = fmt.bufPrint(&basedefault_buf, "{s}", .{DEVDATA ++ "default.cfg"}) catch unreachable;
         return;
     }
 
@@ -540,7 +542,7 @@ fn IdentifyVersion() void {
 
         D_AddFile(DEVMAPS ++ "cdata/texture1.lmp");
         D_AddFile(DEVMAPS ++ "cdata/pnames.lmp");
-        _ = fmt.bufPrintSentinel(&basedefault, "{s}", .{DEVDATA ++ "default.cfg"}, 0) catch unreachable;
+        basedefault = fmt.bufPrint(&basedefault_buf, "{s}", .{DEVDATA ++ "default.cfg"}) catch unreachable;
         return;
     }
 
@@ -677,10 +679,6 @@ fn FindResponseFile() void {
 //
 // D_DoomMain
 //
-extern var forwardmove: [2]c_int;
-extern var sidemove: [2]c_int;
-extern var statcopy: *anyopaque;
-
 pub fn toDoomBoolean(b: bool) c.boolean {
     return if (b) c.true else c.false;
 }
@@ -708,19 +706,19 @@ pub fn D_DoomMain() noreturn {
     const title = switch (doomstat.gamemode) {
         .Retail => fmt.comptimePrint("                         " ++
             "The Ultimate DOOM Startup v{}.{}" ++
-            "                           ", .{ c.VERSION / 100, c.VERSION % 100 }),
+            "                           ", .{ VERSION / 100, VERSION % 100 }),
         .Shareware => fmt.comptimePrint("                            " ++
             "DOOM Shareware Startup v{}.{}" ++
-            "                           ", .{ c.VERSION / 100, c.VERSION % 100 }),
+            "                           ", .{ VERSION / 100, VERSION % 100 }),
         .Registered => fmt.comptimePrint("                            " ++
             "DOOM Registered Startup v{}.{}" ++
-            "                           ", .{ c.VERSION / 100, c.VERSION % 100 }),
+            "                           ", .{ VERSION / 100, VERSION % 100 }),
         .Commercial => fmt.comptimePrint("                         " ++
             "DOOM 2: Hell on Earth v{}.{}" ++
-            "                           ", .{ c.VERSION / 100, c.VERSION % 100 }),
+            "                           ", .{ VERSION / 100, VERSION % 100 }),
         .Indetermined => fmt.comptimePrint("                     " ++
             "Public DOOM - v{}.{}" ++
-            "                           ", .{ c.VERSION / 100, c.VERSION % 100 }),
+            "                           ", .{ VERSION / 100, VERSION % 100 }),
     };
 
     const stdout = i_system.stdout();
@@ -733,7 +731,7 @@ pub fn D_DoomMain() noreturn {
     if (M_CheckParm("-cdrom") != 0) {
         stdout.print("{s}", .{d_strings.text.D_CDROM}) catch unreachable;
         std.Io.Dir.createDirAbsolute(i_system.io, "c:\\doomdata", .default_dir) catch unreachable;
-        _ = fmt.bufPrintSentinel(&basedefault, "{s}", .{"c:/doomdata/default.cfg"}, 0) catch unreachable;
+        basedefault = fmt.bufPrint(&basedefault_buf, "{s}", .{"c:/doomdata/default.cfg"}) catch unreachable;
     }
 
     // turbo option
@@ -751,10 +749,10 @@ pub fn D_DoomMain() noreturn {
             scale = 400;
         }
         stdout.print("turbo scale: {}%\n", .{scale}) catch unreachable;
-        forwardmove[0] = forwardmove[0] * @as(c_int, @intCast(scale / 100));
-        forwardmove[1] = forwardmove[1] * @as(c_int, @intCast(scale / 100));
-        sidemove[0] = sidemove[0] * @as(c_int, @intCast(scale / 100));
-        sidemove[1] = sidemove[1] * @as(c_int, @intCast(scale / 100));
+        g_game.forwardmove[0] = g_game.forwardmove[0] * @as(c_int, @intCast(scale / 100));
+        g_game.forwardmove[1] = g_game.forwardmove[1] * @as(c_int, @intCast(scale / 100));
+        g_game.sidemove[0] = g_game.sidemove[0] * @as(c_int, @intCast(scale / 100));
+        g_game.sidemove[1] = g_game.sidemove[1] * @as(c_int, @intCast(scale / 100));
     }
 
     var filebuf: [256]u8 = undefined;
@@ -939,14 +937,6 @@ pub fn D_DoomMain() noreturn {
     stdout.print("ST_Init: Init status bar.\n", .{}) catch unreachable;
     ST_Init();
 
-    // check for a driver that wants intermission stats
-    p = @intCast(M_CheckParm("-statcopy"));
-    if (p != 0 and p < myargc - 1) {
-        // for statistics driver
-        statcopy = @ptrFromInt(fmt.parseInt(usize, std.mem.span(myargv[p + 1]), 0) catch 0);
-        stdout.print("External statistics registered.\n", .{}) catch unreachable;
-    }
-
     // start the apropriate game based on parms
     p = @intCast(M_CheckParm("-record"));
 
@@ -976,7 +966,7 @@ pub fn D_DoomMain() noreturn {
     }
 
     if (g_game.gameaction != .LoadGame) {
-        if (autostart or c.netgame != 0) {
+        if (autostart or g_game.netgame != 0) {
             G_InitNew(startskill, startepisode, startmap);
         } else {
             D_StartTitle(); // start up intro loop

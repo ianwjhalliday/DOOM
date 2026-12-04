@@ -72,7 +72,7 @@ comptime {
     std.debug.assert(@sizeOf(Glow) == 48); // saved as raw bytes by p_saveg
 }
 
-fn T_FireFlicker(flick: *FireFlicker) callconv(.c) void {
+fn T_FireFlicker(flick: *FireFlicker) void {
     flick.count -= 1;
     if (flick.count != 0) return;
 
@@ -103,7 +103,7 @@ pub fn P_SpawnFireFlicker(sector: *c.sector_t) void {
     flick.count = 4;
 }
 
-pub fn T_LightFlash(flash: *LightFlash) callconv(.c) void {
+pub fn T_LightFlash(flash: *LightFlash) void {
     flash.count -= 1;
     if (flash.count != 0) return;
 
@@ -135,7 +135,7 @@ pub fn P_SpawnLightFlash(sector: *c.sector_t) void {
     flash.count = (P_Random() & flash.maxtime) + 1;
 }
 
-pub fn T_StrobeFlash(flash: *Strobe) callconv(.c) void {
+pub fn T_StrobeFlash(flash: *Strobe) void {
     flash.count -= 1;
     if (flash.count != 0) return;
 
@@ -210,7 +210,7 @@ pub fn EV_LightTurnOn(line: *c.line_t, brightness: c_int) void {
     };
 }
 
-pub fn T_Glow(g: *Glow) callconv(.c) void {
+pub fn T_Glow(g: *Glow) void {
     switch (g.direction) {
         .Down => {
             g.sector.lightlevel -= GLOWSPEED;

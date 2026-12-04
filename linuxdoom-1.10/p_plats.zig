@@ -65,7 +65,7 @@ fn setPlatStatus(plat: *Plat, count: c_int, status: PlatStatus, sfx: Sfx) void {
     s_sound.S_StartSound(@ptrCast(&plat.sector.soundorg), sfx);
 }
 
-pub fn T_PlatRaise(plat: *Plat) callconv(.c) void {
+pub fn T_PlatRaise(plat: *Plat) void {
     switch (plat.status) {
         .Up => {
             const res = T_MovePlane(plat.sector, plat.speed, plat.high, plat.crush, .Floor, .Up);

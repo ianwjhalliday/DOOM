@@ -1,4 +1,3 @@
-const c = @import("c");
 const std = @import("std");
 
 const doomdef = @import("doomdef.zig");

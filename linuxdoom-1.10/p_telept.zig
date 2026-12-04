@@ -9,7 +9,7 @@ const MObj = p_mobj.MObj;
 const MF_MISSILE = p_mobj.MF_MISSILE;
 const P_SpawnMobj = p_mobj.P_SpawnMobj;
 const p_setup = @import("p_setup.zig");
-pub const p_tick = @import("p_tick.zig");
+const p_tick = @import("p_tick.zig");
 
 
 //

@@ -12,7 +12,7 @@ const SHORT = m_swap.SHORT;
 const I_AllocLow = i_system.I_AllocLow;
 
 // Each screen is [SCREENWIDTH*SCREENHEIGHT]; 
-pub export var screens: [5][*]u8 = undefined;
+pub var screens: [5][*]u8 = undefined;
 
 pub var usegamma: c_int = undefined;
 
@@ -153,7 +153,7 @@ pub fn V_DrawPatchSigned(x: c_int, y: c_int, scrn: u32, patch: *c.patch_t) void 
     V_DrawPatch(@intCast(x), @intCast(y), scrn, patch);
 }
 
-pub export fn V_DrawPatch(_x: u32, _y: u32, scrn: u32, patch: *c.patch_t) void {
+pub fn V_DrawPatch(_x: u32, _y: u32, scrn: u32, patch: *c.patch_t) void {
     const y: u32 = @intCast(@as(i64, _y) - SHORT(patch.topoffset));
     const x: u32 = @intCast(@as(i64, _x) - SHORT(patch.leftoffset));
 
