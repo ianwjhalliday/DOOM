@@ -2,6 +2,7 @@ pub const c = @import("c");
 
 const std = @import("std");
 
+const am_map = @import("am_map.zig");
 const doomdef = @import("doomdef.zig");
 const SCREENWIDTH = doomdef.SCREENWIDTH;
 const m_swap = @import("m_swap.zig");
@@ -68,8 +69,6 @@ pub const HudIText = struct {
     on: *bool,
     laston: bool,       // last value of *->on;
 };
-
-extern var automapactive: c.boolean;    // in AM_map.c
 
 
 fn HUlib_clearTextLine(t: *HudTextLine) void {
@@ -142,7 +141,7 @@ pub fn HUlib_eraseTextLine(l: *HudTextLine) void {
     // and the text must either need updating or refreshing
     // (because of a recent change back from the automap)
 
-    if (automapactive == c.false and r_draw.viewwindowx != 0 and l.needsupdate != 0) {
+    if (!am_map.automapactive and r_draw.viewwindowx != 0 and l.needsupdate != 0) {
         const lh = SHORT(l.f[0].height) + 1;
         for (@intCast(l.y)..@intCast(l.y + lh)) |y| {
             const yoffset = y * SCREENWIDTH;

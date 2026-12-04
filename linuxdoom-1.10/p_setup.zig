@@ -59,16 +59,8 @@ const z_zone = @import("z_zone.zig");
 pub var vertexes: []c.vertex_t = undefined;
 pub var segs: []c.seg_t = undefined;
 pub var sectors: []c.sector_t = undefined;
-
-// TODO: Switch all zig uses to the slices
-
-pub export var subsectors: [*]c.subsector_t = undefined;
-pub var subsectors_slice: []c.subsector_t = undefined;
-
-pub export var numnodes: c_int = undefined;
-pub export var nodes: [*]c.node_t = undefined;
-pub var nodes_slice: []c.node_t = undefined;
-
+pub var subsectors: []c.subsector_t = undefined;
+pub var nodes: []c.node_t = undefined;
 pub var lines: []c.line_t = undefined;
 pub var sides: []c.side_t = undefined;
 
@@ -180,14 +172,13 @@ fn P_LoadSegs(lump: c_int) void {
 //
 fn P_LoadSubsectors(lump: c_int) void {
     const numsubsectors = W_LumpLength(lump) / @sizeOf(MapSubSector);
-    subsectors_slice = z_zone.alloc(c.subsector_t, numsubsectors, .Level, null);
-    @memset(subsectors_slice, std.mem.zeroes(c.subsector_t));
-    subsectors = subsectors_slice.ptr;
+    subsectors = z_zone.alloc(c.subsector_t, numsubsectors, .Level, null);
+    @memset(subsectors, std.mem.zeroes(c.subsector_t));
 
     const ms = W_CacheLumpNum([*]MapSubSector, lump, .Static);
     defer z_zone.Z_Free(ms);
 
-    for (subsectors_slice, 0..) |*ss, i| {
+    for (subsectors, 0..) |*ss, i| {
         ss.numlines = SHORT(ms[i].numsegs);
         ss.firstline = SHORT(ms[i].firstseg);
     }
@@ -223,15 +214,13 @@ fn P_LoadSectors(lump: c_int) void {
 // P_LoadNodes
 //
 fn P_LoadNodes(lump: c_int) void {
-    numnodes = @intCast(@divTrunc(W_LumpLength(lump), @sizeOf(MapNode)));
-
-    nodes_slice = z_zone.alloc(c.node_t, @intCast(numnodes), .Level, null);
-    nodes = nodes_slice.ptr;
+    const numnodes = W_LumpLength(lump) / @sizeOf(MapNode);
+    nodes = z_zone.alloc(c.node_t, numnodes, .Level, null);
 
     const mn = W_CacheLumpNum([*]MapNode, lump, .Static);
     defer z_zone.Z_Free(mn);
 
-    for (nodes_slice, 0..) |*no, i| {
+    for (nodes, 0..) |*no, i| {
         no.x = @as(fixed_t, SHORT(mn[i].x)) << FRACBITS;
         no.y = @as(fixed_t, SHORT(mn[i].y)) << FRACBITS;
         no.dx = @as(fixed_t, SHORT(mn[i].dx)) << FRACBITS;
@@ -409,7 +398,7 @@ fn P_LoadBlockMap(lump: c_int) void {
 //
 fn P_GroupLines() void {
     // look up sector number for each subsector
-    for (subsectors_slice) |*ss| {
+    for (subsectors) |*ss| {
         const seg = &segs[@intCast(ss.*.firstline)];
         ss.*.sector = seg.*.sidedef[0].sector;
     }

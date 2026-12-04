@@ -15,6 +15,7 @@ const MF_NOBLOCKMAP = p_mobj.MF_NOBLOCKMAP;
 const MF_NOSECTOR = p_mobj.MF_NOSECTOR;
 const MObj = p_mobj.MObj;
 const p_setup = @import("p_setup.zig");
+const r_main = @import("r_main.zig");
 
 /// Gives an estimation of distance (not exact)
 pub fn P_AproxDistance(dx: fixed_t, dy: fixed_t) fixed_t {
@@ -208,14 +209,14 @@ pub fn P_UnsetThingPosition(thing: *MObj) void {
 }
 
 /// Links a thing into both a block and a subsector based on it's x y.
-pub export fn P_SetThingPosition(thing: *MObj) void {
+pub fn P_SetThingPosition(thing: *MObj) void {
     // link into subsector
-    const ss = c.R_PointInSubsector(thing.x, thing.y);
+    const ss = r_main.R_PointInSubsector(thing.x, thing.y);
     thing.subsector = ss;
 
     if (thing.flags & MF_NOSECTOR == 0) {
         // invisible things don't go into the sector links
-        const sec = ss.*.sector;
+        const sec = ss.sector;
 
         thing.sprev = null;
         thing.snext = @ptrCast(sec.*.thinglist);
@@ -274,11 +275,11 @@ pub fn P_BlockLinesIterator(x: c_int, y: c_int, func: LineVisitor) bool {
     for (std.mem.span(list)) |linenum| {
         const ld = &p_setup.lines[@intCast(linenum)];
 
-        if (ld.validcount == c.validcount) {
+        if (ld.validcount == r_main.validcount) {
             continue; // line has already been checked
         }
 
-        ld.validcount = c.validcount;
+        ld.validcount = r_main.validcount;
 
         if (!func(ld)) {
             return false;
@@ -455,7 +456,7 @@ pub fn P_PathTraverse(_x1: fixed_t, _y1: fixed_t, _x2: fixed_t, _y2: fixed_t, fl
 
     earlyout = flags & c.PT_EARLYOUT != 0;
 
-    c.validcount += 1;
+    r_main.validcount += 1;
     intercept_n = 0;
 
     if (onBlockBoundary(x1, p_setup.bmaporgx)) {

@@ -2,10 +2,6 @@ const c = @import("c");
 
 const ST_Drawer = @import("st_stuff.zig").ST_Drawer;
 
-extern fn NetUpdate() void;
-
-extern fn G_Ticker() void;
-
 const std = @import("std");
 const fmt = std.fmt;
 const M_CheckParm = @import("m_argv.zig").M_CheckParm;
@@ -65,6 +61,8 @@ const p_setup = @import("p_setup.zig");
 const P_Init = p_setup.P_Init;
 
 const r_draw = @import("r_draw.zig");
+
+const r_main = @import("r_main.zig");
 
 const s_sound = @import("s_sound.zig");
 const S_Init = s_sound.S_Init;
@@ -179,10 +177,6 @@ pub fn D_ProcessEvents() void {
 
 // wipegamestate can be set to -1 to force a wipe on the next draw
 pub var wipegamestate: GameState = .DemoScreen;
-extern var setsizeneeded: c.boolean;
-extern var automapactive: c.boolean;
-extern fn R_ExecuteSetViewSize() void;
-extern fn R_RenderPlayerView(player: @TypeOf(&g_game.players[0])) void;
 
 fn D_Display() void {
     const S = struct {
@@ -199,8 +193,8 @@ fn D_Display() void {
     }
 
     // change the view size if needed
-    if (setsizeneeded != c.false) {
-        R_ExecuteSetViewSize();
+    if (r_main.setsizeneeded) {
+        r_main.R_ExecuteSetViewSize();
         S.oldgamestate = .ForceRedraw; // force background redraw
         S.borderdrawcount = 3;
     }
@@ -221,7 +215,7 @@ fn D_Display() void {
         .Level => blk: {
             if (g_game.gametic == 0)
                 break :blk;
-            if (automapactive != c.false) {
+            if (am_map.automapactive) {
                 AM_Drawer();
             }
             const redrawsbar =
@@ -245,8 +239,8 @@ fn D_Display() void {
     I_UpdateNoBlit();
 
     // draw the view directly
-    if (g_game.gamestate == .Level and automapactive == c.false and g_game.gametic != 0) {
-        R_RenderPlayerView(&g_game.players[g_game.displayplayer]);
+    if (g_game.gamestate == .Level and !am_map.automapactive and g_game.gametic != 0) {
+        r_main.R_RenderPlayerView(&g_game.players[g_game.displayplayer]);
     }
 
     if (g_game.gamestate == .Level and g_game.gametic != 0) {
@@ -265,7 +259,7 @@ fn D_Display() void {
     }
 
     // see if the border needs to be updated to the screen
-    if (g_game.gamestate == .Level and automapactive == c.false and r_draw.scaledviewwidth != 320) {
+    if (g_game.gamestate == .Level and !am_map.automapactive and r_draw.scaledviewwidth != 320) {
         if (m_menu.menuactive or S.menuactivestate or !S.viewactivestate) {
             S.borderdrawcount = 3;
         }
@@ -283,13 +277,13 @@ fn D_Display() void {
 
     // draw pause pic
     if (g_game.paused) {
-        const y = if (automapactive != c.false) 4 else r_draw.viewwindowy + 4;
+        const y = if (am_map.automapactive) 4 else r_draw.viewwindowy + 4;
         v_video.V_DrawPatchSigned(r_draw.viewwindowx + @divTrunc(r_draw.scaledviewwidth - 68, 2), y, 0, W_CacheLumpName(*c.patch_t, "M_PAUSE", .Cache));
     }
 
     // menus go directly to the screen
     M_Drawer(); // menu is drawn even on top of everything
-    NetUpdate(); // send out any new accumulation
+    d_net.NetUpdate(); // send out any new accumulation
 
     // normal update
     if (!dowipe) {
@@ -357,7 +351,7 @@ fn D_DoomLoop() noreturn {
                 D_DoAdvanceDemo();
             }
             M_Ticker();
-            G_Ticker();
+            g_game.G_Ticker();
             g_game.gametic += 1;
             d_net.maketic += 1;
         } else {
@@ -687,8 +681,6 @@ extern var forwardmove: [2]c_int;
 extern var sidemove: [2]c_int;
 extern var statcopy: *anyopaque;
 
-extern fn R_Init() void;
-
 pub fn toDoomBoolean(b: bool) c.boolean {
     return if (b) c.true else c.false;
 }
@@ -927,7 +919,7 @@ pub fn D_DoomMain() noreturn {
     M_Init();
 
     stdout.print("R_Init: Init DOOM refresh daemon - ", .{}) catch unreachable;
-    R_Init();
+    r_main.R_Init();
 
     stdout.print("\nP_Init: Init Playloop state.\n", .{}) catch unreachable;
     P_Init();

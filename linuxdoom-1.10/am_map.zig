@@ -218,7 +218,7 @@ const thintriangle_guy = blk: {
 var cheating: c_int = 0;
 var grid = false;
 
-pub export var automapactive: c.boolean = c.false;
+pub var automapactive = false;
 
 // location of window on screen
 var f_x: c_int = undefined;
@@ -441,7 +441,7 @@ fn AM_changeWindowLoc() void {
 //
 //
 fn AM_initVariables() void {
-    automapactive = c.true;
+    automapactive = true;
     fb = v_video.screens[0];
 
     f_oldloc.x = MAXINT;
@@ -534,7 +534,7 @@ pub export fn AM_Stop() void {
     const st_notify = Event{.type = .KeyUp, .data1 = AM_MSGEXITED, .data2 = undefined, .data3 = undefined };
 
     AM_unloadPics();
-    automapactive = c.false;
+    automapactive = false;
     _ = ST_Responder(&st_notify);
     stopped = true;
 }
@@ -592,7 +592,7 @@ pub fn AM_Responder(ev: *Event) bool {
 
     var rc = false;
 
-    if (automapactive == c.false) {
+    if (!automapactive) {
         if (ev.type == .KeyDown and ev.data1 == AM_STARTKEY) {
             AM_Start();
             g_game.viewactive = false;
@@ -783,9 +783,7 @@ fn AM_updateLightLev() void {
 // Updates on Game Tick
 //
 pub fn AM_Ticker() void {
-    if (automapactive == c.false) {
-        return;
-    }
+    if (!automapactive) return;
 
     amclock += 1;
 
@@ -1214,7 +1212,7 @@ fn AM_drawCrosshair(color: u8) void {
 }
 
 pub fn AM_Drawer() void {
-    if (automapactive == c.false) { return; }
+    if (!automapactive) return;
 
     AM_clearFB(BACKGROUND);
     if (grid) {

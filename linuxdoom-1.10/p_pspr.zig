@@ -29,6 +29,7 @@ const p_mobj = @import("p_mobj.zig");
 const MF_JUSTATTACKED = p_mobj.MF_JUSTATTACKED;
 const MObj = p_mobj.MObj;
 const p_tick = @import("p_tick.zig");
+const r_main = @import("r_main.zig");
 const s_sound = @import("s_sound.zig");
 
 // Frame flags:
@@ -282,7 +283,7 @@ pub export fn A_Punch(player: *Player, _: *PspDef) void {
     // turn to face target
     if (p_map.linetarget) |linetarget| {
         s_sound.S_StartSound(player.mo, .punch);
-        player.mo.?.angle = c.R_PointToAngle2(player.mo.?.x, player.mo.?.y, linetarget.x, linetarget.y);
+        player.mo.?.angle = r_main.R_PointToAngle2(player.mo.?.x, player.mo.?.y, linetarget.x, linetarget.y);
     }
 }
 
@@ -303,7 +304,7 @@ pub export fn A_Saw(player: *Player, _: *PspDef) void {
     s_sound.S_StartSound(player.mo, .sawhit);
 
     // turn to face target
-    const newangle = c.R_PointToAngle2(player.mo.?.x, player.mo.?.y, linetarget.x, linetarget.y);
+    const newangle = r_main.R_PointToAngle2(player.mo.?.x, player.mo.?.y, linetarget.x, linetarget.y);
     const delta = newangle -% player.mo.?.angle;
 
     if (delta > ANG180) {

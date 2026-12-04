@@ -58,6 +58,8 @@ const G_DeferedInitNew = g_game.G_DeferedInitNew;
 const p_inter = @import("p_inter.zig");
 const P_GivePower = p_inter.P_GivePower;
 
+const r_main = @import("r_main.zig");
+
 const v_video = @import("v_video.zig");
 const V_CopyRect = v_video.V_CopyRect;
 const V_DrawPatch = v_video.V_DrawPatch;
@@ -694,7 +696,7 @@ fn ST_updateFaceWidget() void {
                 st_facecount = ST_TURNCOUNT;
                 st_faceindex = ST_calcPainOffset() + ST_OUCHOFFSET;
             } else {
-                const badguyangle = c.R_PointToAngle2(
+                const badguyangle = r_main.R_PointToAngle2(
                     plyr.mo.?.x,
                     plyr.mo.?.y,
                     plyr.attacker.?.x,
@@ -934,7 +936,7 @@ fn ST_diffDraw() void {
 }
 
 pub fn ST_Drawer(fullscreen: bool, refresh: bool) void {
-    st_statusbaron = !fullscreen or c.automapactive != c.false;
+    st_statusbaron = !fullscreen or am_map.automapactive;
     st_firsttime = st_firsttime or refresh;
 
     // Do red-/gold-shifts from damage/items

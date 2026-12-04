@@ -7,23 +7,12 @@ pub fn build(b: *std.Build) void {
     const c_files = [_][]const u8{
         "tsf.c",
         "i_sound_device.c",
-        "r_main.c",
     };
 
-    // Zig passes only clang's default warnings, so ask for more.
-    //
-    // Debug builds run the C files under UBSan, minus two checks that the
-    // remaining r_*.c code trips on purpose:
-    //   shift:     fixed-point math left-shifts negative values
-    //   bounds:    r_main.c's R_ScaleFromGlobalAngle computes its angles in
-    //              signed int, so a wrapped angle indexes finesine below 0
-    // Drop each once the code relying on it is converted.
-    //
-    // -fwrapv makes signed overflow wrap, as the original DOS compiler did.
-    // The renderer's fixed-point math depends on it (r_segs.c's texture
-    // offsets overflow on some walls), and UBSan doesn't report defined
-    // behaviour.
-    const cflags = [_][]const u8{ "-Wall", "-fwrapv", "-fno-sanitize=shift,bounds" };
+    // Only third-party audio C remains: the miniaudio shim and TinySoundFont.
+    // Zig passes clang only its default warnings, so ask for more. Debug builds
+    // also run them under UBSan, Zig's default for C.
+    const cflags = [_][]const u8{ "-Wall" };
 
     // C headers are translated to Zig modules by the build, which the Zig
     // files @import. (This replaces @cImport, removed in Zig 0.17.)

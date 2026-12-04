@@ -22,17 +22,14 @@ pub const SLOPERANGE = 2048;
 pub const SLOPEBITS = 11;
 pub const DBITS = FRACBITS - SLOPEBITS;
 
-// TODO: Once r_main is converted to zig we can update SlopeDiv to take fixed_t:
-//   /// Takes fixed_t because R_PointToAngle passes coordinates, but divides as
-//   /// unsigned like vanilla, which implicitly converted them to unsigned.
-//   pub fn SlopeDiv(num_s: fixed_t, den_s: fixed_t) u32 {
-//       const num: u32 = @bitCast(num_s);
-//       const den: u32 = @bitCast(den_s);
+/// Takes fixed_t because R_PointToAngle passes coordinates, but divides as
+/// unsigned like vanilla, which implicitly converted them to unsigned.
+pub fn SlopeDiv(num_s: fixed_t, den_s: fixed_t) u32 {
+    const num: u32 = @bitCast(num_s);
+    const den: u32 = @bitCast(den_s);
 
-pub export fn SlopeDiv(num: c_uint, den: c_uint) c_int {
     if (den < 512) return SLOPERANGE;
-    const ans = (num << 3) / (den >> 8);
-    return if (ans <= SLOPERANGE) @intCast(ans) else SLOPERANGE;
+    return @min((num << 3) / (den >> 8), SLOPERANGE);
 }
 
 // The DOS build's tables.c laid finetangent out directly before finesine,
@@ -52,7 +49,7 @@ pub fn vanillaFineTangent(i: usize) fixed_t {
     return if (i < half) finetangent[i] else finesine[i - half];
 }
 
-pub export const finetangent: [FINEANGLES / 2]fixed_t = .{
+pub const finetangent: [FINEANGLES / 2]fixed_t = .{
     -170910304,-56965752,-34178904,-24413316,-18988036,-15535599,-13145455,-11392683,
     -10052327,-8994149,-8137527,-7429880,-6835455,-6329090,-5892567,-5512368,
     -5178251,-4882318,-4618375,-4381502,-4167737,-3973855,-3797206,-3635590,
@@ -567,7 +564,7 @@ pub export const finetangent: [FINEANGLES / 2]fixed_t = .{
     11392683,13145455,15535599,18988036,24413316,34178904,56965752,170910304,
 };
 
-pub export const finesine: [5 * FINEANGLES / 4]fixed_t = .{
+pub const finesine: [5 * FINEANGLES / 4]fixed_t = .{
     25,75,125,175,226,276,326,376,
     427,477,527,578,628,678,728,779,
     829,879,929,980,1030,1080,1130,1181,
@@ -1853,17 +1850,8 @@ pub export const finesine: [5 * FINEANGLES / 4]fixed_t = .{
 /// Cosine is sine shifted a quarter turn.
 pub const finecosine = finesine[FINEANGLES / 4 ..];
 
-/// The C renderer declares finecosine as a fixed_t*, so export a pointer
-/// under that name. Zig callers use the bounds-checked finecosine above.
-/// This can be removed when the render code that uses it is converted to
-/// zig.
-const finecosine_c: [*]const fixed_t = finecosine;
-comptime {
-    @export(&finecosine_c, .{ .name = "finecosine" });
-}
-
 // The +1 size is to handle the case when x==y without additional checking.
-pub export const tantoangle: [SLOPERANGE + 1]angle_t = .{
+pub const tantoangle: [SLOPERANGE + 1]angle_t = .{
     0,333772,667544,1001315,1335086,1668857,2002626,2336395,
     2670163,3003929,3337694,3671457,4005219,4338979,4672736,5006492,
     5340245,5673995,6007743,6341488,6675230,7008968,7342704,7676435,

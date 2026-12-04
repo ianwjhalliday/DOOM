@@ -4,6 +4,7 @@ const std = @import("std");
 const fmt = std.fmt;
 const mem = std.mem;
 
+const am_map = @import("am_map.zig");
 const d_main = @import("d_main.zig");
 const D_StartTitle = d_main.D_StartTitle;
 const doomdef = @import("doomdef.zig");
@@ -28,6 +29,7 @@ const I_SetPalette = i_video.I_SetPalette;
 const M_CheckParm = @import("m_argv.zig").M_CheckParm;
 const m_swap = @import("m_swap.zig");
 const SHORT = m_swap.SHORT;
+const r_main = @import("r_main.zig");
 const s_sound = @import("s_sound.zig");
 const S_SetMusicVolume = s_sound.S_SetMusicVolume;
 const S_SetSfxVolume = s_sound.S_SetSfxVolume;
@@ -997,17 +999,15 @@ fn M_ChangeDetail(choice: c_int) void {
     _ = choice;
     detailLevel = 1 - detailLevel;
 
-    // FIXME - does not work. Remove anyway?
-    const stderr = i_system.stderr();
-    stderr.print("M_ChangeDetail: low detail mode n.a.\n", .{}) catch {};
+    // BUG: FIXME - does not work. Remove anyway? Low detail mode is bugged in
+    // linuxdoom and needs repair.
+    r_main.R_SetViewSize(screenblocks, detailLevel);
 
-    // R_SetViewSize (screenblocks, detailLevel);
-    //
-    // if (!detailLevel) {
-    //     g_game.players[g_game.consoleplayer].message = c.DETAILHI;
-    // } else {
-    //     g_game.players[g_game.consoleplayer].message = c.DETAILLO;
-    // }
+    if (detailLevel == 0) {
+        g_game.players[g_game.consoleplayer].message = d_strings.text.DETAILHI;
+    } else {
+        g_game.players[g_game.consoleplayer].message = d_strings.text.DETAILLO;
+    }
 }
 
 
@@ -1031,7 +1031,7 @@ fn M_SizeDisplay(choice: c_int) void {
     }
 
 
-    c.R_SetViewSize(screenblocks, detailLevel);
+    r_main.R_SetViewSize(screenblocks, detailLevel);
 }
 
 
@@ -1311,7 +1311,7 @@ pub fn M_Responder(ev: *Event) bool {
     // F-Keys
     if (!menuactive) switch (ch) {
       doomdef.KEY_MINUS => {         // Screen size down
-        if (c.automapactive != c.false or hu_stuff.chat_on) {
+        if (am_map.automapactive or hu_stuff.chat_on) {
             return false;
         }
         M_SizeDisplay(0);
@@ -1320,7 +1320,7 @@ pub fn M_Responder(ev: *Event) bool {
       },
 
       doomdef.KEY_EQUALS => {        // Screen size up
-        if (c.automapactive != c.false or hu_stuff.chat_on) {
+        if (am_map.automapactive or hu_stuff.chat_on) {
             return false;
         }
         M_SizeDisplay(1);

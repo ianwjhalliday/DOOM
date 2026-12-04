@@ -24,6 +24,8 @@ const M_Random = @import("m_random.zig").M_Random;
 const p_mobj = @import("p_mobj.zig");
 const MObj = p_mobj.MObj;
 
+const r_main = @import("r_main.zig");
+
 const sounds = @import("sounds.zig");
 const SfxInfo = sounds.SfxInfo;
 const MusicInfo = sounds.MusicInfo;
@@ -441,7 +443,7 @@ fn S_AdjustSoundParams(listener: *MObj, source: *MObj, vol: *c_int, sep: *c_int,
     }
 
     // angle of source to listener
-    var angle = c.R_PointToAngle2(listener.x,
+    var angle = r_main.R_PointToAngle2(listener.x,
                             listener.y,
                             source.x,
                             source.y);

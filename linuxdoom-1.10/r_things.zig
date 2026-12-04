@@ -28,6 +28,12 @@ const FF_FRAMEMASK = p_pspr.FF_FRAMEMASK;
 const FF_FULLBRIGHT = p_pspr.FF_FULLBRIGHT;
 const r_data = @import("r_data.zig");
 const r_draw = @import("r_draw.zig");
+const r_main = @import("r_main.zig");
+const Colormap = r_main.Colormap;
+const LIGHTLEVELS = r_main.LIGHTLEVELS;
+const LIGHTSCALESHIFT = r_main.LIGHTSCALESHIFT;
+const LIGHTSEGSHIFT = r_main.LIGHTSEGSHIFT;
+const MAXLIGHTSCALE = r_main.MAXLIGHTSCALE;
 const r_segs = @import("r_segs.zig");
 const w_wad = @import("w_wad.zig");
 const z_zone = @import("z_zone.zig");
@@ -35,14 +41,14 @@ const z_zone = @import("z_zone.zig");
 /// angle_t's top 3 bits pick one of a sprite's 8 rotations.
 const ANGLETOROTATIONSHIFT = 29;
 
-pub export var pspritescale: fixed_t = 0;
-pub export var pspriteiscale: fixed_t = 0;
+pub var pspritescale: fixed_t = 0;
+pub var pspriteiscale: fixed_t = 0;
 
-var spritelights: *const [c.MAXLIGHTSCALE][*c]u8 = undefined;
+var spritelights: *const [MAXLIGHTSCALE]*const Colormap = undefined;
 
 /// Clip rows that never hide anything from the top (the row above the screen).
 pub const negonearray: [doomdef.SCREENWIDTH]c_short = @splat(-1);
-pub export var screenheightarray: [doomdef.SCREENWIDTH]c_short = @splat(0);
+pub var screenheightarray: [doomdef.SCREENWIDTH]c_short = @splat(0);
 
 // variables used to look up and range check thing_t sprites patches
 pub var sprites: []SpriteDef = undefined;
@@ -210,7 +216,7 @@ const VisSprite = struct {
     patch: c_int,
 
     // for color translation, shadow draw, and maxbright
-    colormap: ?[*]u8,
+    colormap: ?*const Colormap,
 
     mobjflags: c_int,
 };
@@ -224,7 +230,7 @@ pub fn R_InitSprites(namelist: []const [:0]const u8) void {
     R_InitSpriteDefs(namelist);
 }
 
-pub export fn R_ClearSprites() void {
+pub fn R_ClearSprites() void {
     vissprite_count = 0;
 }
 
@@ -255,7 +261,7 @@ pub fn R_DrawMaskedColumn(column: [*]const u8, ceilingclip: c_short, floorclip: 
             r_draw.dc_source = post + 3; // the post's pixels
             r_draw.dc_texturemid = basetexturemid -% (@as(c_int, topdelta) << FRACBITS);
 
-            c.colfunc.?();
+            r_main.colfunc();
         }
 
         post += @as(usize, length) + 4;
@@ -274,21 +280,21 @@ fn R_DrawVisSprite(
     if (vis.colormap) |cm| {
         r_draw.dc_colormap = cm;
         if (vis.mobjflags & MF_TRANSLATION != 0) {
-            c.colfunc = &r_draw.R_DrawTranslatedColumn;
+            r_main.colfunc = r_draw.R_DrawTranslatedColumn;
             // The translation bits pick a table: 1 gray, 2 brown, 3 red.
             const table: usize = @intCast((vis.mobjflags & MF_TRANSLATION) >> MF_TRANSSHIFT);
             r_draw.dc_translation = &r_draw.translation_tables[table - 1];
         }
     } else {
         // no colormap means shadow draw
-        c.colfunc = c.fuzzcolfunc;
+        r_main.colfunc = r_main.fuzzcolfunc;
     }
 
-    r_draw.dc_iscale = FixedAbs(vis.xiscale) >> @intCast(c.detailshift);
+    r_draw.dc_iscale = FixedAbs(vis.xiscale) >> r_main.detailshift;
     r_draw.dc_texturemid = vis.texturemid;
 
     spryscale = vis.scale;
-    sprtopscreen = c.centeryfrac -% FixedMul(r_draw.dc_texturemid, spryscale);
+    sprtopscreen = r_main.centeryfrac -% FixedMul(r_draw.dc_texturemid, spryscale);
 
     var frac = vis.startfrac;
     for (@intCast(vis.x1)..@intCast(vis.x2 + 1)) |x| {
@@ -299,27 +305,27 @@ fn R_DrawVisSprite(
         frac +%= vis.xiscale;
     }
 
-    c.colfunc = c.basecolfunc;
+    r_main.colfunc = r_main.basecolfunc;
 }
 
 const MINZ = FRACUNIT * 4;
 
 fn R_ProjectSprite(thing: *MObj) void {
     // transform the origin point
-    const tr_x = thing.x -% c.viewx;
-    const tr_y = thing.y -% c.viewy;
+    const tr_x = thing.x -% r_main.viewx;
+    const tr_y = thing.y -% r_main.viewy;
 
-    const gxtz = FixedMul(tr_x, c.viewcos);
-    const gytz = -%FixedMul(tr_y, c.viewsin);
+    const gxtz = FixedMul(tr_x, r_main.viewcos);
+    const gytz = -%FixedMul(tr_y, r_main.viewsin);
     const tz = gxtz -% gytz;
 
     // thing is behind view plane?
     if (tz < MINZ) return;
 
-    const xscale = FixedDiv(c.projection, tz);
+    const xscale = FixedDiv(r_main.projection, tz);
 
-    const gxtx = -%FixedMul(tr_x, c.viewsin);
-    const gytx = FixedMul(tr_y, c.viewcos);
+    const gxtx = -%FixedMul(tr_x, r_main.viewsin);
+    const gytx = FixedMul(tr_y, r_main.viewcos);
     var tx = -%(gytx +% gxtx);
 
     // too far off to the side?
@@ -334,7 +340,7 @@ fn R_ProjectSprite(thing: *MObj) void {
     // bits of the angle.
     const rot: usize =
         if (sprframe.rotate)
-            (c.R_PointToAngle(thing.x, thing.y) -% thing.angle +% ANG180 +% ANG45 / 2) >> ANGLETOROTATIONSHIFT
+            (r_main.R_PointToAngle(thing.x, thing.y) -% thing.angle +% ANG180 +% ANG45 / 2) >> ANGLETOROTATIONSHIFT
         else
             0;
 
@@ -344,13 +350,13 @@ fn R_ProjectSprite(thing: *MObj) void {
 
     // calculate edges of the shape
     tx -%= patch.left_offset;
-    const x1 = (c.centerxfrac +% FixedMul(tx, xscale)) >> FRACBITS;
+    const x1 = (r_main.centerxfrac +% FixedMul(tx, xscale)) >> FRACBITS;
 
     // off the right side?
     if (x1 > r_draw.viewwidth) return;
 
     tx +%= patch.width;
-    const x2 = ((c.centerxfrac +% FixedMul(tx, xscale)) >> FRACBITS) - 1;
+    const x2 = ((r_main.centerxfrac +% FixedMul(tx, xscale)) >> FRACBITS) - 1;
 
     // off the left side?
     if (x2 < 0) return;
@@ -360,12 +366,12 @@ fn R_ProjectSprite(thing: *MObj) void {
     // store information in a VisSprite
     const vis = R_NewVisSprite();
     vis.mobjflags = thing.flags;
-    vis.scale = xscale << @intCast(c.detailshift);
+    vis.scale = xscale << r_main.detailshift;
     vis.gx = thing.x;
     vis.gy = thing.y;
     vis.gz = thing.z;
     vis.gzt = thing.z +% patch.top_offset;
-    vis.texturemid = vis.gzt -% c.viewz;
+    vis.texturemid = vis.gzt -% r_main.viewz;
     vis.x1 = @max(x1, 0);
     vis.x2 = @min(x2, r_draw.viewwidth - 1);
     vis.startfrac = if (flip) patch.width - 1 else 0;
@@ -377,26 +383,26 @@ fn R_ProjectSprite(thing: *MObj) void {
     // diminished lighting based on xscale.
     vis.colormap = if (thing.flags & MF_SHADOW != 0)
         null
-    else if (c.fixedcolormap != null)
-        c.fixedcolormap
+    else if (r_main.fixedcolormap != null)
+        r_main.fixedcolormap
     else if (thing.frame & FF_FULLBRIGHT != 0)
-        r_data.colormaps
+        &r_data.colormaps[0]
     else
-        spritelights[@intCast(@min(xscale >> @intCast(c.LIGHTSCALESHIFT - c.detailshift), c.MAXLIGHTSCALE - 1))];
+        spritelights[@intCast(@min(xscale >> (LIGHTSCALESHIFT - @as(u5, r_main.detailshift)), MAXLIGHTSCALE - 1))];
 }
 
 pub fn R_AddSprites(sec: *c.sector_t) void {
     // BSP is traversed by subsector. A sector might have been split into
     // several subsectors during BSP building. Thus we check whether its
     // already added.
-    if (sec.validcount == c.validcount) return;
+    if (sec.validcount == r_main.validcount) return;
 
     // Well, now it will be done.
-    sec.validcount = c.validcount;
+    sec.validcount = r_main.validcount;
 
-    const lightnum = (sec.lightlevel >> c.LIGHTSEGSHIFT) + c.extralight;
-    const index: usize = @intCast(std.math.clamp(lightnum, 0, c.LIGHTLEVELS - 1));
-    spritelights = &c.scalelight[index];
+    const lightnum = (sec.lightlevel >> LIGHTSEGSHIFT) + r_main.extralight;
+    const index: usize = @intCast(std.math.clamp(lightnum, 0, LIGHTLEVELS - 1));
+    spritelights = &r_main.scalelight[index];
 
     // Handle all things in sector.
     var thing = sec.thinglist;
@@ -419,27 +425,26 @@ fn R_DrawPSprite(psp: *p_pspr.PspDef) void {
     var tx = psp.sx -% doomdef.SCREENWIDTH / 2 * FRACUNIT;
 
     tx -%= patch.left_offset;
-    const x1 = (c.centerxfrac +% FixedMul(tx, pspritescale)) >> FRACBITS;
+    const x1 = (r_main.centerxfrac +% FixedMul(tx, pspritescale)) >> FRACBITS;
 
     // off the right side
     if (x1 > r_draw.viewwidth) return;
 
     tx +%= patch.width;
-    const x2 = ((c.centerxfrac +% FixedMul(tx, pspritescale)) >> FRACBITS) - 1;
+    const x2 = ((r_main.centerxfrac +% FixedMul(tx, pspritescale)) >> FRACBITS) - 1;
 
     // off the left side
     if (x2 < 0) return;
 
-    const view_player: *Player = @ptrCast(c.viewplayer);
-    const colormap: ?[*]u8 =
-        if (view_player.powerShows(.Invisibility))
+    const colormap: ?*const Colormap =
+        if (r_main.viewplayer.powerShows(.Invisibility))
             null
-        else if (c.fixedcolormap != null)
-            c.fixedcolormap
+        else if (r_main.fixedcolormap != null)
+            r_main.fixedcolormap
         else if (psp.state.?.frame & FF_FULLBRIGHT != 0)
-            r_data.colormaps
+            &r_data.colormaps[0]
         else
-            spritelights[c.MAXLIGHTSCALE - 1];
+            spritelights[MAXLIGHTSCALE - 1];
 
     // store information in a VisSprite
     var vis = VisSprite{
@@ -447,7 +452,7 @@ fn R_DrawPSprite(psp: *p_pspr.PspDef) void {
         .texturemid = (BASEYCENTER << FRACBITS) + FRACUNIT / 2 -% (psp.sy -% patch.top_offset),
         .x1 = @max(x1, 0),
         .x2 = @min(x2, r_draw.viewwidth - 1),
-        .scale = pspritescale << @intCast(c.detailshift),
+        .scale = pspritescale << r_main.detailshift,
         .xiscale = if (flip) -pspriteiscale else pspriteiscale,
         .startfrac = if (flip) patch.width - 1 else 0,
         .patch = @intCast(lump),
@@ -460,15 +465,13 @@ fn R_DrawPSprite(psp: *p_pspr.PspDef) void {
 }
 
 fn R_DrawPlayerSprites() void {
-    const view_player: *Player = @ptrCast(c.viewplayer);
-
     // get light level
-    const lightnum = (view_player.mo.?.subsector.sector.*.lightlevel >> c.LIGHTSEGSHIFT) + c.extralight;
-    const index: usize = @intCast(std.math.clamp(lightnum, 0, c.LIGHTLEVELS - 1));
-    spritelights = &c.scalelight[index];
+    const lightnum = (r_main.viewplayer.mo.?.subsector.sector.*.lightlevel >> LIGHTSEGSHIFT) + r_main.extralight;
+    const index: usize = @intCast(std.math.clamp(lightnum, 0, LIGHTLEVELS - 1));
+    spritelights = &r_main.scalelight[index];
 
     // add all active psprites
-    for (&view_player.psprites) |*psp| if (psp.state != null) {
+    for (&r_main.viewplayer.psprites) |*psp| if (psp.state != null) {
         R_DrawPSprite(psp);
     };
 }
@@ -510,7 +513,8 @@ fn R_DrawSprite(spr: *VisSprite) void {
         const scale = @max(ds.scale1, ds.scale2);
 
         if (scale < spr.scale or
-            (lowscale < spr.scale and c.R_PointOnSegSide(spr.gx, spr.gy, ds.curline) == 0))
+            (lowscale < spr.scale and
+                r_main.R_PointOnSegSide(spr.gx, spr.gy, ds.curline) == 0))
         {
             // masked mid texture?
             if (ds.maskedtexturecol != null) {
@@ -541,7 +545,7 @@ fn R_DrawSprite(spr: *VisSprite) void {
     R_DrawVisSprite(spr, &cliptop, &clipbot);
 }
 
-pub export fn R_DrawMasked() void {
+pub fn R_DrawMasked() void {
     // draw all vissprites back to front
     R_SortVisSprites();
     for (vissprites[0..vissprite_count]) |*spr| {
@@ -558,7 +562,7 @@ pub export fn R_DrawMasked() void {
 
     // draw the psprites on top of everything (but only on main screen if
     // using three screen mode)
-    if (c.viewangleoffset == 0) {
+    if (r_main.viewangleoffset == 0) {
         R_DrawPlayerSprites();
     }
 }

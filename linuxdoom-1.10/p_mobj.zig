@@ -44,6 +44,7 @@ const p_tick = @import("p_tick.zig");
 const P_AddThinker = p_tick.P_AddThinker;
 const P_RemoveThinker = p_tick.P_RemoveThinker;
 const Thinker = p_tick.Thinker;
+const r_main = @import("r_main.zig");
 const r_sky = @import("r_sky.zig");
 const s_sound = @import("s_sound.zig");
 const S_StartSound = s_sound.S_StartSound;
@@ -607,9 +608,9 @@ fn P_NightmareRespawn(mobj: *MObj) void {
     S_StartSound(mo, .telept);
 
     // spawn a teleport fog at the new spot
-    const ss = c.R_PointInSubsector(x, y);
+    const ss = r_main.R_PointInSubsector(x, y);
 
-    mo = P_SpawnMobj(x, y, ss[0].sector[0].floorheight, .TFOG);
+    mo = P_SpawnMobj(x, y, ss.sector[0].floorheight, .TFOG);
 
     S_StartSound(mo, .telept);
 
@@ -814,8 +815,8 @@ pub fn P_RespawnSpecials() void {
     const y = @as(fixed_t, mthing.y) << FRACBITS;
 
     // spawn a teleport fog at the new spot
-    const ss = c.R_PointInSubsector(x, y);
-    var mo = P_SpawnMobj(x, y, ss[0].sector[0].floorheight, .IFOG);
+    const ss = r_main.R_PointInSubsector(x, y);
+    var mo = P_SpawnMobj(x, y, ss.sector[0].floorheight, .IFOG);
     S_StartSound(mo, .itmbk);
 
     // find which type to spawn
@@ -1075,7 +1076,7 @@ pub fn P_SpawnMissile(source: *MObj, dest: *MObj, motype: MObjType) *MObj {
     }
 
     th.target = source;     // where it came from
-    var an = c.R_PointToAngle2(source.x, source.y, dest.x, dest.y);
+    var an = r_main.R_PointToAngle2(source.x, source.y, dest.x, dest.y);
 
     // fuzzy player
     if (dest.flags & MF_SHADOW != 0) {

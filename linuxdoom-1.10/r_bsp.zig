@@ -15,6 +15,7 @@ const m_fixed = @import("m_fixed.zig");
 const fixed_t = m_fixed.fixed_t;
 const p_setup = @import("p_setup.zig");
 const r_draw = @import("r_draw.zig");
+const r_main = @import("r_main.zig");
 const r_plane = @import("r_plane.zig");
 const r_segs = @import("r_segs.zig");
 const Wall = r_segs.Wall;
@@ -30,7 +31,7 @@ const MAXSEGS = doomdef.SCREENWIDTH / 2 + 2;
 var solidsegs_buf: [MAXSEGS]ClipRange = undefined;
 var solidsegs: std.ArrayList(ClipRange) = .initBuffer(&solidsegs_buf);
 
-pub export fn R_ClearClipSegs() void {
+pub fn R_ClearClipSegs() void {
     solidsegs.clearRetainingCapacity();
     solidsegs.appendSliceAssumeCapacity(&.{
         .{ .first = -0x7fffffff, .last = -1 },
@@ -98,33 +99,33 @@ fn R_ClipPassWallSegment(wall: Wall, first: c_int, last: c_int) void {
 /// the right end, span apart. Clips to the field of view, and returns the
 /// first and last column, or null when none are on screen.
 fn screenColumns(angle1: angle_t, angle2: angle_t, span: angle_t) ?struct { c_int, c_int } {
-    var left = angle1 -% c.viewangle;
-    var right = angle2 -% c.viewangle;
-    const fov = 2 *% c.clipangle;
+    var left = angle1 -% r_main.viewangle;
+    var right = angle2 -% r_main.viewangle;
+    const fov = 2 *% r_main.clipangle;
 
     // Each test is false when the end lies within the view. Otherwise the
     // excess over fov is how far the end lies past that edge.
-    const past_left = c.clipangle +% left;
+    const past_left = r_main.clipangle +% left;
     if (past_left > fov) {
         if (past_left -% fov >= span) return null; // entirely off the left edge
-        left = c.clipangle;
+        left = r_main.clipangle;
     }
-    const past_right = c.clipangle -% right;
+    const past_right = r_main.clipangle -% right;
     if (past_right > fov) {
         if (past_right -% fov >= span) return null; // entirely off the right edge
-        right = -%c.clipangle;
+        right = -%r_main.clipangle;
     }
 
-    const x1 = c.viewangletox[(left +% ANG90) >> ANGLETOFINESHIFT];
-    const x2 = c.viewangletox[(right +% ANG90) >> ANGLETOFINESHIFT];
+    const x1 = r_main.viewangletox[(left +% ANG90) >> ANGLETOFINESHIFT];
+    const x2 = r_main.viewangletox[(right +% ANG90) >> ANGLETOFINESHIFT];
     if (x1 == x2) return null; // doesn't cross a pixel column
     return .{ x1, x2 - 1 };
 }
 
 /// Clips the given segment and adds any visible pieces to the line list.
 fn R_AddLine(line: *c.seg_t, front: *c.sector_t) void {
-    const angle1 = c.R_PointToAngle(line.v1.*.x, line.v1.*.y);
-    const angle2 = c.R_PointToAngle(line.v2.*.x, line.v2.*.y);
+    const angle1 = r_main.R_PointToAngle(line.v1.*.x, line.v1.*.y);
+    const angle2 = r_main.R_PointToAngle(line.v2.*.x, line.v2.*.y);
 
     // Back side, facing away from the viewer?
     const span = angle1 -% angle2;
@@ -180,16 +181,16 @@ fn cornerPoint(box: *const BBox, corner: Corner) struct { fixed_t, fixed_t } {
 /// when it's outside the view or behind solid walls already drawn.
 fn R_CheckBBox(bspcoord: *const [4]fixed_t) bool {
     const box = BBox.fromArray(bspcoord);
-    const row: usize = if (c.viewy >= box.top) 0 else if (c.viewy > box.bottom) 1 else 2;
-    const column: usize = if (c.viewx <= box.left) 0 else if (c.viewx < box.right) 1 else 2;
+    const row: usize = if (r_main.viewy >= box.top) 0 else if (r_main.viewy > box.bottom) 1 else 2;
+    const column: usize = if (r_main.viewx <= box.left) 0 else if (r_main.viewx < box.right) 1 else 2;
 
     // Inside the box, so part of it is always visible.
     const corners = silhouette_corners[row][column] orelse return true;
     const x1, const y1 = cornerPoint(box, corners[0]);
     const x2, const y2 = cornerPoint(box, corners[1]);
 
-    const angle1 = c.R_PointToAngle(x1, y1);
-    const angle2 = c.R_PointToAngle(x2, y2);
+    const angle1 = r_main.R_PointToAngle(x1, y1);
+    const angle2 = r_main.R_PointToAngle(x2, y2);
     const span = angle1 -% angle2;
 
     // The viewer is on the line through one of the box's sides, so the box
@@ -203,22 +204,20 @@ fn R_CheckBBox(bspcoord: *const [4]fixed_t) bool {
 /// Adds one BSP leaf, a convex subsector, to the frame: picks visplanes for
 /// its floor and ceiling, queues its sprites, and clips its segs against
 /// the walls already drawn. The BSP walk visits subsectors front to back.
-fn R_Subsector(num: c_int) void {
-    c.sscount += 1;
-
-    const sub = &p_setup.subsectors_slice[@intCast(num)];
+pub fn R_Subsector(num: u16) void {
+    const sub = &p_setup.subsectors[num];
     const front: *c.sector_t = sub.sector;
 
     // A floor is only visible from above, a ceiling from below. Sky ceilings
     // get a visplane anyway, so the sky fills in above lowered walls.
     r_plane.floorplane =
-        if (front.floorheight < c.viewz)
+        if (front.floorheight < r_main.viewz)
             r_plane.R_FindPlane(front.floorheight, front.floorpic, front.lightlevel)
         else
             null;
 
     r_plane.ceilingplane =
-        if (front.ceilingheight > c.viewz or front.ceilingpic == r_sky.skyflatnum)
+        if (front.ceilingheight > r_main.viewz or front.ceilingpic == r_sky.skyflatnum)
             r_plane.R_FindPlane(front.ceilingheight, front.ceilingpic, front.lightlevel)
         else
             null;
@@ -233,15 +232,14 @@ fn R_Subsector(num: c_int) void {
 /// Renders BSP subtree bspnum front to back: at each node, the half the
 /// viewer is in first, then the far half only if its bounding box might
 /// still show past the walls already drawn.
-pub export fn R_RenderBSPNode(bspnum: c_int) void {
+pub fn R_RenderBSPNode(bspnum: u16) void {
     if (bspnum & NF_SUBSECTOR != 0) {
-        // A map with a single subsector has no nodes, so its root is -1.
-        R_Subsector(if (bspnum == -1) 0 else bspnum & ~NF_SUBSECTOR);
+        R_Subsector(bspnum & ~NF_SUBSECTOR);
         return;
     }
 
-    const node = &p_setup.nodes_slice[@intCast(bspnum)];
-    const near: usize = @intCast(c.R_PointOnSide(c.viewx, c.viewy, node));
+    const node = &p_setup.nodes[bspnum];
+    const near = r_main.R_PointOnSide(r_main.viewx, r_main.viewy, node);
     const far = near ^ 1;
 
     R_RenderBSPNode(node.children[near]);

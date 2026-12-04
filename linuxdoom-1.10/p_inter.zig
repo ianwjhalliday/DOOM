@@ -46,6 +46,7 @@ const P_RemoveMobj = p_mobj.P_RemoveMobj;
 const P_SetMobjState = p_mobj.P_SetMobjState;
 const P_SpawnMobj = p_mobj.P_SpawnMobj;
 const p_pspr = @import("p_pspr.zig");
+const r_main = @import("r_main.zig");
 const sounds = @import("sounds.zig");
 const Sfx = sounds.Sfx;
 const s_sound = @import("s_sound.zig");
@@ -695,8 +696,7 @@ fn P_KillMobj(source: ?*MObj, target: *MObj) void {
         target.player.?.playerstate = .Dead;
         p_pspr.P_DropWeapon(target.player.?);
 
-        if (target.player == &g_game.players[g_game.consoleplayer]
-            and c.automapactive != c.false) {
+        if (target.player == &g_game.players[g_game.consoleplayer] and am_map.automapactive) {
             // don't die in auto map,
             // switch view prior to dying
             AM_Stop();
@@ -772,7 +772,7 @@ pub export fn P_DamageMobj(target: *MObj, inflictor: ?*MObj, source: ?*MObj, _da
         and (source == null
             or source.?.player == null
             or source.?.player.?.readyweapon != .Chainsaw)) {
-        var ang = c.R_PointToAngle2(
+        var ang = r_main.R_PointToAngle2(
             inflictor.?.x,
             inflictor.?.y,
             target.x,

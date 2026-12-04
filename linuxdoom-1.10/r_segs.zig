@@ -17,6 +17,12 @@ const FRACBITS = m_fixed.FRACBITS;
 const r_bsp = @import("r_bsp.zig");
 const r_data = @import("r_data.zig");
 const r_draw = @import("r_draw.zig");
+const r_main = @import("r_main.zig");
+const Colormap = r_main.Colormap;
+const LIGHTLEVELS = r_main.LIGHTLEVELS;
+const LIGHTSEGSHIFT = r_main.LIGHTSEGSHIFT;
+const LIGHTSCALESHIFT = r_main.LIGHTSCALESHIFT;
+const MAXLIGHTSCALE = r_main.MAXLIGHTSCALE;
 const r_plane = @import("r_plane.zig");
 const r_sky = @import("r_sky.zig");
 const r_things = @import("r_things.zig");
@@ -36,13 +42,10 @@ var toptexture: ?c_int = null;
 var bottomtexture: ?c_int = null;
 var midtexture: ?c_int = null;
 
-pub export var rw_normalangle: angle_t = 0;
-
 var rw_x: c_int = 0;
 var rw_stopx: c_int = 0;
 var rw_centerangle: angle_t = 0;
 var rw_offset: fixed_t = 0;
-pub export var rw_distance: fixed_t = 0;
 var rw_scale: fixed_t = 0;
 var rw_scalestep: fixed_t = 0;
 var rw_midtexturemid: fixed_t = 0;
@@ -64,8 +67,6 @@ var topstep: fixed_t = 0;
 
 var bottomfrac: fixed_t = 0;
 var bottomstep: fixed_t = 0;
-
-pub export var walllights: *const [c.MAXLIGHTSCALE][*c]u8 = undefined;
 
 var maskedtexturecol: []c_short = undefined;
 
@@ -108,17 +109,17 @@ pub fn drawSegs() []DrawSeg {
     return drawsegs[0..drawsegs_count];
 }
 
-pub export fn R_ClearDrawSegs() void {
+pub fn R_ClearDrawSegs() void {
     drawsegs_count = 0;
 }
 
 /// The light row for a wall: the sector's light, a step darker for walls
 /// running east-west and a step lighter for walls running north-south,
 /// giving the map faked contrast.
-fn wallLights(line: *const c.seg_t, sector: *const c.sector_t) *const [c.MAXLIGHTSCALE][*c]u8 {
-    const lightnum = (sector.lightlevel >> c.LIGHTSEGSHIFT) + c.extralight;
+fn wallLights(line: *const c.seg_t, sector: *const c.sector_t) *const [MAXLIGHTSCALE]*const Colormap {
+    const lightnum = (sector.lightlevel >> LIGHTSEGSHIFT) + r_main.extralight;
     const adjust: c_int = if (line.v1.*.y == line.v2.*.y) -1 else if (line.v1.*.x == line.v2.*.x) 1 else 0;
-    return &c.scalelight[@intCast(std.math.clamp(lightnum + adjust, 0, c.LIGHTLEVELS - 1))];
+    return &r_main.scalelight[@intCast(std.math.clamp(lightnum + adjust, 0, LIGHTLEVELS - 1))];
 }
 
 pub fn R_RenderMaskedSegRange(ds: *DrawSeg, x1: c_int, x2: c_int) void {
@@ -136,14 +137,14 @@ pub fn R_RenderMaskedSegRange(ds: *DrawSeg, x1: c_int, x2: c_int) void {
     // find positioning
     const texturemid = if (line.linedef.*.flags & ML_DONTPEGBOTTOM != 0)
         // bottom of the texture at the higher floor
-        @max(front.floorheight, back.floorheight) +% r_data.texture_heights[texnum] -% c.viewz
+        @max(front.floorheight, back.floorheight) +% r_data.texture_heights[texnum] -% r_main.viewz
     else
         // top of the texture at the lower ceiling
-        @min(front.ceilingheight, back.ceilingheight) -% c.viewz;
+        @min(front.ceilingheight, back.ceilingheight) -% r_main.viewz;
     r_draw.dc_texturemid = texturemid +% sidedef.rowoffset;
 
-    if (c.fixedcolormap != null) {
-        r_draw.dc_colormap = c.fixedcolormap;
+    if (r_main.fixedcolormap) |cm| {
+        r_draw.dc_colormap = cm;
     }
 
     // draw the columns
@@ -153,12 +154,12 @@ pub fn R_RenderMaskedSegRange(ds: *DrawSeg, x1: c_int, x2: c_int) void {
 
         // calculate lighting
         if (texturecols[i] != DRAWN_COLUMN) {
-            if (c.fixedcolormap == null) {
-                const index: usize = @intCast(@min(r_things.spryscale >> c.LIGHTSCALESHIFT, c.MAXLIGHTSCALE - 1));
+            if (r_main.fixedcolormap == null) {
+                const index: usize = @intCast(@min(r_things.spryscale >> LIGHTSCALESHIFT, MAXLIGHTSCALE - 1));
                 r_draw.dc_colormap = lights[index];
             }
 
-            r_things.sprtopscreen = c.centeryfrac -% FixedMul(r_draw.dc_texturemid, r_things.spryscale);
+            r_things.sprtopscreen = r_main.centeryfrac -% FixedMul(r_draw.dc_texturemid, r_things.spryscale);
             r_draw.dc_iscale = @bitCast(0xffffffff / @as(u32, @bitCast(r_things.spryscale)));
 
             // draw the texture
@@ -180,12 +181,12 @@ fn drawTier(yl: c_int, yh: c_int, texturemid: fixed_t, texture: c_int, textureco
     r_draw.dc_yh = yh;
     r_draw.dc_texturemid = texturemid;
     r_draw.dc_source = r_data.R_GetColumn(@intCast(texture), texturecolumn);
-    c.colfunc.?();
+    r_main.colfunc();
 }
 
 /// Draws zero, one, or two textures (and possibly a masked texture) for
 /// walls. Can draw or mark the starting pixel of floor and ceiling textures.
-fn R_RenderSegLoop() void {
+fn R_RenderSegLoop(distance: fixed_t) void {
     const first_x: usize = @intCast(rw_x);
     for (@intCast(rw_x)..@intCast(rw_stopx)) |x| {
         // mark floor / ceiling areas
@@ -216,11 +217,11 @@ fn R_RenderSegLoop() void {
         // texturecolumn and lighting are independent of wall tiers
         if (segtextured) {
             // calculate texture offset
-            const angle = (rw_centerangle +% c.xtoviewangle[x]) >> ANGLETOFINESHIFT;
-            texturecolumn = (rw_offset -% FixedMul(m_angle.vanillaFineTangent(angle), rw_distance)) >> FRACBITS;
+            const angle = (rw_centerangle +% r_main.xtoviewangle[x]) >> ANGLETOFINESHIFT;
+            texturecolumn = (rw_offset -% FixedMul(m_angle.vanillaFineTangent(angle), distance)) >> FRACBITS;
 
             // calculate lighting
-            r_draw.dc_colormap = walllights[@intCast(@min(rw_scale >> c.LIGHTSCALESHIFT, c.MAXLIGHTSCALE - 1))];
+            r_draw.dc_colormap = r_main.walllights[@intCast(@min(rw_scale >> LIGHTSCALESHIFT, MAXLIGHTSCALE - 1))];
 
             r_draw.dc_x = @intCast(x);
             r_draw.dc_iscale = @bitCast(0xffffffff / @as(u32, @bitCast(rw_scale)));
@@ -305,14 +306,14 @@ pub fn R_StoreWallRange(wall: Wall, start: c_int, stop: c_int) void {
     // mark the segment as visible for auto map
     linedef.flags |= ML_MAPPED;
 
-    // calculate rw_distance for scale calculation
-    rw_normalangle = line.angle +% ANG90;
+    // calculate distance for scale calculation
+    const normalangle = line.angle +% ANG90;
     // The angle between the wall's normal and the direction from the viewer to
     // the seg's first vertex, folded into 0..90 degrees.
-    const v1_angle = @min(@abs(@as(i32, @bitCast(rw_normalangle -% wall.angle1))), ANG90);
-    const hyp = c.R_PointToDist(line.v1.*.x, line.v1.*.y);
+    const v1_angle = @min(@abs(@as(i32, @bitCast(normalangle -% wall.angle1))), ANG90);
+    const hyp = r_main.R_PointToDist(line.v1.*.x, line.v1.*.y);
     // The viewer's perpendicular distance to the wall's line.
-    rw_distance = FixedMul(hyp, m_angle.finesine[(ANG90 - v1_angle) >> ANGLETOFINESHIFT]);
+    const distance = FixedMul(hyp, m_angle.finesine[(ANG90 - v1_angle) >> ANGLETOFINESHIFT]);
 
     const seg = &drawsegs[drawsegs_count];
     drawsegs_count += 1;
@@ -324,11 +325,11 @@ pub fn R_StoreWallRange(wall: Wall, start: c_int, stop: c_int) void {
     rw_stopx = stop + 1;
 
     // calculate scale at both ends and step
-    rw_scale = c.R_ScaleFromGlobalAngle(c.viewangle +% c.xtoviewangle[@intCast(start)]);
+    rw_scale = r_main.R_ScaleFromGlobalAngle(r_main.viewangle +% r_main.xtoviewangle[@intCast(start)], normalangle, distance);
     seg.scale1 = rw_scale;
 
     if (stop > start) {
-        seg.scale2 = c.R_ScaleFromGlobalAngle(c.viewangle +% c.xtoviewangle[@intCast(stop)]);
+        seg.scale2 = r_main.R_ScaleFromGlobalAngle(r_main.viewangle +% r_main.xtoviewangle[@intCast(stop)], normalangle, distance);
         rw_scalestep = @divTrunc(seg.scale2 -% rw_scale, stop - start);
         seg.scalestep = rw_scalestep;
     } else {
@@ -343,8 +344,8 @@ pub fn R_StoreWallRange(wall: Wall, start: c_int, stop: c_int) void {
 
     // calculate texture boundaries and decide if floor / ceiling marks are
     // needed
-    worldtop = front.ceilingheight -% c.viewz;
-    worldbottom = front.floorheight -% c.viewz;
+    worldtop = front.ceilingheight -% r_main.viewz;
+    worldbottom = front.floorheight -% r_main.viewz;
 
     midtexture = null;
     toptexture = null;
@@ -366,7 +367,7 @@ pub fn R_StoreWallRange(wall: Wall, start: c_int, stop: c_int) void {
         seg.bottom_silhouette =
             if (front.floorheight > back.floorheight)
                 front.floorheight
-            else if (back.floorheight > c.viewz)
+            else if (back.floorheight > r_main.viewz)
                 SIL_ALWAYS_BOTTOM
             else
                 null;
@@ -374,7 +375,7 @@ pub fn R_StoreWallRange(wall: Wall, start: c_int, stop: c_int) void {
         seg.top_silhouette =
             if (front.ceilingheight < back.ceilingheight)
                 front.ceilingheight
-            else if (back.ceilingheight < c.viewz)
+            else if (back.ceilingheight < r_main.viewz)
                 SIL_ALWAYS_TOP
             else
                 null;
@@ -389,8 +390,8 @@ pub fn R_StoreWallRange(wall: Wall, start: c_int, stop: c_int) void {
             seg.top_silhouette = SIL_ALWAYS_TOP;
         }
 
-        worldhigh = back.ceilingheight -% c.viewz;
-        worldlow = back.floorheight -% c.viewz;
+        worldhigh = back.ceilingheight -% r_main.viewz;
+        worldlow = back.floorheight -% r_main.viewz;
 
         // hack to allow height changes in outdoor areas
         if (front.ceilingpic == r_sky.skyflatnum and back.ceilingpic == r_sky.skyflatnum) {
@@ -412,7 +413,7 @@ pub fn R_StoreWallRange(wall: Wall, start: c_int, stop: c_int) void {
             } else {
                 const vtop = back.ceilingheight +% r_data.texture_heights[@intCast(sidedef.toptexture)];
                 // bottom of texture
-                rw_toptexturemid = vtop -% c.viewz;
+                rw_toptexturemid = vtop -% r_main.viewz;
             }
         }
 
@@ -449,7 +450,7 @@ pub fn R_StoreWallRange(wall: Wall, start: c_int, stop: c_int) void {
         if (linedef.flags & ML_DONTPEGBOTTOM != 0) {
             const vtop = front.floorheight +% r_data.texture_heights[@intCast(sidedef.midtexture)];
             // bottom of texture at bottom
-            rw_midtexturemid = vtop -% c.viewz;
+            rw_midtexturemid = vtop -% r_main.viewz;
         } else {
             // top of texture at top
             rw_midtexturemid = worldtop;
@@ -469,19 +470,19 @@ pub fn R_StoreWallRange(wall: Wall, start: c_int, stop: c_int) void {
         // How far along the wall the first vertex is from the foot of that
         // perpendicular, for texture alignment.
         rw_offset = FixedMul(hyp, m_angle.finesine[v1_angle >> ANGLETOFINESHIFT]);
-        if (rw_normalangle -% wall.angle1 < ANG180) rw_offset = -%rw_offset;
+        if (normalangle -% wall.angle1 < ANG180) rw_offset = -%rw_offset;
 
         rw_offset +%= sidedef.textureoffset +% line.offset;
-        rw_centerangle = ANG90 +% c.viewangle -% rw_normalangle;
+        rw_centerangle = ANG90 +% r_main.viewangle -% normalangle;
 
-        if (c.fixedcolormap == null) {
-            walllights = wallLights(line, front);
+        if (r_main.fixedcolormap == null) {
+            r_main.walllights = wallLights(line, front);
         }
     }
 
     // If a floor / ceiling plane is on the wrong side of the view plane, it
     // is definitely invisible and doesn't need to be marked.
-    if (front.floorheight >= c.viewz) {
+    if (front.floorheight >= r_main.viewz) {
         // above view plane
         markfloor = false;
     }
@@ -489,7 +490,7 @@ pub fn R_StoreWallRange(wall: Wall, start: c_int, stop: c_int) void {
     // Note: sky ceilings stay marked below eye level so the sky fills in above
     // lowered walls. Sky floors, "pits", do not have this property on raised
     // walls.
-    if (front.ceilingheight <= c.viewz and
+    if (front.ceilingheight <= r_main.viewz and
         front.ceilingpic != r_sky.skyflatnum)
     {
         // below view plane
@@ -501,22 +502,22 @@ pub fn R_StoreWallRange(wall: Wall, start: c_int, stop: c_int) void {
     worldbottom >>= HEIGHTSHIFT;
 
     topstep = -%FixedMul(rw_scalestep, worldtop);
-    topfrac = (c.centeryfrac >> HEIGHTSHIFT) -% FixedMul(worldtop, rw_scale);
+    topfrac = (r_main.centeryfrac >> HEIGHTSHIFT) -% FixedMul(worldtop, rw_scale);
 
     bottomstep = -%FixedMul(rw_scalestep, worldbottom);
-    bottomfrac = (c.centeryfrac >> HEIGHTSHIFT) -% FixedMul(worldbottom, rw_scale);
+    bottomfrac = (r_main.centeryfrac >> HEIGHTSHIFT) -% FixedMul(worldbottom, rw_scale);
 
     if (back_sector != null) {
         worldhigh >>= HEIGHTSHIFT;
         worldlow >>= HEIGHTSHIFT;
 
         if (worldhigh < worldtop) {
-            pixhigh = (c.centeryfrac >> HEIGHTSHIFT) -% FixedMul(worldhigh, rw_scale);
+            pixhigh = (r_main.centeryfrac >> HEIGHTSHIFT) -% FixedMul(worldhigh, rw_scale);
             pixhighstep = -%FixedMul(rw_scalestep, worldhigh);
         }
 
         if (worldlow > worldbottom) {
-            pixlow = (c.centeryfrac >> HEIGHTSHIFT) -% FixedMul(worldlow, rw_scale);
+            pixlow = (r_main.centeryfrac >> HEIGHTSHIFT) -% FixedMul(worldlow, rw_scale);
             pixlowstep = -%FixedMul(rw_scalestep, worldlow);
         }
     }
@@ -530,7 +531,7 @@ pub fn R_StoreWallRange(wall: Wall, start: c_int, stop: c_int) void {
         r_plane.floorplane = r_plane.R_CheckPlane(r_plane.floorplane.?, rw_x, rw_stopx - 1);
     }
 
-    R_RenderSegLoop();
+    R_RenderSegLoop(distance);
 
     // save sprite clipping info
     if ((seg.top_silhouette != null or maskedtexture) and seg.sprtopclip == null) {

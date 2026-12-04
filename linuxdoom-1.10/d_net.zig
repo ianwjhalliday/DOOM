@@ -456,7 +456,7 @@ fn GetPackets() void {
 //
 var gametime: c_int = undefined;
 
-pub export fn NetUpdate() void {
+pub fn NetUpdate() void {
     // check time
     const nowtime = @divTrunc(I_GetTime(), ticdup);
     var newtics = nowtime - gametime;
@@ -634,8 +634,6 @@ fn D_ArbitrateNetStart() void {
 // D_CheckNetGame
 // Works out player numbers among the net participants
 //
-extern var viewangleoffset: c_int;
-
 pub fn D_CheckNetGame() void {
     for (0..MAXNETNODES) |i| {
         nodeingame[i] = false;

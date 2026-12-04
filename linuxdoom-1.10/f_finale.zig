@@ -2,6 +2,7 @@ const c = @import("c");
 
 const std = @import("std");
 
+const am_map = @import("am_map.zig");
 const doomdef = @import("doomdef.zig");
 const doomstat = @import("doomstat.zig");
 const d_info = @import("d_info.zig");
@@ -33,8 +34,6 @@ const W_CacheLumpNameFmt = w_wad.W_CacheLumpNameFmt;
 const W_CacheLumpNum = w_wad.W_CacheLumpNum;
 const Z_Tag = @import("z_zone.zig").Z_Tag;
 
-extern var automapactive: c.boolean;    // in AM_map.c
-
 const patch_t = v_video.c.patch_t;
 
 // Stage of animation:
@@ -56,7 +55,7 @@ pub fn F_StartFinale() void {
     g_game.gameaction = .Nothing;
     g_game.gamestate = .Finale;
     g_game.viewactive = false;
-    automapactive = c.false;
+    am_map.automapactive = false;
 
     // Okay - IWAD dependend stuff.
     // This has been changed severly, and

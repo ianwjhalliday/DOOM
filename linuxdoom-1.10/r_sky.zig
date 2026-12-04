@@ -21,6 +21,6 @@ pub var skytexturemid: fixed_t = undefined;
 // R_InitSkyMap
 // Called whenever the view size changes.
 //
-pub export fn R_InitSkyMap() void {
+pub fn R_InitSkyMap() void {
     skytexturemid = 100 * FRACUNIT;
 }

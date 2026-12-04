@@ -1,6 +1,7 @@
 const c = @import("c");
 
 const doomdata = @import("doomdata.zig");
+const NF_SUBSECTOR = doomdata.NF_SUBSECTOR;
 const m_fixed = @import("m_fixed.zig");
 const FRACBITS = m_fixed.FRACBITS;
 const FixedDiv = m_fixed.FixedDiv;
@@ -9,6 +10,7 @@ const p_maputil = @import("p_maputil.zig");
 const p_mobj = @import("p_mobj.zig");
 const MObj = p_mobj.MObj;
 const p_setup = @import("p_setup.zig");
+const r_main = @import("r_main.zig");
 
 var sightzstart: fixed_t = 0; // eye z of looker
 pub var topslope: fixed_t = 0;
@@ -74,11 +76,11 @@ fn P_CrossSubsector(num: usize) bool {
         const line = seg.linedef;
 
         // already checked other side?
-        if (line.*.validcount == c.validcount) {
+        if (line.*.validcount == r_main.validcount) {
             continue;
         }
 
-        line.*.validcount = c.validcount;
+        line.*.validcount = r_main.validcount;
 
         const v1 = line.*.v1.*;
         const v2 = line.*.v2.*;
@@ -154,15 +156,12 @@ fn P_CrossSubsector(num: usize) bool {
 }
 
 /// Returns true if strace crosses the given node successfully.
-fn P_CrossBSPNode(bspnum: c_int) bool {
-    if (bspnum & c.NF_SUBSECTOR != 0) {
-        return if (bspnum == -1)
-            P_CrossSubsector(0)
-        else
-            P_CrossSubsector(@intCast(bspnum & ~c.NF_SUBSECTOR));
+fn P_CrossBSPNode(bspnum: u16) bool {
+    if (bspnum & NF_SUBSECTOR != 0) {
+        return P_CrossSubsector(bspnum & ~NF_SUBSECTOR);
     }
 
-    const bsp = &p_setup.nodes[@intCast(bspnum)];
+    const bsp = &p_setup.nodes[bspnum];
 
     // decide which side the start point is on
     const dl: c.divline_t = .{ .x = bsp.x, .y = bsp.y, .dx = bsp.dx, .dy = bsp.dy };
@@ -206,7 +205,7 @@ pub fn P_CheckSight(t1: *MObj, t2: *MObj) bool {
 
     // An unobstructed LOS is possible. Now look from eyes of t1 to any part
     // of t2.
-    c.validcount += 1;
+    r_main.validcount += 1;
 
     sightzstart = t1.z +% t1.height -% (t1.height >> 2);
     topslope = t2.z +% t2.height -% sightzstart;
@@ -220,5 +219,5 @@ pub fn P_CheckSight(t1: *MObj, t2: *MObj) bool {
     strace.dy = t2.y -% t1.y;
 
     // the head node is the last node output
-    return P_CrossBSPNode(p_setup.numnodes - 1);
+    return P_CrossBSPNode(r_main.R_RootBSPNodeNum());
 }

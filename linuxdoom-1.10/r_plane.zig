@@ -15,6 +15,12 @@ const FixedDiv = m_fixed.FixedDiv;
 const FixedMul = m_fixed.FixedMul;
 const r_data = @import("r_data.zig");
 const r_draw = @import("r_draw.zig");
+const r_main = @import("r_main.zig");
+const Colormap = r_main.Colormap;
+const LIGHTLEVELS = r_main.LIGHTLEVELS;
+const LIGHTSEGSHIFT = r_main.LIGHTSEGSHIFT;
+const LIGHTZSHIFT = r_main.LIGHTZSHIFT;
+const MAXLIGHTZ = r_main.MAXLIGHTZ;
 const r_sky = @import("r_sky.zig");
 const r_things = @import("r_things.zig");
 const ANGLETOSKYSHIFT = r_sky.ANGLETOSKYSHIFT;
@@ -52,11 +58,11 @@ pub var ceilingclip: [doomdef.SCREENWIDTH]c_short = @splat(0);
 var spanstart: [doomdef.SCREENHEIGHT]c_int = @splat(0);
 
 // texture mapping
-var planezlight: *const [c.MAXLIGHTZ][*c]u8 = undefined;
+var planezlight: *const [MAXLIGHTZ]*const Colormap = undefined;
 var planeheight: fixed_t = 0;
 
-pub export var yslope: [doomdef.SCREENHEIGHT]fixed_t = @splat(0);
-pub export var distscale: [doomdef.SCREENWIDTH]fixed_t = @splat(0);
+pub var yslope: [doomdef.SCREENHEIGHT]fixed_t = @splat(0);
+pub var distscale: [doomdef.SCREENWIDTH]fixed_t = @splat(0);
 var basexscale: fixed_t = 0;
 var baseyscale: fixed_t = 0;
 
@@ -87,17 +93,17 @@ fn R_MapPlane(y: c_int, x1: c_int, x2: c_int) void {
     r_draw.ds_ystep = cachedystep[uy];
 
     const length = FixedMul(distance, distscale[ux1]);
-    const angle = (c.viewangle +% c.xtoviewangle[ux1]) >> ANGLETOFINESHIFT;
-    r_draw.ds_xfrac = c.viewx +% FixedMul(m_angle.finecosine[angle], length);
-    r_draw.ds_yfrac = -%c.viewy -% FixedMul(m_angle.finesine[angle], length);
+    const angle = (r_main.viewangle +% r_main.xtoviewangle[ux1]) >> ANGLETOFINESHIFT;
+    r_draw.ds_xfrac = r_main.viewx +% FixedMul(m_angle.finecosine[angle], length);
+    r_draw.ds_yfrac = -%r_main.viewy -% FixedMul(m_angle.finesine[angle], length);
 
-    if (c.fixedcolormap) |map| {
-        r_draw.ds_colormap = map;
+    if (r_main.fixedcolormap) |cm| {
+        r_draw.ds_colormap = cm;
     } else {
         // BUG: distance wraps negative for planes far above or below the view
         // on rows near the horizon. Vanilla's unsigned index clamps those to
         // the darkest light.
-        const index = @min(@as(u32, @bitCast(distance >> c.LIGHTZSHIFT)), c.MAXLIGHTZ - 1);
+        const index = @min(@as(u32, @bitCast(distance >> LIGHTZSHIFT)), MAXLIGHTZ - 1);
         r_draw.ds_colormap = planezlight[index];
     }
 
@@ -105,10 +111,10 @@ fn R_MapPlane(y: c_int, x1: c_int, x2: c_int) void {
     r_draw.ds_x1 = x1;
     r_draw.ds_x2 = x2;
 
-    c.spanfunc.?();
+    r_main.spanfunc();
 }
 
-pub export fn R_ClearPlanes() void {
+pub fn R_ClearPlanes() void {
     // opening / clipping determination
     const width: usize = @intCast(r_draw.viewwidth);
     @memset(floorclip[0..width], @intCast(r_draw.viewheight));
@@ -119,10 +125,10 @@ pub export fn R_ClearPlanes() void {
 
     cachedheight = @splat(0);
 
-    const angle = (c.viewangle -% ANG90) >> ANGLETOFINESHIFT;
+    const angle = (r_main.viewangle -% ANG90) >> ANGLETOFINESHIFT;
 
-    basexscale = FixedDiv(m_angle.finecosine[angle], c.centerxfrac);
-    baseyscale = -%FixedDiv(m_angle.finesine[angle], c.centerxfrac);
+    basexscale = FixedDiv(m_angle.finecosine[angle], r_main.centerxfrac);
+    baseyscale = -%FixedDiv(m_angle.finesine[angle], r_main.centerxfrac);
 }
 
 pub fn R_FindPlane(height: fixed_t, picnum: c_int, lightlevel: c_int) *VisPlane {
@@ -205,7 +211,7 @@ fn R_MakeSpans(x: c_int, prev_top: c_int, prev_bottom: c_int, top: c_int, bottom
     while (b2 > b1 and b2 >= t2) : (b2 -= 1) spanstart[@intCast(b2)] = x;
 }
 
-pub export fn R_DrawPlanes() void {
+pub fn R_DrawPlanes() void {
     for (visplanes[0..visplane_count]) |*pl| {
         if (pl.minx > pl.maxx) continue;
 
@@ -213,8 +219,8 @@ pub export fn R_DrawPlanes() void {
         if (pl.picnum == r_sky.skyflatnum) {
             // Sky is always drawn full bright, using colormaps[0].
             // Due to this, sky is not affected by INVUL inverse mapping.
-            r_draw.dc_iscale = r_things.pspriteiscale >> @intCast(c.detailshift);
-            r_draw.dc_colormap = r_data.colormaps;
+            r_draw.dc_iscale = r_things.pspriteiscale >> r_main.detailshift;
+            r_draw.dc_colormap = &r_data.colormaps[0];
             r_draw.dc_texturemid = r_sky.skytexturemid;
 
             for (@intCast(pl.minx)..@intCast(pl.maxx + 1)) |x| {
@@ -222,10 +228,10 @@ pub export fn R_DrawPlanes() void {
                 r_draw.dc_yh = pl.bottom[x];
 
                 if (r_draw.dc_yl <= r_draw.dc_yh) {
-                    const angle = (c.viewangle +% c.xtoviewangle[x]) >> ANGLETOSKYSHIFT;
+                    const angle = (r_main.viewangle +% r_main.xtoviewangle[x]) >> ANGLETOSKYSHIFT;
                     r_draw.dc_x = @intCast(x);
                     r_draw.dc_source = r_data.R_GetColumn(@intCast(r_sky.skytexture), @intCast(angle));
-                    c.colfunc.?();
+                    r_main.colfunc();
                 }
             }
 
@@ -236,10 +242,10 @@ pub export fn R_DrawPlanes() void {
         const lump = r_data.firstflat + r_data.flat_translations[@intCast(pl.picnum)];
         r_draw.ds_source = w_wad.W_CacheLumpNum([*]u8, lump, .Static);
 
-        planeheight = FixedAbs(pl.height -% c.viewz);
-        const light: usize = @intCast(std.math.clamp((pl.lightlevel >> c.LIGHTSEGSHIFT) + c.extralight, 0, c.LIGHTLEVELS - 1));
+        planeheight = FixedAbs(pl.height -% r_main.viewz);
+        const light: usize = @intCast(std.math.clamp((pl.lightlevel >> LIGHTSEGSHIFT) + r_main.extralight, 0, LIGHTLEVELS - 1));
 
-        planezlight = &c.zlight[light];
+        planezlight = &r_main.zlight[light];
 
         // An empty column: no rows (top > bottom). Passed for the columns either
         // side of the plane, so spans open at minx and all close after maxx.

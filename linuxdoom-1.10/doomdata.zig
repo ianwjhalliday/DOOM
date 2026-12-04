@@ -130,8 +130,8 @@ pub const MapSeg = extern struct {
 
 // BSP node structure.
 
-// Indicate a leaf.
-pub const NF_SUBSECTOR: c_int = 0x8000;
+/// Set in a BSP child number when the child is a subsector, not a node.
+pub const NF_SUBSECTOR: u16 = 0x8000;
 
 pub const MapNode = extern struct {
     // Partition line from (x,y) to x+dx,y+dy)

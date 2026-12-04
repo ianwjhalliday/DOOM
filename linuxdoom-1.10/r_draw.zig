@@ -6,6 +6,8 @@ const m_fixed = @import("m_fixed.zig");
 const fixed_t = m_fixed.fixed_t;
 const FRACBITS = m_fixed.FRACBITS;
 const r_data = @import("r_data.zig");
+const r_main = @import("r_main.zig");
+const Colormap = r_main.Colormap;
 const v_video = @import("v_video.zig");
 const w_wad = @import("w_wad.zig");
 const z_zone = @import("z_zone.zig");
@@ -16,9 +18,9 @@ const MAXHEIGHT = 832;
 /// status bar height at bottom of screen
 const SBARHEIGHT = 32;
 
-pub export var viewwidth: c_int = 0;
-pub export var scaledviewwidth: c_int = 0;
-pub export var viewheight: c_int = 0;
+pub var viewwidth: c_int = 0;
+pub var scaledviewwidth: c_int = 0;
+pub var viewheight: c_int = 0;
 pub var viewwindowx: c_int = 0;
 pub var viewwindowy: c_int = 0;
 pub var ylookup: [MAXHEIGHT][*]u8 = undefined;
@@ -28,7 +30,7 @@ pub var translation_tables: [3][256]u8 = undefined;
 pub var dc_translation: *const [256]u8 = undefined;
 
 // R_DrawColumn parameters
-pub var dc_colormap: [*]u8 = undefined;
+pub var dc_colormap: *const Colormap = undefined;
 pub var dc_x: c_int = 0;
 pub var dc_yl: c_int = 0;
 pub var dc_yh: c_int = 0;
@@ -43,7 +45,7 @@ pub var ds_y: c_int = 0;
 pub var ds_x1: c_int = 0;
 pub var ds_x2: c_int = 0;
 
-pub var ds_colormap: [*]u8 = undefined;
+pub var ds_colormap: *const Colormap = undefined;
 
 pub var ds_xfrac: fixed_t = 0;
 pub var ds_yfrac: fixed_t = 0;
@@ -81,14 +83,14 @@ var fuzzpos: usize = 0;
 /// style restrictions on the view orientation, will always have constant z
 /// depth. Thus a special case loop for very fast rendering can be used. It has
 /// also been used with Wolfenstein 3D.
-pub export fn R_DrawColumn() void {
+pub fn R_DrawColumn() void {
     // Zero length, column does not exceed a pixel.
     if (dc_yh - dc_yl < 0) return;
 
     var dest = ylookup[@intCast(dc_yl)] + columnofs[@intCast(dc_x)];
 
     const fracstep = dc_iscale;
-    var frac = dc_texturemid +% (dc_yl - c.centery) *% fracstep;
+    var frac = dc_texturemid +% (dc_yl - r_main.centery) *% fracstep;
 
     for (0..@intCast(dc_yh - dc_yl + 1)) |_| {
         // The texture row, wrapping every 128 rows: textures repeat vertically at
@@ -103,7 +105,7 @@ pub export fn R_DrawColumn() void {
 
 /// Low detail R_DrawColumn: dc_x counts half-resolution columns, so each row
 /// is drawn into the two screen pixels the column covers.
-pub export fn R_DrawColumnLow() void {
+pub fn R_DrawColumnLow() void {
     // Zero length.
     if (dc_yh - dc_yl < 0) return;
 
@@ -114,7 +116,7 @@ pub export fn R_DrawColumnLow() void {
     var dest2 = ylookup[@intCast(dc_yl)] + columnofs[@intCast(dc_x + 1)];
 
     const fracstep = dc_iscale;
-    var frac = dc_texturemid +% (dc_yl - c.centery) *% fracstep;
+    var frac = dc_texturemid +% (dc_yl - r_main.centery) *% fracstep;
 
     for (0..@intCast(dc_yh - dc_yl + 1)) |_| {
         // Hack. Does not work correctly.
@@ -131,7 +133,7 @@ pub export fn R_DrawColumnLow() void {
 
 /// Creates a fuzzy image by copying the pixel above or below each one,
 /// darkened. Used for spectres and invisible players (SHADOW).
-pub export fn R_DrawFuzzColumn() void {
+pub fn R_DrawFuzzColumn() void {
     // Adjust borders. Low and high.
     if (dc_yl == 0) dc_yl = 1;
     if (dc_yh == viewheight - 1) dc_yh = viewheight - 2;
@@ -145,11 +147,9 @@ pub export fn R_DrawFuzzColumn() void {
     for (0..@intCast(dc_yh - dc_yl + 1)) |_| {
         // Copy the pixel one row above or below, darkened through colormap 6.
         const neighbor = if (fuzzoffset[fuzzpos] > 0) dest + FUZZOFF else dest - FUZZOFF;
-        dest[0] = r_data.colormaps[6 * 256 + @as(usize, neighbor[0])];
+        dest[0] = r_data.colormaps[6][neighbor[0]];
 
-        fuzzpos += 1;
-        if (fuzzpos == FUZZTABLE) fuzzpos = 0;
-
+        fuzzpos = (fuzzpos + 1) % FUZZTABLE;
         dest += doomdef.SCREENWIDTH;
     }
 }
@@ -158,12 +158,12 @@ pub export fn R_DrawFuzzColumn() void {
 /// Could be used with different translation tables, e.g. the lighter colored
 /// version of the BaronOfHell, the HellKnight, uses identical sprites, kinda
 /// brightened up.
-pub export fn R_DrawTranslatedColumn() void {
+pub fn R_DrawTranslatedColumn() void {
     if (dc_yh - dc_yl < 0) return;
 
     var dest = ylookup[@intCast(dc_yl)] + columnofs[@intCast(dc_x)];
     const fracstep = dc_iscale;
-    var frac = dc_texturemid +% (dc_yl - c.centery) *% fracstep;
+    var frac = dc_texturemid +% (dc_yl - r_main.centery) *% fracstep;
 
     // Here we do an additional index remapping.
     for (0..@intCast(dc_yh - dc_yl + 1)) |_| {
@@ -181,7 +181,7 @@ pub export fn R_DrawTranslatedColumn() void {
 /// Creates the translation tables to map the green color ramp to gray, brown,
 /// red. Assumes a given structure of the PLAYPAL. Could be read from a lump
 /// instead.
-pub export fn R_InitTranslationTables() void {
+pub fn R_InitTranslationTables() void {
     // Players 2-4 wear gray, brown and red: each table maps the 16-color green
     // ramp (0x70-0x7f) to the matching shade of that ramp, and every other
     // color to itself.
@@ -210,7 +210,7 @@ pub export fn R_InitTranslationTables() void {
 /// traverse the texture at an angle in all but a few cases. In consequence,
 /// flats are not stored by column (like walls), and the inner loop has to step
 /// in texture space u and v.
-pub export fn R_DrawSpan() void {
+pub fn R_DrawSpan() void {
     var xfrac = ds_xfrac;
     var yfrac = ds_yfrac;
 
@@ -230,7 +230,7 @@ pub export fn R_DrawSpan() void {
 }
 
 /// Low graphics quality version of R_DrawSpan
-pub export fn R_DrawSpanLow() void {
+pub fn R_DrawSpanLow() void {
     var xfrac = ds_xfrac;
     var yfrac = ds_yfrac;
 
@@ -253,7 +253,7 @@ pub export fn R_DrawSpanLow() void {
 
 /// Creates lookup tables that avoid multiplies and other hazzles for getting
 /// the framebuffer address of a pixel to draw.
-pub export fn R_InitBuffer(width: c_int, height: c_int) void {
+pub fn R_InitBuffer(width: c_int, height: c_int) void {
     // Handle resize, e.g. smaller view windows with border and/or status bar.
     viewwindowx = (doomdef.SCREENWIDTH - width) >> 1;
 

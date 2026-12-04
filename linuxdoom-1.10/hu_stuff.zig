@@ -2,6 +2,7 @@ const c = @import("c");
 
 const std = @import("std");
 
+const am_map = @import("am_map.zig");
 const doomdef = @import("doomdef.zig");
 const doomstat = @import("doomstat.zig");
 const d_main = @import("d_main.zig");
@@ -260,7 +261,7 @@ pub fn HU_Start() void {
 pub fn HU_Drawer() void {
     hu_lib.HUlib_drawSText(&w_message);
     hu_lib.HUlib_drawIText(&w_chat);
-    if (c.automapactive != c.false) {
+    if (am_map.automapactive) {
         hu_lib.HUlib_drawTextLine(&w_title, false);
     }
 }

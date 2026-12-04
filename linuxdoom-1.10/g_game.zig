@@ -94,6 +94,7 @@ const P_Ticker = p_tick.P_Ticker;
 
 const r_data = @import("r_data.zig");
 const r_draw = @import("r_draw.zig");
+const r_main = @import("r_main.zig");
 const r_sky = @import("r_sky.zig");
 
 const s_sound = @import("s_sound.zig");
@@ -613,7 +614,7 @@ extern var rndindex: c_int;
 // G_Ticker
 // Make TicCmds for the players.
 //
-pub export fn G_Ticker() void {
+pub fn G_Ticker() void {
     // do player reborns if needed
     for (playeringame, &players, 0..) |pig, *player, i| {
         if (pig != c.false and player.playerstate == .Reborn) {
@@ -820,7 +821,7 @@ fn G_CheckSpot(playernum: usize, mthing: *MapThing) bool {
     bodyqueslot += 1;
 
     // spawn a teleport fog
-    const ss = c.R_PointInSubsector(x,y);
+    const ss = r_main.R_PointInSubsector(x,y);
     // BUG: vanilla multiplies in signed int, so a start facing 180° or more
     // gives a negative fine angle. The fog offset is then read from
     // finetangent and the fog spawns in the wrong place.
@@ -829,7 +830,7 @@ fn G_CheckSpot(playernum: usize, mthing: *MapThing) bool {
     const mo = P_SpawnMobj(
         x +% 20 *% m_angle.vanillaFineSine(an + m_angle.FINEANGLES / 4), // finecosine[an]
         y +% 20 *% m_angle.vanillaFineSine(an),
-        ss[0].sector[0].floorheight,
+        ss.sector[0].floorheight,
         .TFOG,
     );
 
@@ -959,7 +960,7 @@ fn G_DoCompleted() void {
         }
     }
 
-    if (c.automapactive != c.false) {
+    if (am_map.automapactive) {
         AM_Stop();
     }
 
@@ -1050,7 +1051,7 @@ fn G_DoCompleted() void {
 
     gamestate = .Intermission;
     viewactive = false;
-    c.automapactive = c.false;
+    am_map.automapactive = false;
 
     // NOTE: Not supporting statcopy in zig build
     // if (statcopy) {
@@ -1097,9 +1098,6 @@ fn G_DoWorldDone() void {
 // G_InitFromSavegame
 // Can be called by the startup code or the menu task.
 //
-extern var setsizeneeded: c.boolean;
-extern fn R_ExecuteSetViewSize() void;
-
 var savenamebuf: [256]u8 = undefined;
 var savename: []const u8 = undefined;
 
@@ -1176,8 +1174,8 @@ fn G_DoLoadGame() void {
         else => I_Error("Bad savegame"),
     };
 
-    if (setsizeneeded != c.false) {
-        R_ExecuteSetViewSize();
+    if (r_main.setsizeneeded) {
+        r_main.R_ExecuteSetViewSize();
     }
 
     // draw the pattern into the back screen
@@ -1333,7 +1331,7 @@ pub fn G_InitNew(skill: Skill, episode: c_int, map: c_int) void {
     usergame = true;                // will be set false if a demo
     paused = false;
     demoplayback = false;
-    c.automapactive = c.false;
+    am_map.automapactive = false;
     viewactive = true;
     gameepisode = episode;
     gamemap = _map;

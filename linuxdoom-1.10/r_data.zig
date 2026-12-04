@@ -9,6 +9,8 @@ const fixed_t = m_fixed.fixed_t;
 const FRACBITS = m_fixed.FRACBITS;
 const p_setup = @import("p_setup.zig");
 const p_tick = @import("p_tick.zig");
+const r_main = @import("r_main.zig");
+const Colormap = r_main.Colormap;
 const r_sky = @import("r_sky.zig");
 const r_things = @import("r_things.zig");
 const w_wad = @import("w_wad.zig");
@@ -75,7 +77,7 @@ var textures: []Texture = undefined;
 pub var texture_heights: []fixed_t = &.{};
 pub var texture_translations: []c_int = &.{};
 
-pub export fn R_InitData() void {
+pub fn R_InitData() void {
     R_InitTextures();
     R_InitFlats();
     R_InitSprites();
@@ -303,15 +305,15 @@ fn R_InitSprites() void {
 /// This could be wider for >8 bit display. Indeed, true color support is
 /// possible precalculating 24bpp lightmap/colormap LUT from darkening
 /// PLAYPAL to all black. Could even use more than 32 levels.
-pub export var colormaps: [*]u8 = undefined;
+pub var colormaps: []const Colormap = undefined;
 
 fn R_InitColormaps() void {
     const lump = w_wad.W_GetNumForName("COLORMAP");
     const length = w_wad.W_LumpLength(lump);
-    const tables = z_zone.alloc(u8, length, .Static, null);
+    const tables = z_zone.alloc(Colormap, length / @sizeOf(Colormap), .Static, null);
 
     w_wad.W_ReadLump(lump, tables.ptr);
-    colormaps = tables.ptr;
+    colormaps = tables;
 }
 
 pub fn R_GetColumn(texnum: usize, colnum: c_int) [*]u8 {

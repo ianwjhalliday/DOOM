@@ -45,6 +45,7 @@ const p_sight = @import("p_sight.zig");
 const p_spec = @import("p_spec.zig");
 const p_switch = @import("p_switch.zig");
 const p_tick = @import("p_tick.zig");
+const r_main = @import("r_main.zig");
 const r_sky = @import("r_sky.zig");
 const s_sound = @import("s_sound.zig");
 const S_StartSound = s_sound.S_StartSound;
@@ -115,16 +116,16 @@ pub fn P_TeleportMove(thing: *MObj, x: fixed_t, y: fixed_t) bool {
         .left = x -% tmthing.radius,
     };
 
-    const newsubsec = c.R_PointInSubsector(x, y);
+    const newsubsec = r_main.R_PointInSubsector(x, y);
     ceilingline = null;
 
     // The base floor/ceiling is from the subsector that contains the point.
     // Any contacted lines the step closer together will adjust them.
-    tmfloorz = newsubsec.*.sector.*.floorheight;
-    tmdropoffz = newsubsec.*.sector.*.floorheight;
-    tmceilingz = newsubsec.*.sector.*.ceilingheight;
+    tmfloorz = newsubsec.sector.*.floorheight;
+    tmdropoffz = newsubsec.sector.*.floorheight;
+    tmceilingz = newsubsec.sector.*.ceilingheight;
 
-    c.validcount += 1;
+    r_main.validcount += 1;
     numspechit = 0;
 
     // stomp on any things contacted
@@ -324,16 +325,16 @@ pub fn P_CheckPosition(thing: *MObj, x: fixed_t, y: fixed_t) bool {
         .left = x -% tmthing.radius,
     };
 
-    const newsubsec = c.R_PointInSubsector(x, y);
+    const newsubsec = r_main.R_PointInSubsector(x, y);
     ceilingline = null;
 
     // The base floor/ceiling is from the subsector that contains the point.
     // Any contacted lines the step closer together will adjust them.
-    tmfloorz = newsubsec.*.sector.*.floorheight;
-    tmdropoffz = newsubsec.*.sector.*.floorheight;
-    tmceilingz = newsubsec.*.sector.*.ceilingheight;
+    tmfloorz = newsubsec.sector.*.floorheight;
+    tmdropoffz = newsubsec.sector.*.floorheight;
+    tmceilingz = newsubsec.sector.*.ceilingheight;
 
-    c.validcount += 1;
+    r_main.validcount += 1;
     numspechit = 0;
 
     if (tmflags & MF_NOCLIP != 0) {
@@ -506,13 +507,13 @@ fn P_HitSlideLine(ld: *const c.line_t) void {
 
     const side = p_maputil.P_PointOnLineSide(slidemo.x, slidemo.y, ld);
 
-    var lineangle = c.R_PointToAngle2(0, 0, ld.dx, ld.dy);
+    var lineangle = r_main.R_PointToAngle2(0, 0, ld.dx, ld.dy);
 
     if (side == 1) {
         lineangle +%= ANG180;
     }
 
-    const moveangle = c.R_PointToAngle2(0, 0, tmxmove, tmymove);
+    const moveangle = r_main.R_PointToAngle2(0, 0, tmxmove, tmymove);
     var deltaangle = moveangle -% lineangle;
 
     if (deltaangle > ANG180) {

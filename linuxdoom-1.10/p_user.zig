@@ -37,6 +37,8 @@ const p_spec = @import("p_spec.zig");
 
 const p_tick = @import("p_tick.zig");
 
+const r_main = @import("r_main.zig");
+
 // Index of the special effects (INVUL inverse) map.
 const INVERSECOLORMAP = 32;
 
@@ -161,7 +163,7 @@ fn P_DeathThink(player: *Player) void {
     P_CalcHeight(player);
 
     if (player.attacker != null and player.attacker != player.mo) {
-        const angle = c.R_PointToAngle2(player.mo.?.x, player.mo.?.y, player.attacker.?.x, player.attacker.?.y);
+        const angle = r_main.R_PointToAngle2(player.mo.?.x, player.mo.?.y, player.attacker.?.x, player.attacker.?.y);
         const delta = angle -% player.mo.?.angle;
 
         if (delta < ANG5 or delta > -%ANG5) {

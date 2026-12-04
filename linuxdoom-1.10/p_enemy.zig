@@ -50,6 +50,7 @@ const p_setup = @import("p_setup.zig");
 const p_sight = @import("p_sight.zig");
 const p_switch = @import("p_switch.zig");
 const p_tick = @import("p_tick.zig");
+const r_main = @import("r_main.zig");
 const s_sound = @import("s_sound.zig");
 const sounds = @import("sounds.zig");
 const Sfx = sounds.Sfx;
@@ -81,11 +82,11 @@ var soundtarget: *MObj = undefined;
 /// blocking lines cut off traversal.
 fn P_RecursiveSound(sec: *c.sector_t, soundblocks: c_int) void {
     // wake up all monsters in this sector
-    if (sec.validcount == c.validcount and sec.soundtraversed <= soundblocks + 1) {
+    if (sec.validcount == r_main.validcount and sec.soundtraversed <= soundblocks + 1) {
         return; // already flooded
     }
 
-    sec.validcount = c.validcount;
+    sec.validcount = r_main.validcount;
     sec.soundtraversed = soundblocks + 1;
     sec.soundtarget = @ptrCast(soundtarget);
 
@@ -119,7 +120,7 @@ fn P_RecursiveSound(sec: *c.sector_t, soundblocks: c_int) void {
 /// If a monster yells at a player it will alert other monsters to the player.
 pub export fn P_NoiseAlert(target: *MObj, emitter: *MObj) void {
     soundtarget = target;
-    c.validcount += 1;
+    r_main.validcount += 1;
     P_RecursiveSound(emitter.subsector.sector, 0);
 }
 
@@ -378,7 +379,7 @@ fn P_LookForPlayers(actor: *MObj, allaround: bool) bool {
         }
 
         if (!allaround) {
-            const an = c.R_PointToAngle2(actor.x, actor.y, player.mo.?.x, player.mo.?.y) -% actor.angle;
+            const an = r_main.R_PointToAngle2(actor.x, actor.y, player.mo.?.x, player.mo.?.y) -% actor.angle;
 
             if (an > ANG90 and an < ANG270) {
                 const dist = p_maputil.P_AproxDistance(player.mo.?.x -% actor.x, player.mo.?.y -% actor.y);
@@ -552,7 +553,7 @@ pub export fn A_FaceTarget(actor: *MObj) void {
 
     actor.flags &= ~MF_AMBUSH;
 
-    actor.angle = c.R_PointToAngle2(actor.x, actor.y, target.x, target.y);
+    actor.angle = r_main.R_PointToAngle2(actor.x, actor.y, target.x, target.y);
 
     if (target.flags & MF_SHADOW != 0) {
         const spread = (P_Random() - P_Random()) << 21;
@@ -747,7 +748,7 @@ pub export fn A_Tracer(actor: *MObj) void {
     }
 
     // change angle
-    const exact = c.R_PointToAngle2(actor.x, actor.y, dest.x, dest.y);
+    const exact = r_main.R_PointToAngle2(actor.x, actor.y, dest.x, dest.y);
 
     const TRACEANGLE = 0xc000000;
 
