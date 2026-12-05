@@ -114,7 +114,7 @@ fn P_GiveAmmo(player: *Player, ammo: AmmoType, _num: c_int) bool {
     switch (ammo) {
         .Clip => {
             if (player.readyweapon == .Fist) {
-                if (player.weaponowned[@backingInt(WeaponType.Chaingun)] != c.false) {
+                if (player.weaponowned[@backingInt(WeaponType.Chaingun)] != 0) {
                     player.pendingweapon = .Chaingun;
                 } else {
                     player.pendingweapon = .Pistol;
@@ -124,7 +124,7 @@ fn P_GiveAmmo(player: *Player, ammo: AmmoType, _num: c_int) bool {
 
         .Shell => {
             if (player.readyweapon == .Fist or player.readyweapon == .Pistol) {
-                if (player.weaponowned[@backingInt(WeaponType.Shotgun)] != c.false) {
+                if (player.weaponowned[@backingInt(WeaponType.Shotgun)] != 0) {
                     player.pendingweapon = .Shotgun;
                 }
             }
@@ -132,7 +132,7 @@ fn P_GiveAmmo(player: *Player, ammo: AmmoType, _num: c_int) bool {
 
         .Cell => {
             if (player.readyweapon == .Fist or player.readyweapon == .Pistol) {
-                if (player.weaponowned[@backingInt(WeaponType.Plasma)] != c.false) {
+                if (player.weaponowned[@backingInt(WeaponType.Plasma)] != 0) {
                     player.pendingweapon = .Plasma;
                 }
             }
@@ -140,7 +140,7 @@ fn P_GiveAmmo(player: *Player, ammo: AmmoType, _num: c_int) bool {
 
         .Missile => {
             if (player.readyweapon == .Fist) {
-                if (player.weaponowned[@backingInt(WeaponType.Missile)] != c.false) {
+                if (player.weaponowned[@backingInt(WeaponType.Missile)] != 0) {
                     player.pendingweapon = .Missile;
                 }
             }
@@ -160,17 +160,17 @@ fn P_GiveAmmo(player: *Player, ammo: AmmoType, _num: c_int) bool {
 fn P_GiveWeapon(player: *Player, weapon: WeaponType, dropped: bool) bool {
     const weaponidx = @backingInt(weapon);
 
-    if (g_game.netgame != c.false and g_game.deathmatch != 2 and !dropped) {
+    if (g_game.netgame and !g_game.altdeath and !dropped) {
         // leave placed weapon forever on net games
-        if (player.weaponowned[weaponidx] != c.false) {
+        if (player.weaponowned[weaponidx] != 0) {
             return false;
         }
 
         player.bonuscount += BONUSADD;
-        player.weaponowned[weaponidx] = c.true;
+        player.weaponowned[weaponidx] = 1;
 
 
-        if (g_game.deathmatch != 0) {
+        if (g_game.deathmatch) {
             _ = P_GiveAmmo(player, d_items.weaponinfo[weaponidx].ammo, 5);
         } else {
             _ = P_GiveAmmo(player, d_items.weaponinfo[weaponidx].ammo, 2);
@@ -196,9 +196,9 @@ fn P_GiveWeapon(player: *Player, weapon: WeaponType, dropped: bool) bool {
     }
 
     var gaveweapon = false;
-    if (player.weaponowned[weaponidx] == c.false) {
+    if (player.weaponowned[weaponidx] == 0) {
         gaveweapon = true;
-        player.weaponowned[weaponidx] = c.true;
+        player.weaponowned[weaponidx] = 1;
         player.pendingweapon = weapon;
     }
 
@@ -248,7 +248,7 @@ fn P_GiveArmor(player: *Player, armortype: c_int) bool {
 fn P_GiveCard(player: *Player, card: Card) void {
     const cardidx = @backingInt(card);
 
-    if (player.cards[cardidx] != c.false) {
+    if (player.cards[cardidx] != 0) {
         return;
     }
 
@@ -282,11 +282,11 @@ pub fn P_GivePower(player: *Player, power: PowerType) bool {
             pow.* = 1;
         },
         .AllMap => {
-            if (pow.* != c.false) {
+            if (pow.* != 0) {
                 return false;   // already got it
             }
 
-            pow.* = c.true;
+            pow.* = 1;
         },
     }
 
@@ -376,61 +376,61 @@ pub fn P_TouchSpecialThing(special: *MObj, toucher: *MObj) void {
         // cards
         // leave cards for everyone
         .BKEY => {
-            if (player.cards[@backingInt(Card.BlueCard)] == c.false) {
+            if (player.cards[@backingInt(Card.BlueCard)] == 0) {
                 player.message = d_strings.text.GOTBLUECARD;
             }
             P_GiveCard(player, .BlueCard);
-            if (g_game.netgame != c.false) {
+            if (g_game.netgame) {
                 return;
             }
         },
 
         .YKEY => {
-            if (player.cards[@backingInt(Card.YellowCard)] == c.false) {
+            if (player.cards[@backingInt(Card.YellowCard)] == 0) {
                 player.message = d_strings.text.GOTYELWCARD;
             }
             P_GiveCard(player, .YellowCard);
-            if (g_game.netgame != c.false) {
+            if (g_game.netgame) {
                 return;
             }
         },
 
         .RKEY => {
-            if (player.cards[@backingInt(Card.RedCard)] == c.false) {
+            if (player.cards[@backingInt(Card.RedCard)] == 0) {
                 player.message = d_strings.text.GOTREDCARD;
             }
             P_GiveCard(player, .RedCard);
-            if (g_game.netgame != c.false) {
+            if (g_game.netgame) {
                 return;
             }
         },
 
         .BSKU => {
-            if (player.cards[@backingInt(Card.BlueSkull)] == c.false) {
+            if (player.cards[@backingInt(Card.BlueSkull)] == 0) {
                 player.message = d_strings.text.GOTBLUESKUL;
             }
             P_GiveCard(player, Card.BlueSkull);
-            if (g_game.netgame != c.false) {
+            if (g_game.netgame) {
                 return;
             }
         },
 
         .YSKU => {
-            if (player.cards[@backingInt(Card.YellowSkull)] == c.false) {
+            if (player.cards[@backingInt(Card.YellowSkull)] == 0) {
                 player.message = d_strings.text.GOTYELWSKUL;
             }
             P_GiveCard(player, Card.YellowSkull);
-            if (g_game.netgame != c.false) {
+            if (g_game.netgame) {
                 return;
             }
         },
 
         .RSKU => {
-            if (player.cards[@backingInt(Card.RedSkull)] == c.false) {
+            if (player.cards[@backingInt(Card.RedSkull)] == 0) {
                 player.message = d_strings.text.GOTREDSKULL;
             }
             P_GiveCard(player, Card.RedSkull);
-            if (g_game.netgame != c.false) {
+            if (g_game.netgame) {
                 return;
             }
         },
@@ -572,11 +572,11 @@ pub fn P_TouchSpecialThing(special: *MObj, toucher: *MObj) void {
         },
 
         .BPAK => {
-            if (player.backpack == c.false) {
+            if (player.backpack == 0) {
                 for (&player.maxammo) |*ma| {
                     ma.* *= 2;
                 }
-                player.backpack = c.true;
+                player.backpack = 1;
             }
             for (0..player.maxammo.len) |i| {
                 _ = P_GiveAmmo(player, @fromBackingInt(@intCast(i)), 1);
@@ -680,7 +680,7 @@ fn P_KillMobj(source: ?*MObj, target: *MObj) void {
             const playeridx = target.player.? - &g_game.players[0];
             source.?.player.?.frags[playeridx] += 1;
         }
-    } else if (g_game.netgame == c.false and target.flags & MF_COUNTKILL != 0) {
+    } else if (!g_game.netgame and target.flags & MF_COUNTKILL != 0) {
         // count all monster deaths,
         // even those caused by other monsters
         g_game.players[0].killcount += 1;
@@ -810,7 +810,7 @@ pub fn P_DamageMobj(target: *MObj, inflictor: ?*MObj, source: ?*MObj, _damage: c
         // ignore damage in GOD mode, or with INVUL power.
         if (damage < 1000
             and (player.cheats & CF_GODMODE != 0
-                or player.power(PowerType.Invulnerability).* != c.false)) {
+                or player.power(PowerType.Invulnerability).* != 0)) {
             return;
         }
 

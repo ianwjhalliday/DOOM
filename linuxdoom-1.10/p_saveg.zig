@@ -22,6 +22,10 @@ const p_setup = @import("p_setup.zig");
 const p_tick = @import("p_tick.zig");
 const z_zone = @import("z_zone.zig");
 
+// TODO: Separate the saved layout from the in-memory structs and eliminate SaveBool.
+/// A boolean stored as a 4-byte int, for structs that savegames write as
+/// raw memory (vanilla's format). 0 is false, anything else true.
+pub const SaveBool = c_uint;
 
 /// Vanilla pads to 4 bytes before each struct. The padding is part of the
 /// file format; the bytes are copied, so buffer alignment doesn't matter.
@@ -62,7 +66,7 @@ fn sectorFromIndex(index: usize) !*c.sector_t {
 }
 
 pub fn P_ArchivePlayers(writer: *std.Io.Writer) !void {
-    for (g_game.playeringame, &g_game.players) |playeringame, *player| if (playeringame != c.false) {
+    for (g_game.playeringame, &g_game.players) |playeringame, *player| if (playeringame) {
         try padWrite(writer);
         var saved = player.*;
         for (&saved.psprites) |*psp| if (psp.state) |st| {
@@ -73,7 +77,7 @@ pub fn P_ArchivePlayers(writer: *std.Io.Writer) !void {
 }
 
 pub fn P_UnArchivePlayers(reader: *std.Io.Reader) !void {
-    for (g_game.playeringame, &g_game.players) |playeringame, *player| if (playeringame != c.false) {
+    for (g_game.playeringame, &g_game.players) |playeringame, *player| if (playeringame) {
         try padRead(reader);
         try reader.readSliceAll(std.mem.asBytes(player));
         // will be set when unarc thinker

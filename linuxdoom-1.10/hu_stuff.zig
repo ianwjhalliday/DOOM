@@ -296,9 +296,9 @@ pub fn HU_Ticker() void {
     }
 
     // check for incoming chat characters
-    if (g_game.netgame != c.false) {
+    if (g_game.netgame) {
         for (0..doomdef.MAXPLAYERS) |i| {
-            if (g_game.playeringame[i] == c.false) {
+            if (!g_game.playeringame[i]) {
                 continue;
             }
 
@@ -372,7 +372,7 @@ pub fn HU_Responder(ev: *Event) bool {
 
     var numplayers: usize = 0;
     for (0..doomdef.MAXPLAYERS) |i| {
-        if (g_game.playeringame[i] != c.false) {
+        if (g_game.playeringame[i]) {
             numplayers += 1;
         }
     }
@@ -395,15 +395,15 @@ pub fn HU_Responder(ev: *Event) bool {
             message_on = true;
             message_counter = HU_MSGTIMEOUT;
             eatkey = true;
-        } else if (g_game.netgame != c.false and ev.data1 == HU_INPUTTOGGLE) {
+        } else if (g_game.netgame and ev.data1 == HU_INPUTTOGGLE) {
             chat_on = true;
             eatkey = true;
             hu_lib.HUlib_resetIText(&w_chat);
             HU_queueChatChar(HU_BROADCAST);
-        } else if (g_game.netgame != c.false and numplayers > 2) {
+        } else if (g_game.netgame and numplayers > 2) {
             for (0..doomdef.MAXPLAYERS) |i| {
                 if (ev.data1 == d_strings.text.destination_keys[i]) {
-                    if (g_game.playeringame[i] != c.false and i != g_game.consoleplayer) {
+                    if (g_game.playeringame[i] and i != g_game.consoleplayer) {
                         chat_on = true;
                         eatkey = true;
                         hu_lib.HUlib_resetIText(&w_chat);

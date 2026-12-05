@@ -359,7 +359,7 @@ fn P_LookForPlayers(actor: *MObj, allaround: bool) bool {
     while (true) : (actor.lastlook = @mod(actor.lastlook + 1, 4)) {
         const i: usize = @intCast(actor.lastlook);
 
-        if (g_game.playeringame[i] == c.false) {
+        if (!g_game.playeringame[i]) {
             continue;
         }
 
@@ -501,7 +501,7 @@ pub fn A_Chase(actor: *MObj) void {
     if (actor.flags & MF_JUSTATTACKED != 0) {
         actor.flags &= ~MF_JUSTATTACKED;
 
-        if (g_game.gameskill != .Nightmare and d_main.fastparm == c.false) {
+        if (g_game.gameskill != .Nightmare and !d_main.fastparm) {
             P_NewChaseDir(actor);
         }
 
@@ -520,7 +520,7 @@ pub fn A_Chase(actor: *MObj) void {
 
     // check for missile attack
     // Below nightmare, a monster that is still moving holds its fire.
-    const holdingfire = g_game.gameskill != .Nightmare and d_main.fastparm == c.false and actor.movecount != 0;
+    const holdingfire = g_game.gameskill != .Nightmare and !d_main.fastparm and actor.movecount != 0;
     if (actor.info.missilestate != .NULL and !holdingfire and P_CheckMissileRange(actor)) {
         _ = p_mobj.P_SetMobjState(actor, actor.info.missilestate);
         actor.flags |= MF_JUSTATTACKED;
@@ -528,8 +528,7 @@ pub fn A_Chase(actor: *MObj) void {
     }
 
     // possibly choose another target
-    if (g_game.netgame != c.false and
-        actor.threshold == 0 and
+    if (g_game.netgame and actor.threshold == 0 and
         !p_sight.P_CheckSight(actor, actor.target.?))
     {
         if (P_LookForPlayers(actor, true)) {
@@ -1138,7 +1137,7 @@ pub fn A_BossDeath(actor: *MObj) void {
 
     // make sure there is a player alive for victory
     for (g_game.playeringame, &g_game.players) |playeringame, *player| {
-        if (playeringame != c.false and player.health > 0) {
+        if (playeringame and player.health > 0) {
             break;
         }
     } else {

@@ -93,7 +93,7 @@ tic_print='            {
                 var ds_lines = std.hash.Wyhash.init(0);
                 for (ds_line_list) |l| std.hash.autoHash(&ds_lines, l.special);
                 std.debug.print("TIC {d} rnd={d} prnd={d} mobjs={d} hash={x} sectors={x} sides={x} lines={x}", .{ gametic, ds_rnd.rndindex, ds_rnd.prndindex, ds_mobjs, ds_hash.final(), ds_sectors.final(), ds_sides.final(), ds_lines.final() });
-                for (playeringame, &players, 0..) |ds_in, *ds_pl, ds_i| if (ds_in != c.false) {
+                for (playeringame, &players, 0..) |ds_in, *ds_pl, ds_i| if (if (@TypeOf(ds_in) == bool) ds_in else ds_in != 0) {
                     const m = ds_pl.mo.?;
                     std.debug.print(" p{d} x={d} y={d} z={d} mx={d} my={d} a={d} hp={d} k={d} i={d} s={d}", .{ ds_i, m.x, m.y, m.z, m.momx, m.momy, m.angle, ds_pl.health, ds_pl.killcount, ds_pl.itemcount, ds_pl.secretcount });
                 };

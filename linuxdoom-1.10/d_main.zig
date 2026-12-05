@@ -105,7 +105,7 @@ var numwadfiles: usize = 0;
 pub var devparm = false; // started game with -devparm
 pub var nomonsters = false; // checkparm of -nomonsters
 pub var respawnparm = false;    // checkparm of -respawn
-pub var fastparm: c.boolean = c.false; // checkparm of -fast
+pub var fastparm = false; // checkparm of -fast
 
 pub var singletics = false;     // debug flag to cancel adaptiveness
 
@@ -679,10 +679,6 @@ fn FindResponseFile() void {
 //
 // D_DoomMain
 //
-pub fn toDoomBoolean(b: bool) c.boolean {
-    return if (b) c.true else c.false;
-}
-
 pub fn D_DoomMain() noreturn {
     FindResponseFile();
 
@@ -691,16 +687,16 @@ pub fn D_DoomMain() noreturn {
     if (doomstat.language == .French or M_CheckParm("-french") != 0)
         d_strings.setLanguage(.French);
 
-    doomstat.modifiedgame = c.false;
+    doomstat.modifiedgame = false;
 
     nomonsters = M_CheckParm("-nomonsters") != 0;
     respawnparm = M_CheckParm("-respawn") != 0;
-    fastparm = toDoomBoolean(M_CheckParm("-fast") != 0);
+    fastparm = M_CheckParm("-fast") != 0;
     devparm = M_CheckParm("-devparm") != 0;
     if (M_CheckParm("-altdeath") != 0) {
-        g_game.deathmatch = 2;
+        g_game.setDeathmatchMode(2);
     } else if (M_CheckParm("-deathmatch") != 0) {
-        g_game.deathmatch = 1;
+        g_game.setDeathmatchMode(1);
     }
 
     const title = switch (doomstat.gamemode) {
@@ -790,7 +786,7 @@ pub fn D_DoomMain() noreturn {
     if (p != 0) {
         // the parms after p are wadfile/lump names,
         // until end of parms or another - preceded parm
-        doomstat.modifiedgame = c.true; // homebrew levels
+        doomstat.modifiedgame = true; // homebrew levels
         p += 1;
         while (p != myargc and myargv[p][0] != '-') : (p += 1) {
             D_AddFile(std.mem.span(myargv[p]));
@@ -829,7 +825,7 @@ pub fn D_DoomMain() noreturn {
     }
 
     p = @intCast(M_CheckParm("-timer"));
-    if (p != 0 and p < myargc - 1 and g_game.deathmatch != 0) {
+    if (p != 0 and p < myargc - 1 and g_game.deathmatch) {
         const time = fmt.parseInt(usize, std.mem.span(myargv[p + 1]), 10) catch 0;
         stdout.print("Levels will end after {} minute", .{time}) catch unreachable;
         if (time > 1)
@@ -838,7 +834,7 @@ pub fn D_DoomMain() noreturn {
     }
 
     p = @intCast(M_CheckParm("-avg"));
-    if (p != 0 and p < myargc - 1 and g_game.deathmatch != 0) {
+    if (p != 0 and p < myargc - 1 and g_game.deathmatch) {
         stdout.print("Austin Virtual Gaming: Levels will end after 20 minutes\n", .{}) catch unreachable;
     }
 
@@ -867,7 +863,7 @@ pub fn D_DoomMain() noreturn {
     W_InitMultipleFiles(wadfiles[0..numwadfiles]);
 
     // Check for -file in shareware
-    if (doomstat.modifiedgame != c.false) {
+    if (doomstat.modifiedgame) {
         // These are the lumps that will be checked in IWAD,
         // if any one is not present, execution will be aborted.
         const names = [_][:0]const u8{ "e2m1", "e2m2", "e2m3", "e2m4", "e2m5", "e2m6", "e2m7", "e2m8", "e2m9", "e3m1", "e3m3", "e3m3", "e3m4", "e3m5", "e3m6", "e3m7", "e3m8", "e3m9", "dphoof", "bfgga0", "heada1", "cybra1", "spida1d1" };
@@ -888,7 +884,7 @@ pub fn D_DoomMain() noreturn {
     }
 
     // Iff additonal PWAD files are used, print modified banner
-    if (doomstat.modifiedgame != c.false) {
+    if (doomstat.modifiedgame) {
         stdout.print("===========================================================================\n" ++
             "ATTENTION:  This version of DOOM has been modified.  If you would like to\n" ++
             "get a copy of the original game, call 1-800-IDGAMES or see the readme file.\n" ++
@@ -966,7 +962,7 @@ pub fn D_DoomMain() noreturn {
     }
 
     if (g_game.gameaction != .LoadGame) {
-        if (autostart or g_game.netgame != 0) {
+        if (autostart or g_game.netgame) {
             G_InitNew(startskill, startepisode, startmap);
         } else {
             D_StartTitle(); // start up intro loop

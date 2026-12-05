@@ -271,12 +271,12 @@ pub fn P_PlayerThink(player: *Player) void {
 
     // check for use
     if (cmd.buttons & c.BT_USE != 0) {
-        if (player.usedown == c.false) {
+        if (player.usedown == 0) {
             p_map.P_UseLines(player);
-            player.usedown = c.true;
+            player.usedown = 1;
         }
     } else {
-        player.usedown = c.false;
+        player.usedown = 0;
     }
 
     // cycle psprites

@@ -349,7 +349,7 @@ fn PIT_AddLineIntercepts(ld: *c.line_t) bool {
 
     intercepts[intercept_n] = .{
         .frac = frac,
-        .isaline = c.true,
+        .isaline = 1,
         .d = .{ .line = ld },
     };
     intercept_n += 1;
@@ -392,7 +392,7 @@ fn PIT_AddThingIntercepts(thing: *MObj) bool {
 
     intercepts[intercept_n] = .{
         .frac = frac,
-        .isaline = c.false,
+        .isaline = 0,
         .d = .{ .thing = @ptrCast(thing) },
     };
     intercept_n += 1;

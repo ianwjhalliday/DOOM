@@ -100,7 +100,7 @@ pub fn T_VerticalDoor(door: *Door) void {
             }
         },
         .Down => {
-            const res = T_MovePlane(door.sector, door.speed, door.sector.floorheight, c.false, .Ceiling, .Down);
+            const res = T_MovePlane(door.sector, door.speed, door.sector.floorheight, false, .Ceiling, .Down);
             if (res == .PastDest) switch (door.type) {
                 .blazeRaise, .blazeClose => {
                     removeDoor(door);
@@ -116,7 +116,7 @@ pub fn T_VerticalDoor(door: *Door) void {
             };
         },
         .Up => {
-            const res = T_MovePlane(door.sector, door.speed, door.topheight, c.false, .Ceiling, .Up);
+            const res = T_MovePlane(door.sector, door.speed, door.topheight, false, .Ceiling, .Up);
             if (res == .PastDest) switch (door.type) {
                 .blazeRaise, .normal => waitAtTop(door, door.topwait),
                 .close30ThenOpen, .blazeOpen, .open => removeDoor(door),

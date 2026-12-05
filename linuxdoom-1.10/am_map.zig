@@ -458,9 +458,9 @@ fn AM_initVariables() void {
 
     // find player to center on initially
     var pnum: usize = @intCast(g_game.consoleplayer);
-    if (g_game.playeringame[pnum] == c.false) {
+    if (!g_game.playeringame[pnum]) {
         for (g_game.playeringame, 0..) |ingame, i| {
-            if (ingame != c.false) {
+            if (ingame) {
                 pnum = i;
                 break;
             }
@@ -687,7 +687,7 @@ pub fn AM_Responder(ev: *Event) bool {
             }
         }
 
-        if (g_game.deathmatch == c.false and cht_CheckCheat(&cheat_amap, @intCast(ev.data1))) {
+        if (!g_game.deathmatch and cht_CheckCheat(&cheat_amap, @intCast(ev.data1))) {
             rc = false;
             cheating = @mod(cheating + 1, 3);
         }
@@ -1083,7 +1083,7 @@ fn AM_drawWalls() void {
                 continue;
             }
 
-            if (line.backsector == c.false) {
+            if (line.backsector == null) {
                 AM_drawMline(&l, WALLCOLORS + lightlev);
             } else {
                 if (line.special == 39) {
@@ -1158,7 +1158,7 @@ fn AM_drawLineCharacter(
 }
 
 fn AM_drawPlayers() void {
-    if (g_game.netgame == c.false) {
+    if (!g_game.netgame) {
         const arrow = if (cheating != 0) &cheat_player_arrow else &player_arrow;
         AM_drawLineCharacter(arrow, 0, plr.mo.?.angle, WHITE, plr.mo.?.x, plr.mo.?.y);
         return;
@@ -1166,16 +1166,16 @@ fn AM_drawPlayers() void {
 
     const their_colors = [_]u8{ GREENS, GRAYS, BROWNS, REDS };
     for (&g_game.players, g_game.playeringame, their_colors) |*p, playeringame, their_color| {
-        if (g_game.deathmatch != c.false and !g_game.singledemo and p != plr) {
+        if (g_game.deathmatch and !g_game.singledemo and p != plr) {
             continue;
         }
 
-        if (playeringame == c.false) {
+        if (!playeringame) {
             continue;
         }
 
         const color =
-            if (p.power(.Invisibility).* != c.false)
+            if (p.power(.Invisibility).* != 0)
                 246 // *close* to black
             else
                 their_color;

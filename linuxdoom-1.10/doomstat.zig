@@ -11,5 +11,5 @@ pub var gamemode: GameMode = .Indetermined;
 pub var language: Language = .English;
 
 // Set if homebrew PWAD stuff has been added.
-pub var modifiedgame: c.boolean = c.false;
+pub var modifiedgame = false;
 

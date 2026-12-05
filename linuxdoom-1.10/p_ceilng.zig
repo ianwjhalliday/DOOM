@@ -5,6 +5,8 @@ const m_fixed = @import("m_fixed.zig");
 const fixed_t = m_fixed.fixed_t;
 const FRACUNIT = m_fixed.FRACUNIT;
 const p_floor = @import("p_floor.zig");
+const p_saveg = @import("p_saveg.zig");
+const SaveBool = p_saveg.SaveBool;
 const p_setup = @import("p_setup.zig");
 const p_spec = @import("p_spec.zig");
 const p_tick = @import("p_tick.zig");
@@ -40,7 +42,7 @@ pub const Ceiling = extern struct {
     bottomheight: fixed_t,
     topheight: fixed_t,
     speed: fixed_t,
-    crush: c.boolean, // c.boolean is a 4-byte c_int, and a 1-byte bool would shift every later field in the saved layout.
+    crush: SaveBool, // SaveBool is a 4-byte c_uint, and a 1-byte bool would shift every later field in the saved layout.
     direction: CeilingDirection,
     tag: c_int,
     olddirection: CeilingDirection,
@@ -54,7 +56,7 @@ pub fn T_MoveCeiling(ceil: *Ceiling) void {
     switch (ceil.direction) {
         .InStasis => {},
         .Up => {
-            const res = p_floor.T_MovePlane(ceil.sector, ceil.speed, ceil.topheight, c.false, .Ceiling, .Up);
+            const res = p_floor.T_MovePlane(ceil.sector, ceil.speed, ceil.topheight, false, .Ceiling, .Up);
 
             if (@mod(p_tick.leveltime, 8) == 0 and ceil.type != .silentCrushAndRaise) {
                 s_sound.S_StartSound(@ptrCast(&ceil.sector.soundorg), .stnmov);
@@ -71,7 +73,7 @@ pub fn T_MoveCeiling(ceil: *Ceiling) void {
             };
         },
         .Down => {
-            const res = p_floor.T_MovePlane(ceil.sector, ceil.speed, ceil.bottomheight, ceil.crush, .Ceiling, .Down);
+            const res = p_floor.T_MovePlane(ceil.sector, ceil.speed, ceil.bottomheight, ceil.crush != 0, .Ceiling, .Down);
 
             if (@mod(p_tick.leveltime, 8) == 0 and ceil.type != .silentCrushAndRaise) {
                 s_sound.S_StartSound(@ptrCast(&ceil.sector.soundorg), .stnmov);
@@ -122,19 +124,19 @@ pub fn EV_DoCeiling(line: *c.line_t, ceiltype: CeilingType) bool {
         ceil.type = ceiltype;
         ceil.thinker.function.acp1 = p_tick.thinkFn(Ceiling, &T_MoveCeiling);
         ceil.sector = sec;
-        ceil.crush = c.false;
+        ceil.crush = 0;
         ceil.tag = sec.tag;
 
         init: switch (ceiltype) {
             .fastCrushAndRaise => {
-                ceil.crush = c.true;
+                ceil.crush = 1;
                 ceil.topheight = sec.ceilingheight;
                 ceil.bottomheight = sec.floorheight +% 8 * FRACUNIT;
                 ceil.direction = .Down;
                 ceil.speed = CEILSPEED * 2;
             },
             .silentCrushAndRaise, .crushAndRaise => {
-                ceil.crush = c.true;
+                ceil.crush = 1;
                 ceil.topheight = sec.ceilingheight;
                 continue :init .lowerAndCrush;
             },

@@ -3,7 +3,6 @@
 // C types.
 #include "d_event.h"
 #include "doomdef.h"
-#include "doomtype.h"
 #include "m_fixed.h"
 #include "p_local.h"
 #include "r_defs.h"

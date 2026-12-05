@@ -548,7 +548,7 @@ pub fn EV_DoDonut(line: *c.line_t) bool {
             s2.specialdata = s2_floor;
             s2_floor.thinker.function.acp1 = p_tick.thinkFn(p_floor.Floor, &p_floor.T_MoveFloor);
             s2_floor.type = .donutRaise;
-            s2_floor.crush = c.false;
+            s2_floor.crush = 0;
             s2_floor.direction = .Up;
             s2_floor.sector = s2;
             s2_floor.speed = p_floor.FLOORSPEED / 2;
@@ -562,7 +562,7 @@ pub fn EV_DoDonut(line: *c.line_t) bool {
             s1.specialdata = s1_floor;
             s1_floor.thinker.function.acp1 = p_tick.thinkFn(p_floor.Floor, &p_floor.T_MoveFloor);
             s1_floor.type = .lowerFloor;
-            s1_floor.crush = c.false;
+            s1_floor.crush = 0;
             s1_floor.direction = .Down;
             s1_floor.sector = s1;
             s1_floor.speed = p_floor.FLOORSPEED / 2;
@@ -580,13 +580,13 @@ pub fn P_SpawnSpecials() void {
     levelTimer = false;
 
     var i = m_argv.M_CheckParm("-avg");
-    if (i != 0 and g_game.deathmatch != c.false) {
+    if (i != 0 and g_game.deathmatch) {
         levelTimer = true;
         levelTimeCount = 20 * 60 * 35;
     }
 
     i = m_argv.M_CheckParm("-timer");
-    if (i != 0 and g_game.deathmatch != c.false) {
+    if (i != 0 and g_game.deathmatch) {
         const minutes = std.fmt.parseInt(c_int, std.mem.span(m_argv.myargv[@intCast(i + 1)]), 10) catch 0;
         levelTimer = true;
         // Wraps above 1022 minutes, as vanilla does.

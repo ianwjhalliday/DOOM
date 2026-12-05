@@ -476,7 +476,7 @@ fn M_LoadSelect(choice: c_int) void {
 //
 fn M_LoadGame(choice: c_int) void {
     _ = choice;
-    if (g_game.netgame != c.false) {
+    if (g_game.netgame) {
         M_StartMessage(d_strings.text.LOADNET, null, false);
         return;
     }
@@ -605,7 +605,7 @@ fn M_QuickLoadResponse(ch: c_int) void {
 
 
 fn M_QuickLoad() void {
-    if (g_game.netgame != c.false) {
+    if (g_game.netgame) {
         M_StartMessage(d_strings.text.QLOADNET, null, false);
         return;
     }
@@ -743,7 +743,7 @@ fn M_DrawNewGame() void {
 
 fn M_NewGame(choice: c_int) void {
     _ = choice;
-    if (g_game.netgame != c.false and !g_game.demoplayback) {
+    if (g_game.netgame and !g_game.demoplayback) {
         M_StartMessage(d_strings.text.NEWGAME, null, false);
         return;
     }
@@ -879,7 +879,7 @@ fn M_EndGame(choice: c_int) void {
         return;
     }
 
-    if (g_game.netgame != c.false) {
+    if (g_game.netgame) {
         M_StartMessage(d_strings.text.NETEND, null, false);
         return;
     }
@@ -943,7 +943,7 @@ fn M_QuitResponse(ch: c_int) void {
         return;
     }
 
-    if (g_game.netgame == c.false) {
+    if (!g_game.netgame) {
         if (doomstat.gamemode == .Commercial) {
             S_StartSound(null, quitsounds2[@intCast((g_game.gametic>>2)&7)]);
         } else {

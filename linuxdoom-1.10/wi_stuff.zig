@@ -680,7 +680,7 @@ fn WI_drawShowNextLoc() void {
         }
 
         // splat the secret level?
-        if (wbs.didsecret != c.false) {
+        if (wbs.didsecret) {
             WI_drawOnLnode(8, @ptrCast(&splat));
         }
 
@@ -705,7 +705,7 @@ fn WI_fragSum(playernum: usize) c_int {
     var fragcount: c_int = 0;
 
     for (0..MAXPLAYERS) |i| {
-        if (g_game.playeringame[i] != c.false and i != playernum) {
+        if (g_game.playeringame[i] and i != playernum) {
             fragcount += plrs[playernum].frags[i];
         }
     }
@@ -732,9 +732,9 @@ fn WI_initDeathmatchStats() void {
     cnt_pause = TICRATE;
 
     for (0..MAXPLAYERS) |i| {
-        if (g_game.playeringame[i] != c.false) {
+        if (g_game.playeringame[i]) {
             for (0..MAXPLAYERS) |j| {
-                if (g_game.playeringame[j] != c.false) {
+                if (g_game.playeringame[j]) {
                     dm_frags[i][j] = 0;
                 }
             }
@@ -755,9 +755,9 @@ fn WI_updateDeathmatchStats() void {
         acceleratestage = false;
 
         for (0..MAXPLAYERS) |i| {
-            if (g_game.playeringame[i] != c.false) {
+            if (g_game.playeringame[i]) {
                 for (0..MAXPLAYERS) |j| {
-                    if (g_game.playeringame[j] != c.false) {
+                    if (g_game.playeringame[j]) {
                         dm_frags[i][j] = plrs[i].frags[j];
                     }
                 }
@@ -779,9 +779,9 @@ fn WI_updateDeathmatchStats() void {
         var stillticking = false;
 
         for (0..MAXPLAYERS) |i| {
-            if (g_game.playeringame[i] != c.false) {
+            if (g_game.playeringame[i]) {
                 for (0..MAXPLAYERS) |j| {
-                    if (g_game.playeringame[j] != c.false and dm_frags[i][j] != plrs[i].frags[j]) {
+                    if (g_game.playeringame[j] and dm_frags[i][j] != plrs[i].frags[j]) {
                         if (plrs[i].frags[j] < 0) {
                             dm_frags[i][j] -= 1;
                         } else {
@@ -859,7 +859,7 @@ fn WI_drawDeathmatchStats() void {
     var y: c_int = DM_MATRIXY;
 
     for (0..MAXPLAYERS) |i| {
-        if (g_game.playeringame[i] != c.false) {
+        if (g_game.playeringame[i]) {
             const pwhalf = @divTrunc(SHORT(p[i].width), 2);
 
             V_DrawPatch(x - pwhalf, DM_MATRIXY - WI_SPACINGY, FB, p[i]);
@@ -882,9 +882,9 @@ fn WI_drawDeathmatchStats() void {
     for (0..MAXPLAYERS) |i| {
         x = DM_MATRIXX + DM_SPACINGX;
 
-        if (g_game.playeringame[i] != c.false) {
+        if (g_game.playeringame[i]) {
             for (0..MAXPLAYERS) |j| {
-                if (g_game.playeringame[j] != c.false) {
+                if (g_game.playeringame[j]) {
                     _ = WI_drawNum(x + w, y, dm_frags[i][j], 2);
                 }
 
@@ -913,7 +913,7 @@ fn WI_initNetgameStats() void {
     var fragsum: c_int = 0;
 
     for (0..MAXPLAYERS) |i| {
-        if (g_game.playeringame[i] == c.false) {
+        if (!g_game.playeringame[i]) {
             continue;
         }
 
@@ -938,7 +938,7 @@ fn WI_updateNetgameStats() void {
         acceleratestage = false;
 
         for (0..MAXPLAYERS) |i| {
-            if (g_game.playeringame[i] == c.false) {
+            if (!g_game.playeringame[i]) {
                 continue;
             }
 
@@ -963,7 +963,7 @@ fn WI_updateNetgameStats() void {
         var stillticking = false;
 
         for (0..MAXPLAYERS) |i| {
-            if (g_game.playeringame[i] == c.false) {
+            if (!g_game.playeringame[i]) {
                 continue;
             }
 
@@ -988,7 +988,7 @@ fn WI_updateNetgameStats() void {
         var stillticking = false;
 
         for (0..MAXPLAYERS) |i| {
-            if (g_game.playeringame[i] == c.false) {
+            if (!g_game.playeringame[i]) {
                 continue;
             }
 
@@ -1012,7 +1012,7 @@ fn WI_updateNetgameStats() void {
         var stillticking = false;
 
         for (0..MAXPLAYERS) |i| {
-            if (g_game.playeringame[i] == c.false) {
+            if (!g_game.playeringame[i]) {
                 continue;
             }
 
@@ -1039,7 +1039,7 @@ fn WI_updateNetgameStats() void {
         var stillticking = false;
 
         for (0..MAXPLAYERS) |i| {
-            if (g_game.playeringame[i] == c.false) {
+            if (!g_game.playeringame[i]) {
                 continue;
             }
 
@@ -1121,7 +1121,7 @@ fn WI_drawNetgameStats() void {
     const pwidth = SHORT(percent.width);
 
     for (0..MAXPLAYERS) |i| {
-        if (g_game.playeringame[i] == c.false) {
+        if (!g_game.playeringame[i]) {
             continue;
         }
 
@@ -1287,23 +1287,23 @@ fn WI_drawStats() void {
 fn WI_checkForAccelerate() void {
     // check for button presses to skip delays
     for (&g_game.players, g_game.playeringame) |*player, ingame| {
-        if (ingame != c.false) {
+        if (ingame) {
             if (player.cmd.buttons & c.BT_ATTACK != 0) {
-                if (player.attackdown == c.false) {
+                if (player.attackdown == 0) {
                     acceleratestage = true;
                 }
-                player.attackdown = c.true;
+                player.attackdown = 1;
             } else {
-                player.attackdown = c.false;
+                player.attackdown = 0;
             }
 
             if (player.cmd.buttons & c.BT_USE != 0) {
-                if (player.usedown == c.false) {
+                if (player.usedown == 0) {
                     acceleratestage = true;
                 }
-                player.usedown = c.true;
+                player.usedown = 1;
             } else {
-                player.usedown = c.false;
+                player.usedown = 0;
             }
         }
     }
@@ -1329,9 +1329,9 @@ pub fn WI_Ticker() void {
 
     switch (state) {
         .StatCount => {
-            if (g_game.deathmatch != c.false) {
+            if (g_game.deathmatch) {
                 WI_updateDeathmatchStats();
-            } else if (g_game.netgame != c.false) {
+            } else if (g_game.netgame) {
                 WI_updateNetgameStats();
             } else {
                 WI_updateStats();
@@ -1423,7 +1423,7 @@ fn WI_loadData() void {
     // Yuck.
     if (doomstat.language == .French) {
         // "items"
-        if (g_game.netgame != c.false and g_game.deathmatch == c.false) {
+        if (g_game.netgame and !g_game.deathmatch) {
             items = W_CacheLumpName(*patch_t, "WIOBJ", .Static);
         } else {
             items = W_CacheLumpName(*patch_t, "WIOSTI", .Static);
@@ -1533,9 +1533,9 @@ fn WI_unloadData() void {
 pub fn WI_Drawer() void {
     switch (state) {
         .StatCount => {
-            if (g_game.deathmatch != c.false) {
+            if (g_game.deathmatch) {
                 WI_drawDeathmatchStats();
-            } else if (g_game.netgame != c.false) {
+            } else if (g_game.netgame) {
                 WI_drawNetgameStats();
             } else {
                 WI_drawStats();
@@ -1585,9 +1585,9 @@ pub fn WI_Start(wbstartstruct: *WbStart) void {
     WI_initVariables(wbstartstruct);
     WI_loadData();
 
-    if (g_game.deathmatch != c.false) {
+    if (g_game.deathmatch) {
         WI_initDeathmatchStats();
-    } else if (g_game.netgame != c.false) {
+    } else if (g_game.netgame) {
         WI_initNetgameStats();
     } else {
         WI_initStats();

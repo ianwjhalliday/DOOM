@@ -202,16 +202,16 @@ pub fn I_InitNetwork() void {
     i = M_CheckParm("-net");
     if (i == 0) {
         // single player game
-        g_game.netgame = c.false;
+        g_game.netgame = false;
         d_net.doomcom.id = d_net.DOOMCOM_ID;
         d_net.doomcom.numplayers = 1;
         d_net.doomcom.numnodes = 1;
-        d_net.doomcom.deathmatch = c.false;
+        d_net.doomcom.deathmatch = 1;
         d_net.doomcom.consoleplayer = 0;
         return;
     }
 
-    g_game.netgame = c.true;
+    g_game.netgame = true;
 
     // parse player number and host list
     d_net.doomcom.consoleplayer = m_argv.myargv[@intCast(i+1)][0]-'1';

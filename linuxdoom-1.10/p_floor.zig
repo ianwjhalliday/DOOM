@@ -7,6 +7,8 @@ const m_fixed = @import("m_fixed.zig");
 const fixed_t = m_fixed.fixed_t;
 const FRACUNIT = m_fixed.FRACUNIT;
 const p_map = @import("p_map.zig");
+const p_saveg = @import("p_saveg.zig");
+const SaveBool = p_saveg.SaveBool;
 const p_setup = @import("p_setup.zig");
 const p_spec = @import("p_spec.zig");
 const p_tick = @import("p_tick.zig");
@@ -55,7 +57,7 @@ pub const FloorType = enum(c_uint) {
 pub const Floor = extern struct {
     thinker: p_tick.Thinker,
     type: FloorType,
-    crush: c.boolean, // c.boolean is a 4-byte c_int, and a 1-byte bool would shift every later field in the saved layout.
+    crush: SaveBool, // SaveBool is a 4-byte c_uint, and a 1-byte bool would shift every later field in the saved layout.
     sector: *c.sector_t,
     direction: MoveDirection,
     newspecial: c_int,
@@ -93,7 +95,7 @@ pub fn T_MovePlane(
     sector: *c.sector_t,
     speed: fixed_t,
     dest: fixed_t,
-    crush: c.boolean,
+    crush: bool,
     floorOrCeiling: MovePlane,
     direction: MoveDirection,
 ) MoveResult {
@@ -110,7 +112,7 @@ pub fn T_MovePlane(
 
     if (pastdest) {
         height.* = dest;
-        if (p_map.P_ChangeSector(sector, crush) != c.false) {
+        if (p_map.P_ChangeSector(sector, crush)) {
             height.* = lastpos;
             _ = p_map.P_ChangeSector(sector, crush);
         }
@@ -122,16 +124,16 @@ pub fn T_MovePlane(
         .Up => lastpos +% speed,
     };
 
-    if (p_map.P_ChangeSector(sector, crush) == c.false) return .Ok;
+    if (!p_map.P_ChangeSector(sector, crush)) return .Ok;
 
     // Something doesn't fit. A closing plane (floor up, ceiling down) keeps
     // going when crush is set, otherwise the move is undone.
     switch (floorOrCeiling) {
-        .Floor => if (direction == .Up and crush != c.false) return .Crushed,
+        .Floor => if (direction == .Up and crush) return .Crushed,
         .Ceiling => {
             // vanilla disabled the rising ceiling check with #if 0
             if (direction == .Up) return .Ok;
-            if (crush != c.false) return .Crushed;
+            if (crush) return .Crushed;
         },
     }
 
@@ -141,7 +143,7 @@ pub fn T_MovePlane(
 }
 
 pub fn T_MoveFloor(floor: *Floor) void {
-    const res = T_MovePlane(floor.sector, floor.speed, floor.floordestheight, floor.crush, .Floor, floor.direction);
+    const res = T_MovePlane(floor.sector, floor.speed, floor.floordestheight, floor.crush != 0, .Floor, floor.direction);
 
     if (@mod(p_tick.leveltime, 8) == 0) {
         s_sound.S_StartSound(@ptrCast(&floor.sector.soundorg), .stnmov);
@@ -197,7 +199,7 @@ pub fn EV_DoFloor(line: *c.line_t, floortype: FloorType) bool {
         floor.thinker.function.acp1 = p_tick.thinkFn(Floor, &T_MoveFloor);
         floor.type = floortype;
         floor.sector = sec;
-        floor.crush = if (floortype == .raiseFloorCrush) c.true else c.false;
+        floor.crush = @intFromBool(floortype == .raiseFloorCrush);
 
         floor.direction = switch (floortype) {
             .lowerFloor, .lowerFloorToLowest, .turboLower, .lowerAndChange => .Down,
@@ -323,7 +325,7 @@ fn addStairStep(sec: *c.sector_t, speed: fixed_t, destheight: fixed_t) void {
     // Vanilla leaves type and crush uninitialized for stairs. Zone garbage
     // can't match vanilla's anyway, so give them the intended values.
     floor.type = .lowerFloor;
-    floor.crush = c.false;
+    floor.crush = 0;
     floor.direction = .Up;
     floor.sector = sec;
     floor.speed = speed;

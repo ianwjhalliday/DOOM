@@ -148,7 +148,7 @@ fn R_InitSpriteDefs(namelist: []const [:0]const u8) void {
 
             const frame = lump.name[4] -% 'A';
             const rotation = lump.name[5] -% '0';
-            const patched: c_int = if (doomstat.modifiedgame != c.false)
+            const patched: c_int = if (doomstat.modifiedgame)
                 w_wad.W_GetNumForName(&lump.name)
             else
                 @intCast(l);

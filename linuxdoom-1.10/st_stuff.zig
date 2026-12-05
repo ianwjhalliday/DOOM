@@ -28,6 +28,9 @@ const cht_GetParam = m_cheat.cht_GetParam;
 
 const M_Random = @import("m_random.zig").M_Random;
 
+const p_saveg = @import("p_saveg.zig");
+const SaveBool = p_saveg.SaveBool;
+
 const s_sound = @import("s_sound.zig");
 
 const sounds = @import("sounds.zig");
@@ -302,8 +305,7 @@ var st_fragscount: c_int = 0;
 var st_oldhealth: c_int = -1;
 
 // used for evil grin
-// TODO: Convert to bool when Player.weaponowned is converted to bool
-var oldweaponsowned: [WeaponType.count]c.boolean = @splat(c.false);
+var oldweaponsowned: [WeaponType.count]SaveBool = @splat(0);
 
 // count until face changes
 var st_facecount: c_int = 0;
@@ -398,7 +400,7 @@ fn ST_refreshBackground() void {
     if (st_statusbaron) {
         V_DrawPatch(ST_X, 0, BG, sbar);
 
-        if (g_game.netgame != c.false) {
+        if (g_game.netgame) {
             V_DrawPatch(ST_FX, 0, BG, faceback);
         }
 
@@ -425,7 +427,7 @@ pub fn ST_Responder(ev: *const Event) bool {
 
   // if a user keypress...
   else if (ev.type == .KeyDown) {
-    if (g_game.netgame == c.false) {
+    if (!g_game.netgame) {
       // b. - enabled for more debug fun.
       // if (gameskill != sk_nightmare)
 
@@ -451,7 +453,7 @@ pub fn ST_Responder(ev: *const Event) bool {
         plyr.armortype = 2;
 
         for (&plyr.weaponowned) |*w| {
-            w.* = c.true;
+            w.* = 1;
         }
 
         for (&plyr.ammo, plyr.maxammo) |*a, ma| {
@@ -466,7 +468,7 @@ pub fn ST_Responder(ev: *const Event) bool {
         plyr.armortype = 2;
 
         for (&plyr.weaponowned) |*w| {
-            w.* = c.true;
+            w.* = 1;
         }
 
         for (&plyr.ammo, plyr.maxammo) |*a, ma| {
@@ -474,7 +476,7 @@ pub fn ST_Responder(ev: *const Event) bool {
         }
 
         for (&plyr.cards) |*card| {
-          card.* = c.true;
+          card.* = 1;
         }
 
         plyr.message = d_strings.text.STSTR_KFAADDED;
@@ -547,8 +549,8 @@ pub fn ST_Responder(ev: *const Event) bool {
       // 'choppers' invulnerability & chainsaw
       else if (cht_CheckCheat(&cheat_choppers, @intCast(ev.data1)))
       {
-        plyr.weaponowned[@backingInt(WeaponType.Chainsaw)] = c.true;
-        plyr.power(PowerType.Invulnerability).* = c.true;
+        plyr.weaponowned[@backingInt(WeaponType.Chainsaw)] = 1;
+        plyr.power(PowerType.Invulnerability).* = 1;
         plyr.message = d_strings.text.STSTR_CHOPPERS;
       }
       // 'mypos' for player position
@@ -826,7 +828,7 @@ fn ST_updateWidgets() void {
     for (0..3) |i| {
         keyboxes[i] = if (plyr.cards[i] != 0) @intCast(i) else -1;
 
-        if (plyr.cards[i+3] != c.false) {
+        if (plyr.cards[i+3] != 0) {
             keyboxes[i] = @intCast(i+3);
         }
     }
@@ -835,13 +837,13 @@ fn ST_updateWidgets() void {
     ST_updateFaceWidget();
 
     // used by the w_armsbg widget
-    st_notdeathmatch = g_game.deathmatch == 0;
+    st_notdeathmatch = !g_game.deathmatch;
 
     // used by w_arms[] widgets
-    st_armson = st_statusbaron and g_game.deathmatch == 0;
+    st_armson = st_statusbaron and !g_game.deathmatch;
 
     // used by w_frags widget
-    st_fragson = g_game.deathmatch != 0 and st_statusbaron;
+    st_fragson = g_game.deathmatch and st_statusbaron;
     st_fragscount = 0;
 
     for (0..MAXPLAYERS) |i| {
@@ -892,10 +894,10 @@ fn ST_doPaletteStuff() void {
 
 fn ST_drawWidgets(refresh: bool) void {
     // used by w_arms[] widgets
-    st_armson = st_statusbaron and g_game.deathmatch == 0;
+    st_armson = st_statusbaron and !g_game.deathmatch;
 
     // used by w_frags widget
-    st_fragson = g_game.deathmatch != 0 and st_statusbaron;
+    st_fragson = g_game.deathmatch and st_statusbaron;
 
     STlib_updateNum(&w_ready, refresh);
 

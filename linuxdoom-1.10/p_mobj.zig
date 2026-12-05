@@ -796,8 +796,8 @@ pub fn P_RemoveMobj(mobj: *MObj) void {
 // P_RespawnSpecials
 //
 pub fn P_RespawnSpecials() void {
-    // only respawn items in deathmatch
-    if (g_game.deathmatch != 2) {
+    // only respawn items in deathmatch altdeath mode
+    if (!g_game.altdeath) {
         return;
     }
 
@@ -849,7 +849,7 @@ pub fn P_SpawnPlayer(mthing: *MapThing) void {
     const typeidx = @as(u32, @intCast(mthing.type - 1));
 
     // not playing?
-    if (g_game.playeringame[typeidx] == c.false) {
+    if (!g_game.playeringame[typeidx]) {
         return;
     }
 
@@ -887,9 +887,9 @@ pub fn P_SpawnPlayer(mthing: *MapThing) void {
     p_pspr.P_SetupPsprites(p);
 
     // give all cards in death match mode
-    if (g_game.deathmatch != 0) {
+    if (g_game.deathmatch) {
         for (&p.cards) |*card| {
-            card.* = c.true;
+            card.* = 1;
         }
     }
 
@@ -922,7 +922,7 @@ pub fn P_SpawnMapThing(mthing: *MapThing) void {
     if (mthing.type <= 4) {
         // save spots for respawning in network games
         p_setup.playerstarts[@intCast(mthing.type - 1)] = mthing.*;
-        if (g_game.deathmatch == 0) {
+        if (!g_game.deathmatch) {
             P_SpawnPlayer(mthing);
         }
 
@@ -930,7 +930,7 @@ pub fn P_SpawnMapThing(mthing: *MapThing) void {
     }
 
     // check for appropriate skill level
-    if (g_game.netgame == c.false and mthing.options & 16 != 0) {
+    if (!g_game.netgame and mthing.options & 16 != 0) {
         return;
     }
 
@@ -952,7 +952,7 @@ pub fn P_SpawnMapThing(mthing: *MapThing) void {
     const info = mt.info();
 
     // don't spawn keycards and players in deathmatch
-    if (g_game.deathmatch != 0 and info.flags & MF_NOTDMATCH != 0) {
+    if (g_game.deathmatch and info.flags & MF_NOTDMATCH != 0) {
         return;
     }
 

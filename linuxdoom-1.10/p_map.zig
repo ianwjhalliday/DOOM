@@ -531,7 +531,7 @@ fn P_HitSlideLine(ld: *const c.line_t) void {
 }
 
 fn PTR_SlideTraverse(in: *c.intercept_t) bool {
-    if (in.isaline == c.false) {
+    if (in.isaline == 0) {
         I_Error("PTR_SlideTraverse: not a line?");
     }
 
@@ -662,7 +662,7 @@ var aimslope: fixed_t = 0;
 
 /// Sets linetarget and aimslope when a target is aimed at
 fn PTR_AimTraverse(in: *c.intercept_t) bool {
-    if (in.isaline != c.false) {
+    if (in.isaline != 0) {
         // shoot a line
         const li = in.d.line;
 
@@ -741,7 +741,7 @@ fn PTR_AimTraverse(in: *c.intercept_t) bool {
 }
 
 fn PTR_ShootTraverse(in: *c.intercept_t) bool {
-    if (in.isaline != c.false) {
+    if (in.isaline != 0) {
         const li = in.d.line;
 
         if (li.*.special != 0) {
@@ -1034,9 +1034,9 @@ fn PIT_ChangeSector(thing: *MObj) bool {
 /// true, they will take damage as they are being crushed. If crunch is
 /// false, you should set the sector height back the way it was and call
 /// P_ChangeSector again to undo the changes.
-pub fn P_ChangeSector(sector: *c.sector_t, crunch: c.boolean) c.boolean {
+pub fn P_ChangeSector(sector: *c.sector_t, crunch: bool) bool {
     nofit = false;
-    crushchange = crunch != c.false;
+    crushchange = crunch;
 
     // re-check heights for all things near the moving sector
     const sectorbbox = BBox.fromArray(&sector.blockbox);
@@ -1048,5 +1048,5 @@ pub fn P_ChangeSector(sector: *c.sector_t, crunch: c.boolean) c.boolean {
         }
     }
 
-    return d_main.toDoomBoolean(nofit);
+    return nofit;
 }

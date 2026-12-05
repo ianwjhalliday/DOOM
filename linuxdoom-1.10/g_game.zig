@@ -42,8 +42,6 @@ const F_StartFinale = f_finale.F_StartFinale;
 const F_Responder = f_finale.F_Responder;
 const F_Ticker = f_finale.F_Ticker;
 
-const g_game = @import("g_game.zig");
-
 const hu_stuff = @import("hu_stuff.zig");
 const HU_Ticker = hu_stuff.HU_Ticker;
 const HU_Responder = hu_stuff.HU_Responder;
@@ -153,9 +151,10 @@ var starttime: c_int = 0;               // for comparative timing purposes
 
 pub var viewactive = false;
 
-pub var deathmatch: c.boolean = c.false;    // only if started as net death
-pub var netgame: c.boolean = c.false;       // only true if packets are broadcast
-pub var playeringame: [MAXPLAYERS]c.boolean = undefined;
+pub var deathmatch = false;    // only if started as net death
+pub var altdeath = false;    // only if started as net death
+pub var netgame = false;       // only true if packets are broadcast
+pub var playeringame: [MAXPLAYERS]bool = undefined;
 pub var players: [MAXPLAYERS]Player = undefined;
 
 pub var consoleplayer: usize = 0;           // player taking events and displaying
@@ -258,6 +257,18 @@ const BODYQUESIZE = 32;
 var bodyque: [BODYQUESIZE]*MObj = undefined;
 pub var bodyqueslot: c_int = 0;
 
+/// The deathmatch mode as demos and net packets store it: 0 cooperative,
+/// 1 deathmatch, 2 altdeath.
+pub fn deathmatchMode() u8 {
+    return if (!deathmatch) 0 else if (altdeath) 2 else 1;
+}
+
+/// Sets deathmatch and altdeath from a stored mode. Other values count as
+/// deathmatch, as vanilla's != 2 tests treated them.
+pub fn setDeathmatchMode(mode: u8) void {
+    deathmatch = mode != 0;
+    altdeath = mode == 2;
+}
 
 //
 // G_BuildTiccmd
@@ -486,7 +497,7 @@ fn G_DoLoadLevel() void {
     gamestate = .Level;
 
     for (playeringame, &players) |pig, *player| {
-        if (pig != c.false and player.*.playerstate == .Dead) {
+        if (pig and player.*.playerstate == .Dead) {
             player.*.playerstate = .Reborn;
         }
         for (&player.frags) |*frags| {
@@ -527,10 +538,10 @@ pub fn G_Responder(ev: *Event) bool {
     // allow spy mode changes even during the demo
     if (gamestate == .Level and ev.type == .KeyDown
         and ev.data1 == doomdef.KEY_F12
-        and (singledemo or deathmatch == c.false)) {
+        and (singledemo or !deathmatch)) {
         // spy mode
         displayplayer = @mod(displayplayer + 1, MAXPLAYERS);
-        while (playeringame[displayplayer] == c.false and displayplayer != consoleplayer) {
+        while (!playeringame[displayplayer] and displayplayer != consoleplayer) {
             displayplayer = @mod(displayplayer + 1, MAXPLAYERS);
         }
         return true;
@@ -616,7 +627,7 @@ pub fn G_Responder(ev: *Event) bool {
 pub fn G_Ticker() void {
     // do player reborns if needed
     for (playeringame, &players, 0..) |pig, *player, i| {
-        if (pig != c.false and player.playerstate == .Reborn) {
+        if (pig and player.playerstate == .Reborn) {
             G_DoReborn(i);
         }
     }
@@ -645,7 +656,7 @@ pub fn G_Ticker() void {
     const buf: usize = @intCast(@mod(@divTrunc(gametic, d_net.ticdup), d_net.BACKUPTICS));
 
     for (0..MAXPLAYERS) |i| {
-        if (playeringame[i] != c.false) {
+        if (playeringame[i]) {
             const cmd = &players[i].cmd;
 
             cmd.* = d_net.netcmds[i][buf];
@@ -667,7 +678,7 @@ pub fn G_Ticker() void {
                 players[consoleplayer].message = &S.turbomessage;
             }
 
-            if (netgame != c.false and !netdemo and @mod(gametic, d_net.ticdup) == 0) {
+            if (netgame and !netdemo and @mod(gametic, d_net.ticdup) == 0) {
                 if (gametic > d_net.BACKUPTICS
                     and consistancy[i][buf] != cmd.consistancy) {
                     I_Error("consistency failure (%i should be %i)",
@@ -684,7 +695,7 @@ pub fn G_Ticker() void {
 
     // check for special buttons
     for (0..MAXPLAYERS) |i| {
-        if (playeringame[i] != c.false) {
+        if (playeringame[i]) {
             if (players[i].cmd.buttons & c.BT_SPECIAL != 0) {
                 switch (players[i].cmd.buttons & c.BT_SPECIALMASK) {
                     c.BTS_PAUSE => {
@@ -774,14 +785,14 @@ pub fn G_PlayerReborn(player: c_uint) void {
     players[player].itemcount = itemcount;
     players[player].secretcount = secretcount;
 
-    p.usedown = c.true;
-    p.attackdown = c.true;    // don't do anything immediately
+    p.usedown = 1;
+    p.attackdown = 1;    // don't do anything immediately
     p.playerstate = .Live;
     p.health = c.MAXHEALTH;
     p.readyweapon = WeaponType.Pistol;
     p.pendingweapon = WeaponType.Pistol;
-    p.weaponowned[@backingInt(WeaponType.Fist)] = c.true;
-    p.weaponowned[@backingInt(WeaponType.Pistol)] = c.true;
+    p.weaponowned[@backingInt(WeaponType.Fist)] = 1;
+    p.weaponowned[@backingInt(WeaponType.Pistol)] = 1;
     p.ammoOf(.Clip).* = 50;
     p.maxammo = p_inter.maxammo;
 }
@@ -870,7 +881,7 @@ pub fn G_DeathMatchSpawnPlayer(playernum: usize) void {
 // G_DoReborn
 //
 fn G_DoReborn(playernum: usize) void {
-    if (g_game.netgame == c.false) {
+    if (!netgame) {
         // reload the level from scratch
         gameaction = .LoadLevel;
     } else {
@@ -880,7 +891,7 @@ fn G_DoReborn(playernum: usize) void {
         players[playernum].mo.?.player = null;
 
         // spawn at random spot if in death match
-        if (deathmatch != c.false) {
+        if (deathmatch) {
             G_DeathMatchSpawnPlayer(playernum);
             return;
         }
@@ -949,7 +960,7 @@ fn G_DoCompleted() void {
     gameaction = .Nothing;
 
     for (0..MAXPLAYERS) |i| {
-        if (playeringame[i] != c.false) {
+        if (playeringame[i]) {
             G_PlayerFinishLevel(i);        // take away cards and stuff
         }
     }
@@ -966,7 +977,7 @@ fn G_DoCompleted() void {
             },
             9 => {
                 for (0..MAXPLAYERS) |i| {
-                    players[i].didsecret = c.true;
+                    players[i].didsecret = 1;
                 }
             },
             else => {},
@@ -982,13 +993,13 @@ fn G_DoCompleted() void {
     if (gamemap == 9 and doomstat.gamemode != .Commercial) {
         // exit secret level
         for (0..MAXPLAYERS) |i| {
-            players[i].didsecret = c.true;
+            players[i].didsecret = 1;
         }
     }
 //#endif
 
 
-    wminfo.didsecret = players[consoleplayer].didsecret;
+    wminfo.didsecret = players[consoleplayer].didsecret != 0;
     wminfo.epsd = gameepisode - 1;
     wminfo.last = gamemap - 1;
 
@@ -1035,7 +1046,6 @@ fn G_DoCompleted() void {
     wminfo.pnum = @intCast(consoleplayer);
 
     for (0..MAXPLAYERS) |i| {
-        wminfo.plyr[i].in = playeringame[i];
         wminfo.plyr[i].skills = players[i].killcount;
         wminfo.plyr[i].sitems = players[i].itemcount;
         wminfo.plyr[i].ssecret = players[i].secretcount;
@@ -1058,7 +1068,7 @@ pub fn G_WorldDone() void {
     gameaction = .WorldDone;
 
     if (secretexit) {
-        players[consoleplayer].didsecret = c.true;
+        players[consoleplayer].didsecret = 1;
     }
 
     if (doomstat.gamemode == .Commercial) {
@@ -1112,7 +1122,7 @@ fn writeSaveGame(writer: *std.Io.Writer) !void {
     try writer.writeByte(@intCast(@backingInt(gameskill)));
     try writer.writeByte(@intCast(gameepisode));
     try writer.writeByte(@intCast(gamemap));
-    for (playeringame) |p| try writer.writeByte(@intCast(p));
+    for (playeringame) |p| try writer.writeByte(@intFromBool(p));
     try writer.writeInt(u24, @truncate(@as(u32, @intCast(p_tick.leveltime))), .big);
 
     try p_saveg.P_ArchivePlayers(writer);
@@ -1132,7 +1142,7 @@ fn readSaveGame(reader: *std.Io.Reader) !void {
     gameskill = std.enums.fromInt(Skill, raw_skill) orelse return error.BadSaveGame;
     gameepisode = try reader.takeByte();
     gamemap = try reader.takeByte();
-    for (&playeringame) |*p| p.* = try reader.takeByte();
+    for (&playeringame) |*p| p.* = try reader.takeByte() != 0;
 
     // load a base level
     G_InitNew(gameskill, gameepisode, gamemap);
@@ -1230,13 +1240,13 @@ pub fn G_DeferedInitNew(skill: Skill, episode: c_int, map: c_int) void {
 fn G_DoNewGame() void {
     demoplayback = false;
     netdemo = false;
-    netgame = c.false;
-    deathmatch = c.false;
+    netgame = false;
+    setDeathmatchMode(0);
     for (playeringame[1..]) |*pig| {
-        pig.* = c.false;
+        pig.* = false;
     }
     d_main.respawnparm = false;
-    d_main.fastparm = c.false;
+    d_main.fastparm = false;
     d_main.nomonsters = false;
     consoleplayer = 0;
     G_InitNew(d_skill, d_episode, d_map);
@@ -1295,7 +1305,7 @@ pub fn G_InitNew(skill: Skill, episode: c_int, map: c_int) void {
 
     // BUG: with -fast this runs on every G_InitNew, so each new game or loaded
     // save halves the demon tics again until they reach 0 or 1.
-    if (d_main.fastparm != c.false or (skill == .Nightmare and gameskill != .Nightmare)) {
+    if (d_main.fastparm or (skill == .Nightmare and gameskill != .Nightmare)) {
         for (@backingInt(StateNum.SARG_RUN1)..@backingInt(StateNum.SARG_PAIN2)+1) |i| {
             d_info.states[i].tics >>= 1;
         }
@@ -1434,11 +1444,11 @@ pub fn G_BeginRecording() void {
     demo_p += 1;
     demo_p[0] = @intCast(gamemap);
     demo_p += 1;
-    demo_p[0] = @intCast(deathmatch);
+    demo_p[0] = deathmatchMode();
     demo_p += 1;
     demo_p[0] = @intFromBool(d_main.respawnparm);
     demo_p += 1;
-    demo_p[0] = @intCast(d_main.fastparm);
+    demo_p[0] = @intFromBool(d_main.fastparm);
     demo_p += 1;
     demo_p[0] = @intFromBool(d_main.nomonsters);
     demo_p += 1;
@@ -1446,7 +1456,7 @@ pub fn G_BeginRecording() void {
     demo_p += 1;
 
     for (playeringame) |pig| {
-        demo_p[0] = @intCast(pig);
+        demo_p[0] = @intFromBool(pig);
         demo_p += 1;
     }
 }
@@ -1482,11 +1492,11 @@ fn G_DoPlayDemo() void {
     demo_p += 1;
     const map: c_int = demo_p[0];
     demo_p += 1;
-    deathmatch = demo_p[0];
+    setDeathmatchMode(demo_p[0]);
     demo_p += 1;
     d_main.respawnparm = demo_p[0] != 0;
     demo_p += 1;
-    d_main.fastparm = demo_p[0];
+    d_main.fastparm = demo_p[0] != 0;
     demo_p += 1;
     d_main.nomonsters = demo_p[0] != 0;
     demo_p += 1;
@@ -1494,12 +1504,12 @@ fn G_DoPlayDemo() void {
     demo_p += 1;
 
     for (&playeringame) |*pig| {
-        pig.* = demo_p[0];
+        pig.* = demo_p[0] != 0;
         demo_p += 1;
     }
-    if (playeringame[1] != c.false)
+    if (playeringame[1])
     {
-        netgame = c.true;
+        netgame = true;
         netdemo = true;
     }
 
@@ -1547,13 +1557,13 @@ pub fn G_CheckDemoStatus() bool {
         Z_ChangeTag(demobuffer, .Cache);
         demoplayback = false;
         netdemo = false;
-        netgame = c.false;
-        deathmatch = c.false;
-        playeringame[1] = c.false;
-        playeringame[2] = c.false;
-        playeringame[3] = c.false;
+        netgame = false;
+        setDeathmatchMode(0);
+        playeringame[1] = false;
+        playeringame[2] = false;
+        playeringame[3] = false;
         d_main.respawnparm = false;
-        d_main.fastparm = c.false;
+        d_main.fastparm = false;
         d_main.nomonsters = false;
         consoleplayer = 0;
         D_AdvanceDemo();

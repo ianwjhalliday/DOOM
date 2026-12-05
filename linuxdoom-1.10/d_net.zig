@@ -235,7 +235,7 @@ fn HSendPacket(node: usize, flags: c_uint) void {
         return;
     }
 
-    if (g_game.netgame == c.false) {
+    if (!g_game.netgame) {
         I_Error("Tried to transmit to another node");
     }
 
@@ -283,7 +283,7 @@ fn HGetPacket() bool {
         return true;
     }
 
-    if (g_game.netgame == c.false) {
+    if (!g_game.netgame) {
         return false;
     }
 
@@ -368,7 +368,7 @@ fn GetPackets() void {
             }
 
             nodeingame[@intCast(netnode)] = false;
-            g_game.playeringame[netconsole] = c.false;
+            g_game.playeringame[netconsole] = false;
 
             const S = struct {
                 var exitmsg: [79:0]u8 = undefined;
@@ -574,7 +574,7 @@ fn D_ArbitrateNetStart() void {
                     I_Error("Different DOOM versions cannot play a net game!");
                 }
                 d_main.startskill = @fromBackingInt(netbuffer.retransmitfrom & 15);
-                g_game.deathmatch = (netbuffer.retransmitfrom & 0xc0) >> 6;
+                g_game.setDeathmatchMode((netbuffer.retransmitfrom & 0xc0) >> 6);
                 d_main.nomonsters = netbuffer.retransmitfrom & 0x20 > 0;
                 d_main.respawnparm = netbuffer.retransmitfrom & 0x10 > 0;
                 d_main.startmap = netbuffer.starttic & 0x3f;
@@ -592,8 +592,8 @@ fn D_ArbitrateNetStart() void {
             i = 0;
             while (i < doomcom.numnodes) : (i += 1) {
                 netbuffer.retransmitfrom = @intCast(@backingInt(d_main.startskill));
-                if (g_game.deathmatch != 0) {
-                    netbuffer.retransmitfrom |= @intCast(g_game.deathmatch<<6);
+                if (g_game.deathmatch) {
+                    netbuffer.retransmitfrom |= g_game.deathmatchMode() << 6;
                 }
                 if (d_main.nomonsters) {
                     netbuffer.retransmitfrom |= 0x20;
@@ -652,14 +652,14 @@ pub fn D_CheckNetGame() void {
     g_game.consoleplayer = @intCast(doomcom.consoleplayer);
     g_game.displayplayer = @intCast(doomcom.consoleplayer);
 
-    if (g_game.netgame != c.false) {
+    if (g_game.netgame) {
         D_ArbitrateNetStart();
     }
 
     const stdout = i_system.stdout();
     stdout.print("startskill {}  deathmatch: {}  startmap: {}  startepisode: {}\n", .{
         @backingInt(d_main.startskill),
-        g_game.deathmatch,
+        g_game.deathmatchMode(),
         d_main.startmap,
         d_main.startepisode,
     }) catch unreachable;
@@ -672,7 +672,7 @@ pub fn D_CheckNetGame() void {
     }
 
     for (0..@intCast(doomcom.numplayers)) |i| {
-        g_game.playeringame[i] = c.true;
+        g_game.playeringame[i] = true;
     }
 
     for (0..@intCast(doomcom.numnodes)) |i| {
@@ -697,7 +697,7 @@ pub fn D_QuitNetGame() void {
         _ = std.c.fclose(d_main.debugfile.?);
     }
 
-    if (g_game.netgame == c.false
+    if (!g_game.netgame
         or !g_game.usergame
         // or g_game.consoleplayer == -1  // TODO: Bug? Is is possible for consoleplayer to be set to -1?
         or g_game.demoplayback) {
@@ -777,7 +777,7 @@ pub fn TryRunTics() void {
         // if we are consistantly slower, speed up time
         var i: usize = 0;
         while (i < MAXPLAYERS) : (i += 1) {
-            if (g_game.playeringame[i] != c.false) {
+            if (g_game.playeringame[i]) {
                 break;
             }
         }

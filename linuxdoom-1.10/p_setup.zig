@@ -519,9 +519,9 @@ pub fn P_SetupLevel(episode: c_int, map: c_int) void {
     P_LoadThings(lumpnum + doomdata.ML_THINGS);
 
     // if deatchmatch, randomly spawn the active players
-    if (g_game.deathmatch != 0) {
+    if (g_game.deathmatch) {
         for (&g_game.players, g_game.playeringame, 0..) |*player, ingame, i| {
-            if (ingame != 0) {
+            if (ingame) {
                 player.*.mo = null;
                 G_DeathMatchSpawnPlayer(i);
             }

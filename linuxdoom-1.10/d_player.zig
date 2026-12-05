@@ -18,6 +18,8 @@ const p_mobj = @import("p_mobj.zig");
 const MObj = p_mobj.MObj;
 const p_pspr = @import("p_pspr.zig");
 const PspDef = p_pspr.PspDef;
+const p_saveg = @import("p_saveg.zig");
+const SaveBool = p_saveg.SaveBool;
 
 
 
@@ -76,8 +78,8 @@ pub const Player = extern struct {
 
     // Power ups. invinc and invis are tic counters.
     powers: [PowerType.count]c_int,
-    cards: [Card.count]c.boolean,
-    backpack: c.boolean,
+    cards: [Card.count]SaveBool,
+    backpack: SaveBool,
 
     // Frags, kills of other players.
     frags: [MAXPLAYERS]c_int,
@@ -86,13 +88,13 @@ pub const Player = extern struct {
     // Is wp_nochange if not changing.
     pendingweapon: WeaponType,
 
-    weaponowned: [WeaponType.count]c.boolean,
+    weaponowned: [WeaponType.count]SaveBool,
     ammo: [AmmoType.count]c_int,
     maxammo: [AmmoType.count]c_int,
 
     // True if button down last tic.
-    attackdown: c_int,
-    usedown: c_int,
+    attackdown: SaveBool,
+    usedown: SaveBool,
 
     // Bit flags, for cheats and debug.
     // See cheat_t, above.
@@ -131,18 +133,18 @@ pub const Player = extern struct {
     psprites: [PSprNum.count]PspDef,
 
     // True if secret level has been done.
-    didsecret: c.boolean,
+    didsecret: SaveBool,
 
     pub fn ammoOf(player: *Player, a: AmmoType) *c_int {
         return &player.ammo[@backingInt(a)];
     }
 
     pub fn hasCard(player: *const Player, card: Card) bool {
-        return player.cards[@backingInt(card)] != c.false;
+        return player.cards[@backingInt(card)] != 0;
     }
 
     pub fn owns(player: *const Player, w: WeaponType) bool {
-        return player.weaponowned[@backingInt(w)] != c.false;
+        return player.weaponowned[@backingInt(w)] != 0;
     }
 
     pub fn power(player: *Player, p: PowerType) *c_int {
@@ -170,9 +172,7 @@ pub const Player = extern struct {
 // INTERMISSION
 // Structure passed e.g. to WI_Start(wb)
 //
-pub const WbPlayer = extern struct {
-    in: c.boolean,      // whether the player is in game
-
+pub const WbPlayer = struct {
     // Player stats, kills, collected items etc.
     skills: c_int,
     sitems: c_int,
@@ -182,11 +182,11 @@ pub const WbPlayer = extern struct {
     score: c_int,       // current score on entry, modified on return
 };
 
-pub const WbStart = extern struct {
+pub const WbStart = struct {
     epsd: c_int,    // episode # (0-2)
 
     // if true, splash the secret level
-    didsecret: c.boolean,
+    didsecret: bool,
 
     // previous and next levels, origin 0
     last: c_int,

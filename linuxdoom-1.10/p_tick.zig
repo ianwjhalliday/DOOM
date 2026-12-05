@@ -157,7 +157,7 @@ pub fn P_Ticker() void {
     }
 
     // pause if in menu and at least one tic has been run
-    if (g_game.netgame == c.false
+    if (!g_game.netgame
         and m_menu.menuactive
         and !g_game.demoplayback
         and g_game.players[g_game.consoleplayer].viewz != 1) {
@@ -165,7 +165,7 @@ pub fn P_Ticker() void {
     }
 
     for (&g_game.players, 0..) |*player, i| {
-        if (g_game.playeringame[i] != c.false) {
+        if (g_game.playeringame[i]) {
             p_user.P_PlayerThink(player);
         }
     }
