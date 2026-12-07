@@ -780,17 +780,17 @@ fn I_SoundDebugInit() void {
 }
 
 /// The argument following a command line parameter, if both are present.
-fn I_ParmValue(parm: [*:0]const u8) ?[:0]const u8 {
+fn I_ParmValue(parm: [:0]const u8) ?[:0]const u8 {
     const p = m_argv.M_CheckParm(parm);
-    if (p == 0 or p >= m_argv.myargc - 1) return null;
-    return std.mem.span(m_argv.myargv[@intCast(p + 1)]);
+    if (p == 0 or p >= m_argv.myargs.len - 1) return null;
+    return m_argv.myargs[p + 1];
 }
 
 /// A number following a command line parameter, if both are present.
-fn I_ParmNumber(parm: [*:0]const u8) ?c_int {
+fn I_ParmNumber(parm: [:0]const u8) ?c_int {
     const value = I_ParmValue(parm) orelse return null;
     return std.fmt.parseInt(c_int, value, 10) catch
-        I_Error("%s expects a number, not %s\n", parm, value.ptr);
+        I_Error("%s expects a number, not %s\n", parm.ptr, value.ptr);
 }
 
 const SND_NUMVOICES = 8;

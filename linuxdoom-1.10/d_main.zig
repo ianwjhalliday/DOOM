@@ -4,7 +4,6 @@ const ST_Drawer = @import("st_stuff.zig").ST_Drawer;
 
 const std = @import("std");
 const fmt = std.fmt;
-const M_CheckParm = @import("m_argv.zig").M_CheckParm;
 const M_LoadDefaults = @import("m_misc.zig").M_LoadDefaults;
 const z_zone = @import("z_zone.zig");
 const Z_Init = z_zone.Z_Init;
@@ -50,6 +49,8 @@ const I_StartFrame = i_video.I_StartFrame;
 const I_UpdateNoBlit = i_video.I_UpdateNoBlit;
 const I_FinishUpdate = i_video.I_FinishUpdate;
 const I_SetPalette = i_video.I_SetPalette;
+
+const m_argv = @import("m_argv.zig");
 
 const m_menu = @import("m_menu.zig");
 const M_Drawer = m_menu.M_Drawer;
@@ -330,7 +331,7 @@ fn D_DoomLoop() noreturn {
     }
 
     // TODO: This parm check should be in `D_DoomMain()`
-    if (M_CheckParm("-debugfile") != 0) {
+    if (m_argv.M_CheckParm("-debugfile") != 0) {
         var buffer: [20]u8 = undefined;
         const filename = fmt.bufPrintSentinel(&buffer, "debug{}.txt", .{g_game.consoleplayer}, 0) catch unreachable;
         const stdout = i_system.stdout();
@@ -514,7 +515,7 @@ fn IdentifyVersion() void {
     };
     basedefault = fmt.bufPrint(&basedefault_buf, "{s}/.doomrc", .{home}) catch unreachable;
 
-    if (M_CheckParm("-shdev") != 0) {
+    if (m_argv.M_CheckParm("-shdev") != 0) {
         doomstat.gamemode = .Shareware;
         devparm = true;
         D_AddFile(DEVDATA ++ "doom1.wad");
@@ -524,7 +525,7 @@ fn IdentifyVersion() void {
         return;
     }
 
-    if (M_CheckParm("-regdev") != 0) {
+    if (m_argv.M_CheckParm("-regdev") != 0) {
         doomstat.gamemode = .Registered;
         devparm = true;
         D_AddFile(DEVDATA ++ "doom.wad");
@@ -535,7 +536,7 @@ fn IdentifyVersion() void {
         return;
     }
 
-    if (M_CheckParm("-comdev") != 0) {
+    if (m_argv.M_CheckParm("-comdev") != 0) {
         doomstat.gamemode = .Commercial;
         devparm = true;
         D_AddFile(DEVDATA ++ "doom2.wad");
@@ -606,74 +607,17 @@ fn IdentifyVersion() void {
 // Find a Response File
 //
 
-// TODO: Use `myargs` instead once safe to do so.
-extern var myargc: c_int;
-extern var myargv: [*c][*c]u8;
-
 fn FindResponseFile() void {
     const stdout = i_system.stdout();
-    const MAXARGVS = 100;
+    const name = m_argv.M_ExpandResponseFile(std.heap.c_allocator, i_system.io) catch |err| switch (err) {
+        error.OutOfMemory => I_Error("\nOut of memory reading the response file!"),
+        error.FileNotFound => I_Error("\nNo such response file!"),
+        else => I_Error("\nCouldn't read the response file: %s", @errorName(err).ptr),
+    } orelse return;
 
-    for (1..@intCast(myargc)) |i| {
-        if (myargv[i][0] == '@') {
-            // TODO: Extract this body to a func in m_argv.zig
-            // (and, of course, make it more zig idiomatic)
-
-            // READ THE RESPONSE FILE INTO MEMORY
-            const responsefile = std.mem.span(myargv[i] + 1);
-            const file = std.Io.Dir.cwd().readFileAlloc(i_system.io, responsefile, std.heap.c_allocator, .unlimited) catch {
-                I_Error("\nNo such response file!");
-            };
-            stdout.print("Found response file {s}!\n", .{responsefile}) catch unreachable;
-            const size = file.len;
-
-            // KEEP ALL CMDLINE ARGS FOLLOWING @RESPONSEFILE ARG
-            const originalargv = myargv;
-
-            // TODO: assign to `myargs`
-            myargv = (std.heap.c_allocator.alloc([*c]u8, MAXARGVS) catch unreachable).ptr;
-            @memset(myargv[0 .. MAXARGVS - 1], 0);
-
-            const infile = @as([*]u8, @ptrCast(file));
-            var indexinfile: usize = 0;
-
-            while (indexinfile < i) : (indexinfile += 1) {
-                myargv[indexinfile] = originalargv[indexinfile];
-            }
-
-            var k: usize = 0;
-            while (k < size) {
-                myargv[indexinfile] = infile + k;
-                indexinfile += 1;
-
-                while (k < size and (infile[k] >= ' ' + 1 and infile[k] <= 'z')) {
-                    k += 1;
-                }
-                infile[k] = 0;
-                while (k < size and (infile[k] <= ' ' or infile[k] > 'z')) {
-                    k += 1;
-                }
-            }
-
-            k = i + 1;
-            while (k < myargc) : ({
-                k += 1;
-                indexinfile += 1;
-            }) {
-                myargv[indexinfile] = originalargv[k];
-            }
-            myargc = @intCast(indexinfile);
-
-            // DISPLAY ARGS
-            stdout.print("{} command-line args:\n", .{myargc - 1}) catch unreachable;
-            k = 1;
-            while (k < myargc) : (k += 1) {
-                stdout.print("{s}\n", .{myargv[k]}) catch unreachable;
-            }
-
-            break;
-        }
-    }
+    stdout.print("Found response file {s}!\n", .{name}) catch unreachable;
+    stdout.print("{} command-line args:\n", .{m_argv.myargs.len - 1}) catch unreachable;
+    for (m_argv.myargs[1..]) |arg| stdout.print("{s}\n", .{arg}) catch unreachable;
 }
 
 //
@@ -684,18 +628,18 @@ pub fn D_DoomMain() noreturn {
 
     IdentifyVersion();
 
-    if (doomstat.language == .French or M_CheckParm("-french") != 0)
+    if (doomstat.language == .French or m_argv.M_CheckParm("-french") != 0)
         d_strings.setLanguage(.French);
 
     doomstat.modifiedgame = false;
 
-    nomonsters = M_CheckParm("-nomonsters") != 0;
-    respawnparm = M_CheckParm("-respawn") != 0;
-    fastparm = M_CheckParm("-fast") != 0;
-    devparm = M_CheckParm("-devparm") != 0;
-    if (M_CheckParm("-altdeath") != 0) {
+    nomonsters = m_argv.M_CheckParm("-nomonsters") != 0;
+    respawnparm = m_argv.M_CheckParm("-respawn") != 0;
+    fastparm = m_argv.M_CheckParm("-fast") != 0;
+    devparm = m_argv.M_CheckParm("-devparm") != 0;
+    if (m_argv.M_CheckParm("-altdeath") != 0) {
         g_game.setDeathmatchMode(2);
-    } else if (M_CheckParm("-deathmatch") != 0) {
+    } else if (m_argv.M_CheckParm("-deathmatch") != 0) {
         g_game.setDeathmatchMode(1);
     }
 
@@ -724,26 +668,20 @@ pub fn D_DoomMain() noreturn {
         stdout.print("{s}", .{d_strings.text.D_DEVSTR}) catch unreachable;
     }
 
-    if (M_CheckParm("-cdrom") != 0) {
+    if (m_argv.M_CheckParm("-cdrom") != 0) {
         stdout.print("{s}", .{d_strings.text.D_CDROM}) catch unreachable;
         std.Io.Dir.createDirAbsolute(i_system.io, "c:\\doomdata", .default_dir) catch unreachable;
         basedefault = fmt.bufPrint(&basedefault_buf, "{s}", .{"c:/doomdata/default.cfg"}) catch unreachable;
     }
 
     // turbo option
-    var p = @as(usize, @intCast(M_CheckParm("-turbo")));
+    var p = m_argv.M_CheckParm("-turbo");
     if (p != 0) {
-        var scale: usize = 200;
+        const scale = if (p < m_argv.myargs.len - 1)
+            std.math.clamp(fmt.parseInt(usize, m_argv.myargs[p + 1], 10) catch 200, 10, 400)
+        else
+            200;
 
-        if (p < myargc - 1) {
-            scale = fmt.parseInt(usize, std.mem.span(myargv[p + 1]), 10) catch 0;
-        }
-        if (scale < 10) {
-            scale = 10;
-        }
-        if (scale > 400) {
-            scale = 400;
-        }
         stdout.print("turbo scale: {}%\n", .{scale}) catch unreachable;
         g_game.forwardmove[0] = g_game.forwardmove[0] * @as(c_int, @intCast(scale / 100));
         g_game.forwardmove[1] = g_game.forwardmove[1] * @as(c_int, @intCast(scale / 100));
@@ -758,51 +696,42 @@ pub fn D_DoomMain() noreturn {
     //
     // convenience hack to allow -wart e m to add a wad file
     // prepend a tilde to the filename so wadfile will be reloadable
-    p = @intCast(M_CheckParm("-wart"));
+    p = m_argv.M_CheckParm("-wart");
     if (p != 0) {
-        myargv[p][4] = 'p'; // big hack, change to -warp
-
         var file: []u8 = undefined;
         // Map name handling.
         switch (doomstat.gamemode) {
             .Shareware, .Retail, .Registered => {
-                file = fmt.bufPrint(&filebuf, "~" ++ DEVMAPS ++ "E{}M{}.wad", .{myargv[p + 1][0], myargv[p + 2][0]}) catch unreachable;
-                stdout.print("Warping to Episode {s}, Map {s}.\n", .{myargv[p + 1], myargv[p + 2]}) catch unreachable;
+                file = fmt.bufPrint(&filebuf, "~" ++ DEVMAPS ++ "E{c}M{c}.wad", .{m_argv.myargs[p + 1][0], m_argv.myargs[p + 2][0]}) catch unreachable;
+                stdout.print("Warping to Episode {s}, Map {s}.\n", .{m_argv.myargs[p + 1], m_argv.myargs[p + 2]}) catch unreachable;
             },
 
             .Commercial, .Indetermined => {
-                const num = fmt.parseInt(usize, std.mem.span(myargv[p + 1]), 10) catch 0;
-                if (num < 10) {
-                    file = fmt.bufPrint(&filebuf, "~" ++ DEVMAPS ++ "cdata/map0{}.wad", .{num}) catch unreachable;
-                } else {
-                    file = fmt.bufPrint(&filebuf, "~" ++ DEVMAPS ++ "cdata/map{}.wad", .{num}) catch unreachable;
-                }
+                const num = fmt.parseInt(usize, m_argv.myargs[p + 1], 10) catch 0;
+                file = fmt.bufPrint(&filebuf, "~" ++ DEVMAPS ++ "cdata/map{:0>2}.wad", .{num}) catch unreachable;
             },
         }
         D_AddFile(file);
     }
 
-    p = @intCast(M_CheckParm("-file"));
+    p = m_argv.M_CheckParm("-file");
     if (p != 0) {
         // the parms after p are wadfile/lump names,
         // until end of parms or another - preceded parm
         doomstat.modifiedgame = true; // homebrew levels
         p += 1;
-        while (p != myargc and myargv[p][0] != '-') : (p += 1) {
-            D_AddFile(std.mem.span(myargv[p]));
+        while (p != m_argv.myargs.len and m_argv.myargs[p][0] != '-') : (p += 1) {
+            D_AddFile(m_argv.myargs[p]);
         }
     }
 
-    p = @intCast(M_CheckParm("-playdemo"));
+    p = m_argv.M_CheckParm("-playdemo");
+    if (p == 0) p = m_argv.M_CheckParm("-timedemo");
 
-    if (p == 0) {
-        p = @intCast(M_CheckParm("-timedemo"));
-    }
-
-    if (p != 0 and p < myargc - 1) {
-        const file = fmt.bufPrint(&filebuf, "{s}.lmp", .{myargv[p + 1]}) catch unreachable;
+    if (p != 0 and p < m_argv.myargs.len - 1) {
+        const file = fmt.bufPrint(&filebuf, "{s}.lmp", .{m_argv.myargs[p + 1]}) catch unreachable;
         D_AddFile(file);
-        stdout.print("Playing demo {s}.lmp.\n", .{myargv[p + 1]}) catch unreachable;
+        stdout.print("Playing demo {s}.lmp.\n", .{m_argv.myargs[p + 1]}) catch unreachable;
     }
 
     // get skill / episode / map from parms
@@ -811,40 +740,42 @@ pub fn D_DoomMain() noreturn {
     startmap = 1;
     autostart = false;
 
-    p = @intCast(M_CheckParm("-skill"));
-    if (p != 0 and p < myargc - 1) {
-        startskill = @fromBackingInt(myargv[p + 1][0] - '1');
+    p = m_argv.M_CheckParm("-skill");
+    if (p != 0 and p < m_argv.myargs.len - 1) {
+        startskill = @fromBackingInt(m_argv.myargs[p + 1][0] - '1');
         autostart = true;
     }
 
-    p = @intCast(M_CheckParm("-episode"));
-    if (p != 0 and p < myargc - 1) {
-        startepisode = myargv[p + 1][0] - '0';
+    p = m_argv.M_CheckParm("-episode");
+    if (p != 0 and p < m_argv.myargs.len - 1) {
+        startepisode = m_argv.myargs[p + 1][0] - '0';
         startmap = 1;
         autostart = true;
     }
 
-    p = @intCast(M_CheckParm("-timer"));
-    if (p != 0 and p < myargc - 1 and g_game.deathmatch) {
-        const time = fmt.parseInt(usize, std.mem.span(myargv[p + 1]), 10) catch 0;
+    p = m_argv.M_CheckParm("-timer");
+    if (p != 0 and p < m_argv.myargs.len - 1 and g_game.deathmatch) {
+        const time = fmt.parseInt(usize, m_argv.myargs[p + 1], 10) catch 0;
         stdout.print("Levels will end after {} minute", .{time}) catch unreachable;
         if (time > 1)
             stdout.print("s", .{}) catch unreachable;
         stdout.print(".\n", .{}) catch unreachable;
     }
 
-    p = @intCast(M_CheckParm("-avg"));
-    if (p != 0 and p < myargc - 1 and g_game.deathmatch) {
+    p = m_argv.M_CheckParm("-avg");
+    if (p != 0 and p < m_argv.myargs.len - 1 and g_game.deathmatch) {
         stdout.print("Austin Virtual Gaming: Levels will end after 20 minutes\n", .{}) catch unreachable;
     }
 
-    p = @intCast(M_CheckParm("-warp"));
-    if (p != 0 and p < myargc - 1) {
+    // -wart also warps, after loading the map's dev WAD above.
+    p = m_argv.M_CheckParm("-warp");
+    if (p == 0) p = m_argv.M_CheckParm("-wart");
+    if (p != 0 and p < m_argv.myargs.len - 1) {
         if (doomstat.gamemode == .Commercial) {
-            startmap = fmt.parseInt(c_int, std.mem.span(myargv[p + 1]), 10) catch 0;
+            startmap = fmt.parseInt(c_int, m_argv.myargs[p + 1], 10) catch 0;
         } else {
-            startepisode = myargv[p + 1][0] - '0';
-            startmap = myargv[p + 2][0] - '0';
+            startepisode = m_argv.myargs[p + 1][0] - '0';
+            startmap = m_argv.myargs[p + 2][0] - '0';
         }
         autostart = true;
     }
@@ -934,30 +865,30 @@ pub fn D_DoomMain() noreturn {
     ST_Init();
 
     // start the apropriate game based on parms
-    p = @intCast(M_CheckParm("-record"));
+    p = m_argv.M_CheckParm("-record");
 
-    if (p != 0 and p < myargc - 1) {
-        G_RecordDemo(std.mem.span(myargv[p + 1]));
+    if (p != 0 and p < m_argv.myargs.len - 1) {
+        G_RecordDemo(m_argv.myargs[p + 1]);
         autostart = true;
     }
 
-    p = @intCast(M_CheckParm("-playdemo"));
-    if (p != 0 and p < myargc - 1) {
+    p = m_argv.M_CheckParm("-playdemo");
+    if (p != 0 and p < m_argv.myargs.len - 1) {
         g_game.singledemo = true; // quit after one demo
-        G_DeferedPlayDemo(std.mem.span(myargv[p + 1]));
+        G_DeferedPlayDemo(m_argv.myargs[p + 1]);
         D_DoomLoop(); // never returns
     }
 
-    p = @intCast(M_CheckParm("-timedemo"));
-    if (p != 0 and p < myargc - 1) {
-        G_TimeDemo(std.mem.span(myargv[p + 1]));
+    p = m_argv.M_CheckParm("-timedemo");
+    if (p != 0 and p < m_argv.myargs.len - 1) {
+        G_TimeDemo(m_argv.myargs[p + 1]);
         D_DoomLoop(); // never returns
     }
 
-    p = @intCast(M_CheckParm("-loadgame"));
-    if (p != 0 and p < myargc - 1) {
-        const dir = if (M_CheckParm("-cdrom") != 0) "c:\\doomdata\\" else "";
-        const file = fmt.bufPrintSentinel(&filebuf, "{s}{s}{c}.dsg", .{ dir, d_strings.SAVEGAMENAME, myargv[p + 1][0] }, 0) catch unreachable;
+    p = m_argv.M_CheckParm("-loadgame");
+    if (p != 0 and p < m_argv.myargs.len - 1) {
+        const dir = if (m_argv.M_CheckParm("-cdrom") != 0) "c:\\doomdata\\" else "";
+        const file = fmt.bufPrintSentinel(&filebuf, "{s}{s}{c}.dsg", .{ dir, d_strings.SAVEGAMENAME, m_argv.myargs[p + 1][0] }, 0) catch unreachable;
         G_LoadGame(file);
     }
 

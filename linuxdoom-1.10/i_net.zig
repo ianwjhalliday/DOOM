@@ -170,31 +170,17 @@ pub fn I_InitNetwork() void {
 
     // set up for network
     var i = M_CheckParm("-dup");
-    if (i != 0 and i < m_argv.myargc-1) {
-        d_net.doomcom.ticdup = m_argv.myargv[@intCast(i+1)][0]-'0';
-        if (d_net.doomcom.ticdup < 1) {
-            d_net.doomcom.ticdup = 1;
-        }
-        if (d_net.doomcom.ticdup > 9) {
-            d_net.doomcom.ticdup = 9;
-        }
-    } else {
-        d_net.doomcom.ticdup = 1;
-    }
+    const dup_arg = if (i != 0 and i < m_argv.myargs.len - 1) m_argv.myargs[i + 1][0] - '0' else 1;
+    d_net.doomcom.ticdup = std.math.clamp(dup_arg, 1, 9);
 
-    if (M_CheckParm("-extratic") != 0) {
-        d_net.doomcom.extratics = 1;
-    } else {
-        d_net.doomcom.extratics = 0;
-    }
+    d_net.doomcom.extratics = @intFromBool(M_CheckParm("-extratic") != 0);
 
-    const p = M_CheckParm("-port");
-    if (p != 0 and p < m_argv.myargc-1) {
-        DOOMPORT = std.fmt.parseInt(u16, mem.span(m_argv.myargv[@intCast(p+1)]), 0) catch {
-            I_Error("Couldn't parse value for -port: '%s'\n", m_argv.myargv[@intCast(p+1)]);
+    i = M_CheckParm("-port");
+    if (i != 0 and i < m_argv.myargs.len - 1) {
+        DOOMPORT = std.fmt.parseInt(u16, m_argv.myargs[i + 1], 0) catch {
+            I_Error("Couldn't parse value for -port: '%s'\n", m_argv.myargs[i + 1].ptr);
         };
-        const stdout = i_system.stdout();
-        stdout.print("using alternate port {}\n", .{DOOMPORT}) catch unreachable;
+        i_system.stdout().print("using alternate port {}\n", .{DOOMPORT}) catch unreachable;
     }
 
     // parse network game options,
@@ -214,27 +200,26 @@ pub fn I_InitNetwork() void {
     g_game.netgame = true;
 
     // parse player number and host list
-    d_net.doomcom.consoleplayer = m_argv.myargv[@intCast(i+1)][0]-'1';
+    d_net.doomcom.consoleplayer = m_argv.myargs[i + 1][0] - '1';
 
     d_net.doomcom.numnodes = 1;      // this node for sure
 
-    i += 1;
-    i += 1; // Not a typo, original C code had i++ before the loop and
-            // ++i in the while condition expression
-    while (i < m_argv.myargc and m_argv.myargv[@intCast(i)][0] != '-') : (i += 1) {
-        sendaddress[@intCast(d_net.doomcom.numnodes)].family = std.c.AF.INET;
-        sendaddress[@intCast(d_net.doomcom.numnodes)].port = mem.nativeToBig(u16, DOOMPORT);
-        if (m_argv.myargv[@intCast(i)][0] == '.') {
-            sendaddress[@intCast(d_net.doomcom.numnodes)].addr
-                = c.inet_addr(m_argv.myargv[@intCast(i)]+1);
+    i += 2; // advance past -net and its first arg
+    for (m_argv.myargs[i..]) |arg| {
+        if (arg[0] == '-') break;
+        const numnodes: usize = @intCast(d_net.doomcom.numnodes);
+
+        sendaddress[numnodes].family = std.c.AF.INET;
+        sendaddress[numnodes].port = mem.nativeToBig(u16, DOOMPORT);
+        if (arg[0] == '.') {
+            sendaddress[numnodes].addr = c.inet_addr(arg[1..]);
         } else {
-            const hostentry = c.gethostbyname(m_argv.myargv[@intCast(i)]);
-            if (hostentry == null) {
-                I_Error("gethostbyname: couldn't find %s", m_argv.myargv[@intCast(i)]);
-            }
-            sendaddress[@intCast(d_net.doomcom.numnodes)].addr
+            const hostentry = c.gethostbyname(arg) orelse
+                I_Error("gethostbyname: couldn't find %s", arg.ptr);
+            sendaddress[numnodes].addr
                 = mem.bytesAsValue(u32, hostentry[0].h_addr_list[0][0..4]).*;
         }
+
         d_net.doomcom.numnodes += 1;
     }
 

@@ -193,8 +193,8 @@ pub fn M_LoadDefaults() void {
 
     // check for a custom default file
     const arg_i: usize = @intCast(M_CheckParm("-config"));
-    if (arg_i > 0 and arg_i < m_argv.myargc - 1) {
-        defaultfile = mem.span(m_argv.myargv[arg_i + 1]);
+    if (arg_i > 0 and arg_i < m_argv.myargs.len - 1) {
+        defaultfile = m_argv.myargs[arg_i + 1];
         i_system.stdout().print("\tdefault file: {s}\n", .{defaultfile}) catch {};
     } else {
         defaultfile = d_main.basedefault;

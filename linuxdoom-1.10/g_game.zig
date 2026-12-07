@@ -1420,8 +1420,8 @@ pub fn G_RecordDemo(name: []const u8) void {
     demoname = fmt.bufPrintSentinel(&demonamebuf, "{s}.lmp", .{name}, 0) catch unreachable;
     const i: usize = @intCast(M_CheckParm("-maxdemo"));
     const maxsize: u32 =
-        if (i != 0 and i<m_argv.myargc-1)
-            (fmt.parseInt(u32, mem.span(m_argv.myargv[i+1]), 0) catch 128)*1024
+        if (i != 0 and i < m_argv.myargs.len - 1)
+            (fmt.parseInt(u32, m_argv.myargs[i + 1], 0) catch 128)*1024
         else
             0x20000;
     // TODO: Make demobuffer a slice, eliminate demobufferslice and demoend

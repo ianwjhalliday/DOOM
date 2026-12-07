@@ -10,23 +10,10 @@ pub fn main(init: std.process.Init) noreturn {
 
     // The arena lives for the whole process, as the args must.
     const allocator = init.arena.allocator();
-
     const args = init.minimal.args.toSlice(allocator) catch {
         std.log.err("Out of memory reading arguments", .{});
         std.process.exit(1);
     };
-
-    const cargv = allocator.alloc([*c]const u8, args.len) catch {
-        std.log.err("Out of memory reading arguments", .{});
-        std.process.exit(1);
-    };
-    for (args, 0..) |arg, i| {
-        cargv[i] = arg.ptr;
-    }
-
-    // TODO: eliminate myargc/v and use myargs directly
-    m_argv.myargc = @intCast(args.len);
-    m_argv.myargv = @ptrCast(cargv);
     m_argv.myargs = args;
 
     D_DoomMain();

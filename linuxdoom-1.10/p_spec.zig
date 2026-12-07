@@ -587,7 +587,7 @@ pub fn P_SpawnSpecials() void {
 
     i = m_argv.M_CheckParm("-timer");
     if (i != 0 and g_game.deathmatch) {
-        const minutes = std.fmt.parseInt(c_int, std.mem.span(m_argv.myargv[@intCast(i + 1)]), 10) catch 0;
+        const minutes = std.fmt.parseInt(c_int, m_argv.myargs[i + 1], 10) catch 0;
         levelTimer = true;
         // Wraps above 1022 minutes, as vanilla does.
         levelTimeCount = minutes *% 60 *% 35;
