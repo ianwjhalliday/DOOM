@@ -133,6 +133,7 @@ pub fn EV_DoCeiling(line: *c.line_t, ceiltype: CeilingType) bool {
                 ceil.topheight = sec.ceilingheight;
                 ceil.bottomheight = sec.floorheight +% 8 * FRACUNIT;
                 ceil.direction = .Down;
+                ceil.olddirection = .Down;
                 ceil.speed = CEILSPEED * 2;
             },
             .silentCrushAndRaise, .crushAndRaise => {
@@ -144,11 +145,13 @@ pub fn EV_DoCeiling(line: *c.line_t, ceiltype: CeilingType) bool {
                 ceil.bottomheight = sec.floorheight;
                 if (ceiltype != .lowerToFloor) ceil.bottomheight +%= 8 * FRACUNIT;
                 ceil.direction = .Down;
+                ceil.olddirection = .Down;
                 ceil.speed = CEILSPEED;
             },
             .raiseToHighest => {
                 ceil.topheight = p_spec.P_FindHighestCeilingSurrounding(sec);
                 ceil.direction = .Up;
+                ceil.olddirection = .Up;
                 ceil.speed = CEILSPEED;
             },
         }

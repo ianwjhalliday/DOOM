@@ -132,6 +132,7 @@ fn initPlat(plat: *Plat, init: PlatInit) void {
     plat.high = init.high;
     plat.wait = init.wait;
     plat.status = init.status;
+    plat.oldstatus = init.status;
     s_sound.S_StartSound(@ptrCast(&plat.sector.soundorg), init.sfx);
 }
 
