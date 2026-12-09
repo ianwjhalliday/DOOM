@@ -139,7 +139,7 @@ pub fn T_MoveFloor(floor: *Floor) void {
     const res = T_MovePlane(floor.sector, floor.speed, floor.floordestheight, floor.crush, .Floor, floor.direction);
 
     if (@mod(p_tick.leveltime, 8) == 0) {
-        s_sound.S_StartSound(@ptrCast(&floor.sector.soundorg), .stnmov);
+        s_sound.S_StartSound(.ofSector(floor.sector), .stnmov);
     }
 
     if (res != .PastDest) return;
@@ -155,7 +155,7 @@ pub fn T_MoveFloor(floor: *Floor) void {
 
     p_tick.P_RemoveThinker(&floor.thinker);
 
-    s_sound.S_StartSound(@ptrCast(&floor.sector.soundorg), .pstop);
+    s_sound.S_StartSound(.ofSector(floor.sector), .pstop);
 }
 
 fn minBottomTextureHeight(sec: *c.sector_t) fixed_t {

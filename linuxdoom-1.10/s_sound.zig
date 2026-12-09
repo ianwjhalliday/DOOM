@@ -1,3 +1,4 @@
+const c = @import("c");
 const std = @import("std");
 
 const i_sound = @import("i_sound.zig");
@@ -14,6 +15,7 @@ const m_angle = @import("m_angle.zig");
 const ANGLETOFINESHIFT = m_angle.ANGLETOFINESHIFT;
 
 const m_fixed = @import("m_fixed.zig");
+const fixed_t = m_fixed.fixed_t;
 const FixedAbs = m_fixed.FixedAbs;
 const FixedMul = m_fixed.FixedMul;
 const FRACBITS = m_fixed.FRACBITS;
@@ -58,9 +60,28 @@ const NORM_SEP = 128;
 const S_STEREO_SWING = 96 * 0x10000;
 
 
+/// Sound can originate from either a map object or a sector
+const Origin = union(enum) {
+    mobj: *MObj,
+    sector: *c.sector_t,
+
+    pub fn ofMObj(mo: ?*MObj) ?Origin { return .{ .mobj = mo orelse return null }; }
+    pub fn ofSector(sec: ?*c.sector_t) ?Origin { return .{ .sector = sec orelse return null }; }
+
+    fn pos(o: Origin) struct { fixed_t, fixed_t } {
+        return switch (o) {
+            .mobj => |mo| .{ mo.x, mo.y },
+            .sector => |s| .{ s.soundorg.x, s.soundorg.y },
+        };
+    }
+    fn eql(a: ?Origin, b: ?Origin) bool { return std.meta.eql(a, b); }
+    fn eqlMObj(a: Origin, b: ?*MObj) bool { return a == .mobj and a.mobj == b; }
+};
+
+
 const Channel = struct {
     sfxinfo: ?*SfxInfo = null,
-    origin: ?*MObj = null,
+    origin: ?Origin = null,
     handle: c_int = 0,
 };
 
@@ -124,11 +145,7 @@ pub fn S_Init(sfxVolume: c_int, musicVolume: c_int) void {
 pub fn S_Start() void {
     // kill all playing sounds at start of level
     //  (trust me - a good idea)
-    for (channels) |*ch| {
-        if (ch.sfxinfo != null) {
-            S_StopChannel(ch);
-        }
-    }
+    for (channels) |*ch| S_StopChannel(ch);
 
     // start new music for the level
     mus_paused = false;
@@ -157,7 +174,7 @@ pub fn S_Start() void {
 
 
 
-fn S_StartSoundAtVolume(origin: ?*MObj, sfx: Sfx, volume_p: c_int) void {
+pub fn S_StartSound(opt_origin: ?Origin, sfx: Sfx) void {
     if (sfx == .None or sfx == .NUMSFX) {
         I_Error("Bad sfx #: %d", @as(c_int, @backingInt(sfx)));
     }
@@ -167,20 +184,16 @@ fn S_StartSoundAtVolume(origin: ?*MObj, sfx: Sfx, volume_p: c_int) void {
     // Initialize sound parameters
     var pitch: c_int = NORM_PITCH;
     var priority: c_int = NORM_PRIORITY;
-    var volume: c_int = volume_p;
+    var volume = snd_SfxVolume;
 
     if (sfx_info.link != null) {
         pitch = sfx_info.pitch;
         priority = sfx_info.priority;
         volume += sfx_info.volume;
 
-        if (volume < 1) {
-            return;
-        }
+        if (volume < 1) return;
 
-        if (volume > snd_SfxVolume) {
-            volume = snd_SfxVolume;
-        }
+        volume = @min(volume, snd_SfxVolume);
     }
 
 
@@ -189,38 +202,29 @@ fn S_StartSoundAtVolume(origin: ?*MObj, sfx: Sfx, volume_p: c_int) void {
     var sep: c_int = NORM_SEP;
 
     const listener = g_game.players[g_game.consoleplayer].mo;
-    if (origin != null and origin != listener) {
-        const rc = S_AdjustSoundParams(
-            g_game.players[g_game.consoleplayer].mo.?,
-            origin.?,
-            &volume,
-            &sep,
-            &pitch
-        );
+    if (opt_origin) |origin| if (!origin.eqlMObj(listener)) {
+        volume, sep = S_AdjustSoundParams(listener.?, origin);
+        if (volume < 1) return; // inaudible
 
-        if (!rc) {
-            return;
-        }
-
-        if (origin.?.x == listener.?.x and origin.?.y == listener.?.y) {
+        const sx, const sy = origin.pos();
+        if (sx == listener.?.x and sy == listener.?.y) {
             sep = NORM_SEP;
         }
-    }
+    };
 
     // hacks to vary the sfx pitches
-    if (sfx == .sawup or sfx == .sawidl or sfx == .sawful or sfx == .sawhit) {
-        pitch += 8 - @mod(M_Random(), 16);
-        pitch = std.math.clamp(pitch, 0, 255);
-    } else if (sfx != .itemup and sfx != .tink) {
-        pitch += 16 - @mod(M_Random(), 32);
-        pitch = std.math.clamp(pitch, 0, 255);
-    }
+    const spread: c_int = switch (sfx) {
+        .sawup, .sawidl, .sawful, .sawhit => 8,
+        .itemup, .tink => 0,
+        else => 16,
+    };
+    if (spread != 0) pitch = std.math.clamp(pitch + spread - @mod(M_Random(), 2 * spread), 0, 255);
 
     // kill old sound
-    S_StopSound(origin);
+    S_StopSound(opt_origin);
 
     // try to find a channel and give up if none found
-    const ch = S_getChannel(origin, sfx_info) orelse return;
+    const ch = S_getChannel(opt_origin, sfx_info) orelse return;
 
     // get lumpnum if necessary
     if (sfx_info.lumpnum < 0) {
@@ -233,32 +237,17 @@ fn S_StartSoundAtVolume(origin: ?*MObj, sfx: Sfx, volume_p: c_int) void {
     }
 
     // increase the usefulness
-    sfx_info.usefulness += 1;
-    if (sfx_info.usefulness < 1) {
-        sfx_info.usefulness = 1;
-    }
+    sfx_info.usefulness = @max(sfx_info.usefulness + 1, 1);
 
     // Assigns the handle to one of the channels in the
     //  mix/output buffer.
-    ch.handle = i_sound.I_StartSound(
-        sfx_info,
-        volume,
-        sep,
-        pitch,
-        priority
-    );
+    ch.handle = i_sound.I_StartSound(sfx_info, volume, sep, pitch, priority);
 }
 
 
-pub fn S_StartSound(origin: ?*MObj, sfx: Sfx) void {
-    S_StartSoundAtVolume(origin, sfx, snd_SfxVolume);
-}
-
-
-
-pub fn S_StopSound(origin: ?*MObj) void {
+pub fn S_StopSound(origin: ?Origin) void {
     for (channels) |*ch| {
-        if (ch.sfxinfo != null and ch.origin == origin) {
+        if (ch.sfxinfo != null and Origin.eql(ch.origin, origin)) {
             S_StopChannel(ch);
             break;
         }
@@ -271,17 +260,17 @@ pub fn S_StopSound(origin: ?*MObj) void {
 // Stop and resume music, during game PAUSE.
 //
 pub fn S_PauseSound() void {
-    if (mus_playing != null and !mus_paused) {
-        i_sound.I_PauseSong(mus_playing.?.handle);
+    if (mus_playing) |mus| if (!mus_paused) {
+        i_sound.I_PauseSong(mus.handle);
         mus_paused = true;
-    }
+    };
 }
 
 pub fn S_ResumeSound() void {
-    if (mus_playing != null and mus_paused) {
-        i_sound.I_ResumeSong(mus_playing.?.handle);
+    if (mus_playing) |mus| if (mus_paused) {
+        i_sound.I_ResumeSong(mus.handle);
         mus_paused = false;
-    }
+    };
 }
 
 
@@ -290,48 +279,26 @@ pub fn S_ResumeSound() void {
 //
 pub fn S_UpdateSounds(listener: ?*MObj) void {
     for (channels) |*ch| {
-        if (ch.sfxinfo != null) {
-            const sfx = ch.sfxinfo.?;
+        if (ch.sfxinfo == null) continue;
 
-            if (i_sound.I_SoundIsPlaying(ch.handle)) {
-                // initialize parameters
-                var volume: c_int = snd_SfxVolume;
-                var pitch: c_int = NORM_PITCH;
-                var sep: c_int = NORM_SEP;
-
-                if (sfx.link != null) {
-                    pitch = sfx.pitch;
-                    volume += sfx.volume;
-                    if (volume < 1) {
-                        S_StopChannel(ch);
-                        continue;
-                    } else if (volume > snd_SfxVolume) {
-                        volume = snd_SfxVolume;
-                    }
-                }
-
-                // check non-local sounds for distance clipping
-                //  or modify their params
-                if (ch.origin != null and listener != ch.origin) {
-                    const audible = S_AdjustSoundParams(
-                        listener.?,
-                        ch.origin.?,
-                        &volume,
-                        &sep,
-                        &pitch);
-
-                    if (!audible) {
-                        S_StopChannel(ch);
-                    } else {
-                        i_sound.I_UpdateSoundParams(ch.handle, volume, sep, pitch);
-                    }
-                }
-            } else {
-                // if channel is allocated but sound has stopped,
-                //  free it
-                S_StopChannel(ch);
-            }
+        if (!i_sound.I_SoundIsPlaying(ch.handle)) {
+            // if channel is allocated but sound has stopped, free it
+            S_StopChannel(ch);
+            continue;
         }
+
+        // check non-local sounds for distance clipping
+        //  or modify their params
+        if (ch.origin) |origin| if (!origin.eqlMObj(listener)) {
+            const volume, const sep = S_AdjustSoundParams(listener.?, origin);
+
+            if (volume < 1) {
+                // inaudible
+                S_StopChannel(ch);
+            } else {
+                i_sound.I_UpdateSoundParams(ch.handle, volume, sep, NORM_PITCH);
+            }
+        };
     }
 }
 
@@ -406,78 +373,59 @@ fn S_StopMusic() void {
 
 
 fn S_StopChannel(ch: *Channel) void {
-    if (ch.sfxinfo != null) {
-        // stop the sound playing
-        if (i_sound.I_SoundIsPlaying(ch.handle)) {
-            i_sound.I_StopSound(ch.handle);
-        }
-
-        // degrade usefulness of sound data
-        ch.sfxinfo.?.usefulness -= 1;
-
-        ch.sfxinfo = null;
-    }
+    if (ch.sfxinfo == null) return;
+    if (i_sound.I_SoundIsPlaying(ch.handle)) i_sound.I_StopSound(ch.handle);
+    // degrade usefulness of sound data
+    ch.sfxinfo.?.usefulness -= 1;
+    ch.sfxinfo = null;
 }
 
 
 
-//
-// Changes volume, stereo-separation, and pitch variables
-//  from the norm of a sound effect to be played.
-// If the sound is not audible, returns false.
-// Otherwise, modifies parameters and returns true.
-//
-fn S_AdjustSoundParams(listener: *MObj, source: *MObj, vol: *c_int, sep: *c_int, pitch: *c_int) bool {
-    _ = pitch;
-    // calculate the distance to sound origin
-    //  and clip it if necessary
-    const adx = FixedAbs(listener.x -% source.x);
-    const ady = FixedAbs(listener.y -% source.y);
+/// Calculates and returns volume and stereo separation. Volume will be 0
+/// when sound is out of range.
+fn S_AdjustSoundParams(listener: *MObj, source: Origin) struct { c_int, c_int } {
+    // calculate the distance to sound origin and clip it if necessary
+    const sx, const sy = source.pos();
+    const adx = FixedAbs(listener.x -% sx);
+    const ady = FixedAbs(listener.y -% sy);
 
     // From _GG1_ p.428. Appox. eucledian distance fast.
-    var approx_dist = adx +% ady -% ((if (adx < ady) adx else ady) >> 1);
+    var approx_dist = adx +% ady -% (@min(adx, ady) >> 1);
 
-    if (g_game.gamemap != 8 and approx_dist > S_CLIPPING_DIST) {
-        return false;
+    if (approx_dist > S_CLIPPING_DIST) {
+        if (g_game.gamemap != 8) return .{ 0, NORM_SEP };
+        approx_dist = S_CLIPPING_DIST;
     }
 
     // angle of source to listener
-    var angle = r_main.R_PointToAngle2(listener.x,
-                            listener.y,
-                            source.x,
-                            source.y);
+    var angle = r_main.R_PointToAngle2(listener.x, listener.y, sx, sy);
 
-    if (angle > listener.angle) {
-        angle = angle -% listener.angle;
-    } else {
-        angle = angle +% (0xffffffff -% listener.angle);
-    }
+    // BUG: Vanilla's else branch subtracts one extra, since 0xffffffff - a is
+    // -a - 1 and the correct difference is -a. After the shift to a fine angle
+    // this only shows when the difference is an exact multiple of a fine angle
+    // step, and then lands one step lower.
+    angle = if (angle > listener.angle)
+        angle -% listener.angle
+    else
+        angle +% (0xffffffff -% listener.angle);
 
     angle >>= ANGLETOFINESHIFT;
 
     // stereo separation
-    sep.* = 128 - (FixedMul(S_STEREO_SWING, m_angle.finesine[angle]) >> FRACBITS);
+    const sep = NORM_SEP - (FixedMul(S_STEREO_SWING, m_angle.finesine[angle]) >> FRACBITS);
 
     // volume calculation
-    if (approx_dist < S_CLOSE_DIST) {
-        vol.* = snd_SfxVolume;
-    } else if (g_game.gamemap == 8) {
-        if (approx_dist > S_CLIPPING_DIST) {
-            approx_dist = S_CLIPPING_DIST;
-        }
-
-        vol.* =
-            15 + @divTrunc(
-                (snd_SfxVolume - 15) * ((S_CLIPPING_DIST - approx_dist) >> FRACBITS),
-                S_ATTENUATOR);
-    } else {
+    const vol = if (approx_dist < S_CLOSE_DIST)
+        snd_SfxVolume
+    else if (g_game.gamemap == 8)
+        15 + @divTrunc((snd_SfxVolume - 15) * ((S_CLIPPING_DIST - approx_dist) >> FRACBITS), S_ATTENUATOR)
+    else
         // distance effect
-        vol.* = @divTrunc(
-            snd_SfxVolume * ((S_CLIPPING_DIST - approx_dist) >> FRACBITS),
-            S_ATTENUATOR);
-    }
+        @divTrunc(snd_SfxVolume * ((S_CLIPPING_DIST - approx_dist) >> FRACBITS), S_ATTENUATOR);
 
-    return vol.* > 0;
+    // TODO: Consider adding pitch adjustment back into the sound system
+    return .{ vol, sep };
 }
 
 
@@ -487,10 +435,10 @@ fn S_AdjustSoundParams(listener: *MObj, source: *MObj, vol: *c_int, sep: *c_int,
 // S_getChannel :
 //   If none available, return null.  Otherwise channel.
 //
-fn S_getChannel(origin: ?*MObj, sfxinfo: *SfxInfo) ?*Channel {
+fn S_getChannel(origin: ?Origin, sfxinfo: *SfxInfo) ?*Channel {
     // Find an open channel
     const ch = for (channels) |*ch| {
-        if (ch.sfxinfo == null or origin != null and ch.origin == origin) {
+        if (ch.sfxinfo == null or origin != null and Origin.eql(ch.origin, origin)) {
             break ch;
         }
     } else for (channels) |*ch| {
@@ -504,9 +452,7 @@ fn S_getChannel(origin: ?*MObj, sfxinfo: *SfxInfo) ?*Channel {
         return null;
     };
 
-    if (ch.sfxinfo != null) {
-        S_StopChannel(ch);
-    }
+    S_StopChannel(ch);
 
     // channel is decided to be ch.
     ch.sfxinfo = sfxinfo;

@@ -57,7 +57,7 @@ pub const Plat = extern struct {
 fn setPlatStatus(plat: *Plat, count: c_int, status: PlatStatus, sfx: Sfx) void {
     plat.count = count;
     plat.status = status;
-    s_sound.S_StartSound(@ptrCast(&plat.sector.soundorg), sfx);
+    s_sound.S_StartSound(.ofSector(plat.sector), sfx);
 }
 
 pub fn T_PlatRaise(plat: *Plat) void {
@@ -67,7 +67,7 @@ pub fn T_PlatRaise(plat: *Plat) void {
 
             if (plat.type == .raiseAndChange or plat.type == .raiseToNearestAndChange) {
                 if (@mod(p_tick.leveltime, 8) == 0) {
-                    s_sound.S_StartSound(@ptrCast(&plat.sector.soundorg), .stnmov);
+                    s_sound.S_StartSound(.ofSector(plat.sector), .stnmov);
                 }
             }
 
@@ -126,7 +126,7 @@ fn initPlat(plat: *Plat, init: PlatInit) void {
     plat.wait = init.wait;
     plat.status = init.status;
     plat.oldstatus = init.status;
-    s_sound.S_StartSound(@ptrCast(&plat.sector.soundorg), init.sfx);
+    s_sound.S_StartSound(.ofSector(plat.sector), init.sfx);
 }
 
 pub fn EV_DoPlat(line: *c.line_t, plattype: PlatType, amount: c_int) bool {

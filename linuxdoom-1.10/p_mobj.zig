@@ -359,7 +359,7 @@ fn P_ExplodeMissile(mo: *MObj) void {
     mo.flags &= ~MF_MISSILE;
 
     if (mo.info.deathsound != .None) {
-        S_StartSound(mo, mo.info.deathsound);
+        S_StartSound(.ofMObj(mo), mo.info.deathsound);
     }
 }
 
@@ -537,7 +537,7 @@ fn P_ZMovement(mo: *MObj) void {
                 // after hitting the ground (hard),
                 // and utter appropriate sound.
                 mo.player.?.deltaviewheight = mo.momz >> 3;
-                S_StartSound(mo, .oof);
+                S_StartSound(.ofMObj(mo), .oof);
             }
             mo.momz = 0;
         }
@@ -607,14 +607,14 @@ fn P_NightmareRespawn(mobj: *MObj) void {
     // because of removal of the body?
     var mo = P_SpawnMobj(mobj.x, mobj.y, mobj.subsector.sector[0].floorheight, .TFOG);
     // initiate teleport sound
-    S_StartSound(mo, .telept);
+    S_StartSound(.ofMObj(mo), .telept);
 
     // spawn a teleport fog at the new spot
     const ss = r_main.R_PointInSubsector(x, y);
 
     mo = P_SpawnMobj(x, y, ss.sector[0].floorheight, .TFOG);
 
-    S_StartSound(mo, .telept);
+    S_StartSound(.ofMObj(mo), .telept);
 
     // spawn the new monster
     const mthing = &mobj.spawnpoint;
@@ -785,7 +785,7 @@ pub fn P_RemoveMobj(mobj: *MObj) void {
     P_UnsetThingPosition(mobj);
 
     // stop any playing sound
-    S_StopSound(mobj);
+    S_StopSound(.ofMObj(mobj));
 
     // free block
     P_RemoveThinker(&mobj.thinker);
@@ -819,7 +819,7 @@ pub fn P_RespawnSpecials() void {
     // spawn a teleport fog at the new spot
     const ss = r_main.R_PointInSubsector(x, y);
     var mo = P_SpawnMobj(x, y, ss.sector[0].floorheight, .IFOG);
-    S_StartSound(mo, .itmbk);
+    S_StartSound(.ofMObj(mo), .itmbk);
 
     // find which type to spawn
     const mt = MObjType.fromDoomEdNum(mthing.type) orelse unreachable;
@@ -1070,7 +1070,7 @@ pub fn P_SpawnMissile(source: *MObj, dest: *MObj, motype: MObjType) *MObj {
     const th = P_SpawnMobj(source.x, source.y, source.z +% 4*8*FRACUNIT, motype);
 
     if (th.info.seesound != .None) {
-        S_StartSound(th, th.info.seesound);
+        S_StartSound(.ofMObj(th), th.info.seesound);
     }
 
     th.target = source;     // where it came from
@@ -1132,7 +1132,7 @@ pub fn P_SpawnPlayerMissile(source: *MObj, motype: MObjType) void {
     const th = P_SpawnMobj(x, y, z, motype);
 
     if (th.info.seesound != .None) {
-        S_StartSound(th, th.info.seesound);
+        S_StartSound(.ofMObj(th), th.info.seesound);
     }
 
     th.target = source;

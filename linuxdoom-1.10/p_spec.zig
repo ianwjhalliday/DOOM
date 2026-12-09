@@ -507,11 +507,10 @@ pub fn P_UpdateSpecials() void {
                 .middle => side.midtexture = @intCast(button.btexture),
                 .bottom => side.bottomtexture = @intCast(button.btexture),
             }
-            // BUG: Vanilla passes the address of the soundorg field, not the sector
-            // origin it points to. The sound code reads the origin's x and y from
-            // whatever follows that field in buttonlist, so the pop is positioned
-            // at garbage coordinates and is sometimes too far away to hear.
-            s_sound.S_StartSound(@ptrCast(&button.soundorg), .swtchn);
+            // Vanilla passes &buttonlist[i].soundorg, the address of the field, so
+            // the pop plays at whatever follows it in memory. This plays it at the
+            // switch's sector.
+            s_sound.S_StartSound(.ofSector(button.sector()), .swtchn);
             button.* = .{};
         }
     };

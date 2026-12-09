@@ -56,12 +56,12 @@ pub fn EV_Teleport(line: *c.line_t, side: c_int, thing: *MObj) bool {
 
             // spawn teleport fog at source and destination
             const fog1 = P_SpawnMobj(oldx, oldy, oldz, .TFOG);
-            S_StartSound(fog1, .telept);
+            S_StartSound(.ofMObj(fog1), .telept);
             const an = m.angle >> ANGLETOFINESHIFT;
             const fog2 = P_SpawnMobj(m.x +% 20 *% m_angle.finecosine[an], m.y +% 20 *% m_angle.finesine[an], thing.z, .TFOG);
 
             // emit sound, where?
-            S_StartSound(fog2, .telept);
+            S_StartSound(.ofMObj(fog2), .telept);
 
             // don't move for a bit
             if (thing.player != null) {

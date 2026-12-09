@@ -888,7 +888,7 @@ fn PTR_UseTraverse(in: *c.intercept_t) bool {
     if (in.d.line.*.special == 0) {
         p_maputil.P_LineOpening(in.d.line);
         if (p_maputil.openrange <= 0) {
-            S_StartSound(usething, .noway);
+            S_StartSound(.ofMObj(usething), .noway);
 
             // can't use through a wall
             return false;

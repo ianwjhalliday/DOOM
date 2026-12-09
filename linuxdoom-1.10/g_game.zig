@@ -840,7 +840,7 @@ fn G_CheckSpot(playernum: usize, mthing: *MapThing) bool {
     );
 
     if (players[consoleplayer].viewz != 1) {
-        S_StartSound(mo, .telept);  // don't start sound on first frame
+        S_StartSound(.ofMObj(mo), .telept);  // don't start sound on first frame
     }
 
     return true;

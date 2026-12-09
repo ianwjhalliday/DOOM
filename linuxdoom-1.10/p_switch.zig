@@ -35,7 +35,9 @@ const Button = struct {
     where: ButtonWhere = .top,
     btexture: c_int = 0,
     btimer: c_int = 0,
-    soundorg: ?*c.degenmobj_t = null,
+    pub fn sector(b: *const Button) ?*c.sector_t {
+        return if (b.line) |l| l.frontsector else null;
+    }
 };
 
 const SwitchDef = struct {
@@ -129,11 +131,12 @@ fn P_StartButton(line: *c.line_t, w: ButtonWhere, texture: c_int, time: c_int) v
     // Otherwise look for an empty (finished) button slot to (re)use.
     for (&buttonlist) |*button| {
         if (button.btimer == 0) {
-            button.line = line;
-            button.where = w;
-            button.btexture = texture;
-            button.btimer = time;
-            button.soundorg = &line.frontsector.*.soundorg;
+            button.* = .{
+                .line = line,
+                .where = w,
+                .btexture = texture,
+                .btimer = time,
+            };
             return;
         }
     }
@@ -160,10 +163,10 @@ pub fn P_ChangeSwitchTexture(line: *c.line_t, useAgain: bool) void {
     for (switchlist, 0..) |tex, i| for (parts) |part| {
         if (tex != part.tex.*) continue;
 
-        // BUG: Vanilla plays the sound at buttonlist[0]'s origin, not this
+        // BUG: Vanilla plays the sound at buttonlist[0]'s sector, not this
         // line's sector. It is usually null (full volume, unpositioned) or a
         // stale sector from an earlier button.
-        s_sound.S_StartSound(@ptrCast(buttonlist[0].soundorg), sound);
+        s_sound.S_StartSound(.ofSector(buttonlist[0].sector()), sound);
 
         part.tex.* = @intCast(switchlist[i ^ 1]);
 
