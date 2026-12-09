@@ -246,7 +246,7 @@ pub fn P_PlayerThink(player: *Player) void {
         var newweapon: WeaponType = @fromBackingInt(@intCast((cmd.buttons & c.BT_WEAPONMASK) >> c.BT_WEAPONSHIFT));
 
         if (newweapon == .Fist
-            and player.weaponowned[@backingInt(WeaponType.Chainsaw)] != 0
+            and player.owns(.Chainsaw)
             and !(player.readyweapon == .Chainsaw
                 and player.power(PowerType.Strength).* != 0)) {
             newweapon = .Chainsaw;
@@ -254,13 +254,12 @@ pub fn P_PlayerThink(player: *Player) void {
 
         if (doomstat.gamemode == .Commercial
             and newweapon == .Shotgun
-            and player.weaponowned[@backingInt(WeaponType.SuperShotgun)] != 0
+            and player.owns(.SuperShotgun)
             and player.readyweapon != .SuperShotgun) {
             newweapon = .SuperShotgun;
         }
 
-        if (player.weaponowned[@backingInt(newweapon)] != 0
-            and newweapon != player.readyweapon) {
+        if (player.owns(newweapon) and newweapon != player.readyweapon) {
             // Do not go to plasma or BFG in shareware,
             //  even if cheated.
             if ((newweapon != .Plasma and newweapon != .Bfg) or doomstat.gamemode != .Shareware) {
@@ -271,12 +270,12 @@ pub fn P_PlayerThink(player: *Player) void {
 
     // check for use
     if (cmd.buttons & c.BT_USE != 0) {
-        if (player.usedown == 0) {
+        if (!player.usedown) {
             p_map.P_UseLines(player);
-            player.usedown = 1;
+            player.usedown = true;
         }
     } else {
-        player.usedown = 0;
+        player.usedown = false;
     }
 
     // cycle psprites

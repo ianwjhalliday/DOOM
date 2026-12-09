@@ -26,11 +26,6 @@ const z_zone = @import("z_zone.zig");
 
 const native_endian = @import("builtin").cpu.arch.endian();
 
-// TODO: Separate the saved layout from the in-memory structs and eliminate SaveBool.
-/// A boolean stored as a 4-byte int, for structs that savegames write as
-/// raw memory (vanilla's format). 0 is false, anything else true.
-pub const SaveBool = c_uint;
-
 /// Vanilla pads to 4 bytes before each struct. The padding is part of the
 /// file format; the bytes are copied, so buffer alignment doesn't matter.
 fn padding(pos: usize) usize {

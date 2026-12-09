@@ -548,7 +548,7 @@ pub fn EV_DoDonut(line: *c.line_t) bool {
             s2.specialdata = s2_floor;
             s2_floor.thinker.function.acp1 = p_tick.thinkFn(p_floor.Floor, &p_floor.T_MoveFloor);
             s2_floor.type = .donutRaise;
-            s2_floor.crush = 0;
+            s2_floor.crush = false;
             s2_floor.direction = .Up;
             s2_floor.sector = s2;
             s2_floor.speed = p_floor.FLOORSPEED / 2;
@@ -562,7 +562,7 @@ pub fn EV_DoDonut(line: *c.line_t) bool {
             s1.specialdata = s1_floor;
             s1_floor.thinker.function.acp1 = p_tick.thinkFn(p_floor.Floor, &p_floor.T_MoveFloor);
             s1_floor.type = .lowerFloor;
-            s1_floor.crush = 0;
+            s1_floor.crush = false;
             s1_floor.direction = .Down;
             s1_floor.sector = s1;
             s1_floor.speed = p_floor.FLOORSPEED / 2;

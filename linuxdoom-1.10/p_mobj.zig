@@ -887,11 +887,7 @@ pub fn P_SpawnPlayer(mthing: *MapThing) void {
     p_pspr.P_SetupPsprites(p);
 
     // give all cards in death match mode
-    if (g_game.deathmatch) {
-        for (&p.cards) |*card| {
-            card.* = 1;
-        }
-    }
+    if (g_game.deathmatch) p.cards = @splat(true);
 
     if (typeidx == g_game.consoleplayer) {
         // wake up the status bar

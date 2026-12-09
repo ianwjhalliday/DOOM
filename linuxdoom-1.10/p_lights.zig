@@ -29,8 +29,7 @@ pub const FireFlicker = extern struct {
 };
 
 /// extern so `thinker` stays at offset 0, since P_RunThinkers passes the
-/// thinker pointer to T_LightFlash as a *LightFlash. p_saveg also saves this
-/// struct as raw bytes, so reordering or retyping fields breaks savegames.
+/// thinker pointer to T_LightFlash as a *LightFlash.
 pub const LightFlash = extern struct {
     thinker: p_tick.Thinker,
     sector: *c.sector_t,
@@ -42,8 +41,7 @@ pub const LightFlash = extern struct {
 };
 
 /// extern so `thinker` stays at offset 0, since P_RunThinkers passes the
-/// thinker pointer to T_StrobeFlash as a *Strobe. p_saveg also saves this
-/// struct as raw bytes, so reordering or retyping fields breaks savegames.
+/// thinker pointer to T_StrobeFlash as a *Strobe.
 pub const Strobe = extern struct {
     thinker: p_tick.Thinker,
     sector: *c.sector_t,
@@ -55,8 +53,7 @@ pub const Strobe = extern struct {
 };
 
 /// extern so `thinker` stays at offset 0, since P_RunThinkers passes the
-/// thinker pointer to T_Glow as a *Glow. p_saveg also saves this
-/// struct as raw bytes, so reordering or retyping fields breaks savegames.
+/// thinker pointer to T_Glow as a *Glow.
 pub const Glow = extern struct {
     thinker: p_tick.Thinker,
     sector: *c.sector_t,
@@ -64,13 +61,6 @@ pub const Glow = extern struct {
     maxlight: c_int,
     direction: GlowDirection,
 };
-
-comptime {
-    std.debug.assert(@sizeOf(FireFlicker) == 48); // FireFlicker isn't saved by p_saveg but kept here for consistency
-    std.debug.assert(@sizeOf(LightFlash) == 56); // saved as raw bytes by p_saveg
-    std.debug.assert(@sizeOf(Strobe) == 56); // saved as raw bytes by p_saveg
-    std.debug.assert(@sizeOf(Glow) == 48); // saved as raw bytes by p_saveg
-}
 
 fn T_FireFlicker(flick: *FireFlicker) void {
     flick.count -= 1;

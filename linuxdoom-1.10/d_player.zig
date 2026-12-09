@@ -18,8 +18,6 @@ const p_mobj = @import("p_mobj.zig");
 const MObj = p_mobj.MObj;
 const p_pspr = @import("p_pspr.zig");
 const PspDef = p_pspr.PspDef;
-const p_saveg = @import("p_saveg.zig");
-const SaveBool = p_saveg.SaveBool;
 
 
 
@@ -78,8 +76,8 @@ pub const Player = extern struct {
 
     // Power ups. invinc and invis are tic counters.
     powers: [PowerType.count]c_int,
-    cards: [Card.count]SaveBool,
-    backpack: SaveBool,
+    cards: [Card.count]bool,
+    backpack: bool,
 
     // Frags, kills of other players.
     frags: [MAXPLAYERS]c_int,
@@ -88,13 +86,13 @@ pub const Player = extern struct {
     // Is wp_nochange if not changing.
     pendingweapon: WeaponType,
 
-    weaponowned: [WeaponType.count]SaveBool,
+    weaponowned: [WeaponType.count]bool,
     ammo: [AmmoType.count]c_int,
     maxammo: [AmmoType.count]c_int,
 
     // True if button down last tic.
-    attackdown: SaveBool,
-    usedown: SaveBool,
+    attackdown: bool,
+    usedown: bool,
 
     // Bit flags, for cheats and debug.
     // See cheat_t, above.
@@ -133,18 +131,18 @@ pub const Player = extern struct {
     psprites: [PSprNum.count]PspDef,
 
     // True if secret level has been done.
-    didsecret: SaveBool,
+    didsecret: bool,
 
     pub fn ammoOf(player: *Player, a: AmmoType) *c_int {
         return &player.ammo[@backingInt(a)];
     }
 
     pub fn hasCard(player: *const Player, card: Card) bool {
-        return player.cards[@backingInt(card)] != 0;
+        return player.cards[@backingInt(card)];
     }
 
     pub fn owns(player: *const Player, w: WeaponType) bool {
-        return player.weaponowned[@backingInt(w)] != 0;
+        return player.weaponowned[@backingInt(w)];
     }
 
     pub fn power(player: *Player, p: PowerType) *c_int {

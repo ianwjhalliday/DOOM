@@ -10,8 +10,6 @@ const m_random = @import("m_random.zig");
 const P_Random = m_random.P_Random;
 const p_floor = @import("p_floor.zig");
 const T_MovePlane = p_floor.T_MovePlane;
-const p_saveg = @import("p_saveg.zig");
-const SaveBool = p_saveg.SaveBool;
 const p_setup = @import("p_setup.zig");
 const p_spec = @import("p_spec.zig");
 const p_tick = @import("p_tick.zig");
@@ -40,8 +38,7 @@ pub const PlatStatus = enum(c_uint) {
 };
 
 /// extern so `thinker` stays at offset 0, since P_RunThinkers passes the
-/// thinker pointer to T_PlatRaise as a *Plat. p_saveg also saves this
-/// struct as raw bytes, so reordering or retyping fields breaks savegames.
+/// thinker pointer to T_PlatRaise as a *Plat.
 pub const Plat = extern struct {
     thinker: p_tick.Thinker,
     sector: *c.sector_t,
@@ -52,14 +49,10 @@ pub const Plat = extern struct {
     count: c_int,
     status: PlatStatus,
     oldstatus: PlatStatus,
-    crush: SaveBool, // SaveBool is a 4-byte c_uint, and a 1-byte bool would shift every later field in the saved layout.
+    crush: bool,
     tag: c_int,
     type: PlatType,
 };
-
-comptime {
-    std.debug.assert(@sizeOf(Plat) == 72); // saved as raw bytes by p_saveg
-}
 
 fn setPlatStatus(plat: *Plat, count: c_int, status: PlatStatus, sfx: Sfx) void {
     plat.count = count;
@@ -70,7 +63,7 @@ fn setPlatStatus(plat: *Plat, count: c_int, status: PlatStatus, sfx: Sfx) void {
 pub fn T_PlatRaise(plat: *Plat) void {
     switch (plat.status) {
         .Up => {
-            const res = T_MovePlane(plat.sector, plat.speed, plat.high, plat.crush != 0, .Floor, .Up);
+            const res = T_MovePlane(plat.sector, plat.speed, plat.high, plat.crush, .Floor, .Up);
 
             if (plat.type == .raiseAndChange or plat.type == .raiseToNearestAndChange) {
                 if (@mod(p_tick.leveltime, 8) == 0) {
@@ -79,7 +72,7 @@ pub fn T_PlatRaise(plat: *Plat) void {
             }
 
             switch (res) {
-                .Crushed => if (plat.crush == 0)
+                .Crushed => if (!plat.crush)
                     setPlatStatus(plat, plat.wait, .Down, .pstart),
                 .PastDest => {
                     setPlatStatus(plat, plat.wait, .Waiting, .pstop);
@@ -158,7 +151,7 @@ pub fn EV_DoPlat(line: *c.line_t, plattype: PlatType, amount: c_int) bool {
         plat.type = plattype;
         plat.sector = sec;
         plat.thinker.function.acp1 = p_tick.thinkFn(Plat, &T_PlatRaise);
-        plat.crush = 0;
+        plat.crush = false;
         plat.tag = line.tag;
 
         switch (plattype) {

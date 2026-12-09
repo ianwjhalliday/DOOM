@@ -1289,21 +1289,21 @@ fn WI_checkForAccelerate() void {
     for (&g_game.players, g_game.playeringame) |*player, ingame| {
         if (ingame) {
             if (player.cmd.buttons & c.BT_ATTACK != 0) {
-                if (player.attackdown == 0) {
+                if (!player.attackdown) {
                     acceleratestage = true;
                 }
-                player.attackdown = 1;
+                player.attackdown = true;
             } else {
-                player.attackdown = 0;
+                player.attackdown = false;
             }
 
             if (player.cmd.buttons & c.BT_USE != 0) {
-                if (player.usedown == 0) {
+                if (!player.usedown) {
                     acceleratestage = true;
                 }
-                player.usedown = 1;
+                player.usedown = true;
             } else {
-                player.usedown = 0;
+                player.usedown = false;
             }
         }
     }

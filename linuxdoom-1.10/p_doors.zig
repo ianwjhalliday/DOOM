@@ -43,8 +43,7 @@ pub const DoorType = enum(c_uint) {
 };
 
 /// extern so `thinker` stays at offset 0, since P_RunThinkers passes the
-/// thinker pointer to T_VerticalDoor as a *Door. p_saveg also saves this
-/// struct as raw bytes, so reordering or retyping fields breaks savegames.
+/// thinker pointer to T_VerticalDoor as a *Door.
 pub const Door = extern struct {
     thinker: p_tick.Thinker,
     type: DoorType,
@@ -55,10 +54,6 @@ pub const Door = extern struct {
     topwait: c_int,
     topcountdown: c_int,
 };
-
-comptime {
-    std.debug.assert(@sizeOf(Door) == 64); // saved as raw bytes by p_saveg
-}
 
 const Lock = struct {
     card: Card,

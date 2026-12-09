@@ -184,15 +184,15 @@ pub fn A_WeaponReady(player: *Player, psp: *PspDef) void {
     // check for fire
     //  the missile launcher and bfg do not auto fire
     if (player.cmd.buttons & c.BT_ATTACK != 0) {
-        if (player.attackdown == 0 or
+        if (!player.attackdown or
             (player.readyweapon != .Missile and player.readyweapon != .Bfg))
         {
-            player.attackdown = 1;
+            player.attackdown = true;
             P_FireWeapon(player);
             return;
         }
     } else {
-        player.attackdown = 0;
+        player.attackdown = false;
     }
 
     // bob the weapon based on movement speed

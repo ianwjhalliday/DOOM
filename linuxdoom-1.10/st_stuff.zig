@@ -28,9 +28,6 @@ const cht_GetParam = m_cheat.cht_GetParam;
 
 const M_Random = @import("m_random.zig").M_Random;
 
-const p_saveg = @import("p_saveg.zig");
-const SaveBool = p_saveg.SaveBool;
-
 const s_sound = @import("s_sound.zig");
 
 const sounds = @import("sounds.zig");
@@ -304,8 +301,11 @@ var st_fragscount: c_int = 0;
 // used to use appopriately pained face
 var st_oldhealth: c_int = -1;
 
+// holds weaponowned 0/1 for each weapon number on bar
+var armsowned: [6]c_int = @splat(0);
+
 // used for evil grin
-var oldweaponsowned: [WeaponType.count]SaveBool = @splat(0);
+var oldweaponsowned: [WeaponType.count]bool = @splat(false);
 
 // count until face changes
 var st_facecount: c_int = 0;
@@ -451,34 +451,17 @@ pub fn ST_Responder(ev: *const Event) bool {
       else if (cht_CheckCheat(&cheat_ammonokey, @intCast(ev.data1))) {
         plyr.armorpoints = 200;
         plyr.armortype = 2;
-
-        for (&plyr.weaponowned) |*w| {
-            w.* = 1;
-        }
-
-        for (&plyr.ammo, plyr.maxammo) |*a, ma| {
-            a.* = ma;
-        }
-
+        plyr.weaponowned = @splat(true);
+        plyr.ammo = plyr.maxammo;
         plyr.message = d_strings.text.STSTR_FAADDED;
       }
       // 'kfa' cheat for key full ammo
       else if (cht_CheckCheat(&cheat_ammo, @intCast(ev.data1))) {
         plyr.armorpoints = 200;
         plyr.armortype = 2;
-
-        for (&plyr.weaponowned) |*w| {
-            w.* = 1;
-        }
-
-        for (&plyr.ammo, plyr.maxammo) |*a, ma| {
-            a.* = ma;
-        }
-
-        for (&plyr.cards) |*card| {
-          card.* = 1;
-        }
-
+        plyr.weaponowned = @splat(true);
+        plyr.ammo = plyr.maxammo;
+        plyr.cards = @splat(true);
         plyr.message = d_strings.text.STSTR_KFAADDED;
       }
       // 'mus' cheat for changing music
@@ -549,7 +532,7 @@ pub fn ST_Responder(ev: *const Event) bool {
       // 'choppers' invulnerability & chainsaw
       else if (cht_CheckCheat(&cheat_choppers, @intCast(ev.data1)))
       {
-        plyr.weaponowned[@backingInt(WeaponType.Chainsaw)] = 1;
+        plyr.weaponowned[@backingInt(WeaponType.Chainsaw)] = true;
         plyr.power(PowerType.Invulnerability).* = 1;
         plyr.message = d_strings.text.STSTR_CHOPPERS;
       }
@@ -754,7 +737,7 @@ fn ST_updateFaceWidget() void {
 
     if (S.priority < 6) {
         // rapid firing
-        if (plyr.attackdown != 0) {
+        if (plyr.attackdown) {
             if (S.lastattackdown == -1) {
                 S.lastattackdown = ST_RAMPAGEDELAY;
             } else {
@@ -824,11 +807,15 @@ fn ST_updateWidgets() void {
     // refresh weapon change
     //  }
 
+    for (&armsowned, plyr.weaponowned[1..7]) |*arm, owned| {
+        arm.* = @intFromBool(owned);
+    }
+
     // update keycard multiple widgets
     for (0..3) |i| {
-        keyboxes[i] = if (plyr.cards[i] != 0) @intCast(i) else -1;
+        keyboxes[i] = if (plyr.cards[i]) @intCast(i) else -1;
 
-        if (plyr.cards[i+3] != 0) {
+        if (plyr.cards[i+3]) {
             keyboxes[i] = @intCast(i+3);
         }
     }
@@ -1056,19 +1043,13 @@ fn ST_initData() void {
     plyr = &g_game.players[g_game.consoleplayer];
 
     st_statusbaron = true;
-
     st_faceindex = 0;
     st_palette = -1;
-
     st_oldhealth = -1;
 
-    for (&oldweaponsowned, plyr.weaponowned) |*oldweap, plyrweap| {
-        oldweap.* = plyrweap;
-    }
-
-    for (&keyboxes) |*kb| {
-        kb.* = -1;
-    }
+    oldweaponsowned = plyr.weaponowned;
+    for (&armsowned, plyr.weaponowned[1..7]) |*arm, owned| arm.* = @intFromBool(owned);
+    keyboxes = @splat(-1);
 
     STlib_init();
 }
@@ -1113,7 +1094,7 @@ fn ST_createWidgets() void {
                            @intCast(ST_ARMSX+(i%3)*ST_ARMSXSPACE),
                            @intCast(ST_ARMSY+(i/3)*ST_ARMSYSPACE),
                            &arms[i],
-                           @ptrCast(&plyr.weaponowned[i+1]),
+                           &armsowned[i],
                            &st_armson);
     }
 

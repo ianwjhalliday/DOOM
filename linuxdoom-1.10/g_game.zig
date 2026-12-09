@@ -751,13 +751,8 @@ pub fn G_Ticker() void {
 //
 fn G_PlayerFinishLevel(player: usize) void {
     const p = &players[player];
-
-    for (&p.powers) |*power| {
-        power.* = 0;
-    }
-    for (&p.cards) |*card| {
-        card.* = 0;
-    }
+    p.powers = @splat(0);
+    p.cards = @splat(false);
     p.mo.?.flags &= ~MF_SHADOW;         // cancel invisibility
     p.extralight = 0;                   // cancel gun flashes
     p.fixedcolormap = 0;                // cancel ir gogles
@@ -785,14 +780,14 @@ pub fn G_PlayerReborn(player: c_uint) void {
     players[player].itemcount = itemcount;
     players[player].secretcount = secretcount;
 
-    p.usedown = 1;
-    p.attackdown = 1;    // don't do anything immediately
+    p.usedown = true;
+    p.attackdown = true;    // don't do anything immediately
     p.playerstate = .Live;
     p.health = c.MAXHEALTH;
     p.readyweapon = WeaponType.Pistol;
     p.pendingweapon = WeaponType.Pistol;
-    p.weaponowned[@backingInt(WeaponType.Fist)] = 1;
-    p.weaponowned[@backingInt(WeaponType.Pistol)] = 1;
+    p.weaponowned[@backingInt(WeaponType.Fist)] = true;
+    p.weaponowned[@backingInt(WeaponType.Pistol)] = true;
     p.ammoOf(.Clip).* = 50;
     p.maxammo = p_inter.maxammo;
 }
@@ -977,7 +972,7 @@ fn G_DoCompleted() void {
             },
             9 => {
                 for (0..MAXPLAYERS) |i| {
-                    players[i].didsecret = 1;
+                    players[i].didsecret = true;
                 }
             },
             else => {},
@@ -993,13 +988,13 @@ fn G_DoCompleted() void {
     if (gamemap == 9 and doomstat.gamemode != .Commercial) {
         // exit secret level
         for (0..MAXPLAYERS) |i| {
-            players[i].didsecret = 1;
+            players[i].didsecret = true;
         }
     }
 //#endif
 
 
-    wminfo.didsecret = players[consoleplayer].didsecret != 0;
+    wminfo.didsecret = players[consoleplayer].didsecret;
     wminfo.epsd = gameepisode - 1;
     wminfo.last = gamemap - 1;
 
@@ -1068,7 +1063,7 @@ pub fn G_WorldDone() void {
     gameaction = .WorldDone;
 
     if (secretexit) {
-        players[consoleplayer].didsecret = 1;
+        players[consoleplayer].didsecret = true;
     }
 
     if (doomstat.gamemode == .Commercial) {

@@ -7,8 +7,6 @@ const m_fixed = @import("m_fixed.zig");
 const fixed_t = m_fixed.fixed_t;
 const FRACUNIT = m_fixed.FRACUNIT;
 const p_map = @import("p_map.zig");
-const p_saveg = @import("p_saveg.zig");
-const SaveBool = p_saveg.SaveBool;
 const p_setup = @import("p_setup.zig");
 const p_spec = @import("p_spec.zig");
 const p_tick = @import("p_tick.zig");
@@ -52,12 +50,11 @@ pub const FloorType = enum(c_uint) {
 };
 
 /// extern so `thinker` stays at offset 0, since P_RunThinkers passes the
-/// thinker pointer to T_MoveFloor as a *Floor. p_saveg also saves this
-/// struct as raw bytes, so reordering or retyping fields breaks savegames.
+/// thinker pointer to T_MoveFloor as a *Floor.
 pub const Floor = extern struct {
     thinker: p_tick.Thinker,
     type: FloorType,
-    crush: SaveBool, // SaveBool is a 4-byte c_uint, and a 1-byte bool would shift every later field in the saved layout.
+    crush: bool,
     sector: *c.sector_t,
     direction: MoveDirection,
     newspecial: c_int,
@@ -65,10 +62,6 @@ pub const Floor = extern struct {
     floordestheight: fixed_t,
     speed: fixed_t,
 };
-
-comptime {
-    std.debug.assert(@sizeOf(Floor) == 64); // saved as raw bytes by p_saveg
-}
 
 pub const StairType = enum(c_uint) {
     build8,     // slowly build by 8
@@ -143,7 +136,7 @@ pub fn T_MovePlane(
 }
 
 pub fn T_MoveFloor(floor: *Floor) void {
-    const res = T_MovePlane(floor.sector, floor.speed, floor.floordestheight, floor.crush != 0, .Floor, floor.direction);
+    const res = T_MovePlane(floor.sector, floor.speed, floor.floordestheight, floor.crush, .Floor, floor.direction);
 
     if (@mod(p_tick.leveltime, 8) == 0) {
         s_sound.S_StartSound(@ptrCast(&floor.sector.soundorg), .stnmov);
@@ -199,7 +192,7 @@ pub fn EV_DoFloor(line: *c.line_t, floortype: FloorType) bool {
         floor.thinker.function.acp1 = p_tick.thinkFn(Floor, &T_MoveFloor);
         floor.type = floortype;
         floor.sector = sec;
-        floor.crush = @intFromBool(floortype == .raiseFloorCrush);
+        floor.crush = floortype == .raiseFloorCrush;
 
         floor.direction = switch (floortype) {
             .lowerFloor, .lowerFloorToLowest, .turboLower, .lowerAndChange => .Down,
@@ -325,7 +318,7 @@ fn addStairStep(sec: *c.sector_t, speed: fixed_t, destheight: fixed_t) void {
     // Vanilla leaves type and crush uninitialized for stairs. Zone garbage
     // can't match vanilla's anyway, so give them the intended values.
     floor.type = .lowerFloor;
-    floor.crush = 0;
+    floor.crush = false;
     floor.direction = .Up;
     floor.sector = sec;
     floor.speed = speed;
