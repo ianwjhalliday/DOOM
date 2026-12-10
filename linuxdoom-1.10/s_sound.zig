@@ -22,6 +22,8 @@ const FRACBITS = m_fixed.FRACBITS;
 
 const M_Random = @import("m_random.zig").M_Random;
 
+const mapdefs = @import("mapdefs.zig");
+
 const p_mobj = @import("p_mobj.zig");
 const MObj = p_mobj.MObj;
 
@@ -63,10 +65,10 @@ const S_STEREO_SWING = 96 * 0x10000;
 /// Sound can originate from either a map object or a sector
 const Origin = union(enum) {
     mobj: *MObj,
-    sector: *c.sector_t,
+    sector: *mapdefs.Sector,
 
     pub fn ofMObj(mo: ?*MObj) ?Origin { return .{ .mobj = mo orelse return null }; }
-    pub fn ofSector(sec: ?*c.sector_t) ?Origin { return .{ .sector = sec orelse return null }; }
+    pub fn ofSector(sec: ?*mapdefs.Sector) ?Origin { return .{ .sector = sec orelse return null }; }
 
     fn pos(o: Origin) struct { fixed_t, fixed_t } {
         return switch (o) {

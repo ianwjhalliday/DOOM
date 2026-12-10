@@ -8,6 +8,7 @@ const fixed_t = m_fixed.fixed_t;
 const FRACUNIT = m_fixed.FRACUNIT;
 const m_random = @import("m_random.zig");
 const P_Random = m_random.P_Random;
+const mapdefs = @import("mapdefs.zig");
 const p_floor = @import("p_floor.zig");
 const T_MovePlane = p_floor.T_MovePlane;
 const p_setup = @import("p_setup.zig");
@@ -41,7 +42,7 @@ pub const PlatStatus = enum(c_uint) {
 /// thinker pointer to T_PlatRaise as a *Plat.
 pub const Plat = extern struct {
     thinker: p_tick.Thinker,
-    sector: *c.sector_t,
+    sector: *mapdefs.Sector,
     speed: fixed_t,
     low: fixed_t,
     high: fixed_t,
@@ -129,7 +130,7 @@ fn initPlat(plat: *Plat, init: PlatInit) void {
     s_sound.S_StartSound(.ofSector(plat.sector), init.sfx);
 }
 
-pub fn EV_DoPlat(line: *c.line_t, plattype: PlatType, amount: c_int) bool {
+pub fn EV_DoPlat(line: *mapdefs.Line, plattype: PlatType, amount: c_int) bool {
     if (plattype == .perpetualRaise) P_ActivateInStasis(line.tag);
 
     var secnum: c_int = -1;
@@ -158,7 +159,7 @@ pub fn EV_DoPlat(line: *c.line_t, plattype: PlatType, amount: c_int) bool {
             .raiseAndChange,
             .raiseToNearestAndChange,
             => {
-                sec.floorpic = p_setup.sides[@intCast(line.sidenum[0])].sector.*.floorpic;
+                sec.floorpic = p_setup.sides[@intCast(line.sidenum[0])].sector.floorpic;
                 const high = if (plattype == .raiseAndChange)
                     sec.floorheight +% amount *% FRACUNIT
                 else high: {
@@ -201,7 +202,7 @@ pub fn EV_DoPlat(line: *c.line_t, plattype: PlatType, amount: c_int) bool {
     return rtn;
 }
 
-pub fn EV_StopPlat(line: *c.line_t) void {
+pub fn EV_StopPlat(line: *mapdefs.Line) void {
     for (activeplats) |ap_slot| if (ap_slot) |ap| {
         if (ap.tag == line.tag and ap.status != .InStasis) {
             ap.oldstatus = ap.status;

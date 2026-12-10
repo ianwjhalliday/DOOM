@@ -7,6 +7,7 @@ const doomstat = @import("doomstat.zig");
 const i_system = @import("i_system.zig");
 const I_Error = i_system.I_Error;
 const g_game = @import("g_game.zig");
+const mapdefs = @import("mapdefs.zig");
 const p_ceilng = @import("p_ceilng.zig");
 const p_doors = @import("p_doors.zig");
 const p_floor = @import("p_floor.zig");
@@ -31,11 +32,11 @@ pub const ButtonWhere = enum(c_uint) {
 };
 
 const Button = struct {
-    line: ?*c.line_t = null,
+    line: ?*mapdefs.Line = null,
     where: ButtonWhere = .top,
     btexture: c_int = 0,
     btimer: c_int = 0,
-    pub fn sector(b: *const Button) ?*c.sector_t {
+    pub fn sector(b: *const Button) ?*mapdefs.Sector {
         return if (b.line) |l| l.frontsector else null;
     }
 };
@@ -120,7 +121,7 @@ pub fn P_InitSwitchList() void {
 }
 
 /// Start a button counting down till it turns off.
-fn P_StartButton(line: *c.line_t, w: ButtonWhere, texture: c_int, time: c_int) void {
+fn P_StartButton(line: *mapdefs.Line, w: ButtonWhere, texture: c_int, time: c_int) void {
     // See if button is already pressed
     for (&buttonlist) |*button| {
         if (button.btimer != 0 and button.line == line) {
@@ -146,7 +147,7 @@ fn P_StartButton(line: *c.line_t, w: ButtonWhere, texture: c_int, time: c_int) v
 
 /// Function that changes wall texture.
 /// Tell it if switch is ok to use again (1=yes, it's a button).
-pub fn P_ChangeSwitchTexture(line: *c.line_t, useAgain: bool) void {
+pub fn P_ChangeSwitchTexture(line: *mapdefs.Line, useAgain: bool) void {
     if (!useAgain) {
         line.special = 0;
     }
@@ -177,7 +178,7 @@ pub fn P_ChangeSwitchTexture(line: *c.line_t, useAgain: bool) void {
     };
 }
 
-pub fn P_UseSpecialLine(thing: *MObj, line: *c.line_t, side: c_int) bool {
+pub fn P_UseSpecialLine(thing: *MObj, line: *mapdefs.Line, side: c_int) bool {
     // Only front sides are usable. Vanilla let 124 through for the
     // unfinished sliding door, which did nothing.
     if (side != 0) return false;

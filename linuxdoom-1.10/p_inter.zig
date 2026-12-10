@@ -43,6 +43,7 @@ const MF_SHOOTABLE = p_mobj.MF_SHOOTABLE;
 const MF_SKULLFLY = p_mobj.MF_SKULLFLY;
 const MF_SOLID = p_mobj.MF_SOLID;
 const MObj = p_mobj.MObj;
+const ONFLOORZ = p_mobj.ONFLOORZ;
 const P_RemoveMobj = p_mobj.P_RemoveMobj;
 const P_SetMobjState = p_mobj.P_SetMobjState;
 const P_SpawnMobj = p_mobj.P_SpawnMobj;
@@ -721,7 +722,7 @@ fn P_KillMobj(source: ?*MObj, target: *MObj) void {
         else => return,
     };
 
-    const mo = P_SpawnMobj(target.x, target.y, c.ONFLOORZ, item);
+    const mo = P_SpawnMobj(target.x, target.y, ONFLOORZ, item);
     mo.flags |= MF_DROPPED; // special versions of items
 }
 
@@ -793,7 +794,7 @@ pub fn P_DamageMobj(target: *MObj, inflictor: ?*MObj, source: ?*MObj, _damage: c
     // player specific
     if (target.player) |player| {
         // end of game hell hack
-        if (target.subsector.sector[0].special == 11
+        if (target.subsector.sector.special == 11
             and damage >= target.health) {
             damage = target.health - 1;
         }

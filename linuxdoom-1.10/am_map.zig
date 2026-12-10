@@ -1073,10 +1073,10 @@ fn AM_drawWalls() void {
     for (p_setup.lines) |line| {
         var l: mline_t = undefined;
 
-        l.a.x = line.v1[0].x;
-        l.a.y = line.v1[0].y;
-        l.b.x = line.v2[0].x;
-        l.b.y = line.v2[0].y;
+        l.a.x = line.v1.x;
+        l.a.y = line.v1.y;
+        l.b.x = line.v2.x;
+        l.b.y = line.v2.y;
 
         if (cheating != 0 or line.flags & doomdata.ML_MAPPED != 0) {
             if (line.flags & doomdata.ML_DONTDRAW != 0 and cheating == 0) {
@@ -1092,9 +1092,9 @@ fn AM_drawWalls() void {
                 } else if (line.flags & doomdata.ML_SECRET != 0) { // secret door
                     const color: u8 = if (cheating != 0) SECRETWALLCOLORS else WALLCOLORS;
                     AM_drawMline(&l, color + lightlev);
-                } else if (line.backsector[0].floorheight != line.frontsector[0].floorheight) {
+                } else if (line.backsector.?.floorheight != line.frontsector.floorheight) {
                     AM_drawMline(&l, FDWALLCOLORS + lightlev); // floor level change
-                } else if (line.backsector[0].ceilingheight != line.frontsector[0].ceilingheight) {
+                } else if (line.backsector.?.ceilingheight != line.frontsector.ceilingheight) {
                     AM_drawMline(&l, CDWALLCOLORS + lightlev); // ceiling level change
                 } else if (cheating != 0) {
                     AM_drawMline(&l, TSWALLCOLORS + lightlev);
@@ -1187,8 +1187,8 @@ fn AM_drawPlayers() void {
 fn AM_drawThings(color: u8) void {
     for (p_setup.sectors) |sector| {
         var t = sector.thinglist;
-        while (t != null) : (t = t[0].snext) {
-            AM_drawLineCharacter(&thintriangle_guy, 16 << FRACBITS, t[0].angle, color + lightlev, t[0].x, t[0].y);
+        while (t != null) : (t = t.?.snext) {
+            AM_drawLineCharacter(&thintriangle_guy, 16 << FRACBITS, t.?.angle, color + lightlev, t.?.x, t.?.y);
         }
     }
 }

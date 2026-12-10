@@ -4,6 +4,7 @@ const std = @import("std");
 const m_fixed = @import("m_fixed.zig");
 const fixed_t = m_fixed.fixed_t;
 const FRACUNIT = m_fixed.FRACUNIT;
+const mapdefs = @import("mapdefs.zig");
 const p_floor = @import("p_floor.zig");
 const p_setup = @import("p_setup.zig");
 const p_spec = @import("p_spec.zig");
@@ -35,7 +36,7 @@ pub const CeilingDirection = enum(c_int) {
 pub const Ceiling = extern struct {
     thinker: p_tick.Thinker,
     type: CeilingType,
-    sector: *c.sector_t,
+    sector: *mapdefs.Sector,
     bottomheight: fixed_t,
     topheight: fixed_t,
     speed: fixed_t,
@@ -92,7 +93,7 @@ pub fn T_MoveCeiling(ceil: *Ceiling) void {
     }
 }
 
-pub fn EV_DoCeiling(line: *c.line_t, ceiltype: CeilingType) bool {
+pub fn EV_DoCeiling(line: *mapdefs.Line, ceiltype: CeilingType) bool {
     // Reactivate in-stasis ceilings for certain types.
     switch (ceiltype) {
         .fastCrushAndRaise, .silentCrushAndRaise, .crushAndRaise => P_ActivateInStasisCeiling(line),
@@ -155,7 +156,7 @@ pub fn EV_DoCeiling(line: *c.line_t, ceiltype: CeilingType) bool {
     return rtn;
 }
 
-pub fn EV_CeilingCrushStop(line: *c.line_t) bool {
+pub fn EV_CeilingCrushStop(line: *mapdefs.Line) bool {
     var rtn = false;
     for (activeceilings) |ac_slot| if (ac_slot) |ac| {
         if (ac.tag == line.tag and ac.direction != .InStasis) {
@@ -191,7 +192,7 @@ fn P_RemoveActiveCeiling(ceil: *Ceiling) void {
     }
 }
 
-fn P_ActivateInStasisCeiling(line: *c.line_t) void {
+fn P_ActivateInStasisCeiling(line: *mapdefs.Line) void {
     for (activeceilings) |ac_slot| if (ac_slot) |ac| {
         if (ac.tag == line.tag and ac.direction == .InStasis) {
             ac.direction = ac.olddirection;

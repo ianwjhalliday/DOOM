@@ -19,6 +19,10 @@ const CF_NOMOMENTUM = d_player.CF_NOMOMENTUM;
 const Player = d_player.Player;
 const g_game = @import("g_game.zig");
 const G_PlayerReborn = g_game.G_PlayerReborn;
+const hu_stuff = @import("hu_stuff.zig");
+const HU_Start = hu_stuff.HU_Start;
+const i_system = @import("i_system.zig");
+const I_Error = i_system.I_Error;
 const m_angle = @import("m_angle.zig");
 const angle_t = m_angle.angle_t;
 const ANG45 = m_angle.ANG45;
@@ -28,12 +32,9 @@ const fixed_t = m_fixed.fixed_t;
 const FixedMul = m_fixed.FixedMul;
 const FRACBITS = m_fixed.FRACBITS;
 const FRACUNIT = m_fixed.FRACUNIT;
-const i_system = @import("i_system.zig");
-const I_Error = i_system.I_Error;
-const hu_stuff = @import("hu_stuff.zig");
-const HU_Start = hu_stuff.HU_Start;
 const m_random = @import("m_random.zig");
 const P_Random = m_random.P_Random;
+const mapdefs = @import("mapdefs.zig");
 const p_map = @import("p_map.zig");
 const p_maputil = @import("p_maputil.zig");
 const P_SetThingPosition = p_maputil.P_SetThingPosition;
@@ -53,6 +54,14 @@ const sounds = @import("sounds.zig");
 const st_stuff = @import("st_stuff.zig");
 const ST_Start = st_stuff.ST_Start;
 const z_zone = @import("z_zone.zig");
+
+
+/// Monster float speed
+pub const FLOATSPEED = FRACUNIT * 4;
+
+// Spawn height sentinels
+pub const ONFLOORZ: fixed_t = std.math.minInt(fixed_t);
+pub const ONCEILINGZ: fixed_t = std.math.maxInt(fixed_t);
 
 //
 // NOTES: mobj_t
@@ -89,8 +98,8 @@ const z_zone = @import("z_zone.zig");
 //
 // Every mobj_t is linked into a single sector
 // based on its origin coordinates.
-// The subsector_t is found with R_PointInSubsector(x,y),
-// and the sector_t can be found with subsector->sector.
+// The Subsector is found with R_PointInSubsector(x,y),
+// and the Sector can be found with subsector.sector.
 // The sector links are only used by the rendering code,
 // the play simulation does not care about them at all.
 //
@@ -102,13 +111,13 @@ const z_zone = @import("z_zone.zig");
 // but only as the instigator (missiles will run into other
 // things, but nothing can run into a missile).
 // Each block in the grid is 128*128 units, and knows about
-// every line_t that it contains a piece of, and every
+// every Line that it contains a piece of, and every
 // interactable mobj_t that has its origin contained.
 //
-// A valid mobj_t is a mobj_t that has the proper subsector_t
+// A valid mobj_t is a mobj_t that has the proper Subsector
 // filled in for its xy coordinates and is linked into the
 // sector from which the subsector was made, or has the
-// MF_NOSECTOR flag set (the subsector_t needs to be valid
+// MF_NOSECTOR flag set (the Subsector needs to be valid
 // even if MF_NOSECTOR is set), and is linked into a blockmap
 // block or has the MF_NOBLOCKMAP flag set.
 // Links should only be modified by the P_[Un]SetThingPosition()
@@ -246,7 +255,7 @@ pub const MObj = extern struct {
     bnext: ?*MObj,
     bprev: ?*MObj,
 
-    subsector: *c.subsector_t,
+    subsector: *mapdefs.Subsector,
 
     // The closest interval over all contacted Sectors.
     floorz: fixed_t,
@@ -427,7 +436,7 @@ fn P_XYMovement(mo: *MObj) void {
                 // explode a missile
                 if (p_map.ceilingline != null and
                     p_map.ceilingline.?.backsector != null and
-                    p_map.ceilingline.?.backsector[0].ceilingpic == r_sky.skyflatnum)
+                    p_map.ceilingline.?.backsector.?.ceilingpic == r_sky.skyflatnum)
                 {
                     // Hack to prevent missiles exploding
                     // against the sky.
@@ -467,7 +476,7 @@ fn P_XYMovement(mo: *MObj) void {
         // do not stop sliding
         //  if halfway off a step with some momentum
         if (mo.momx > FRACUNIT / 4 or mo.momx < -FRACUNIT / 4 or mo.momy > FRACUNIT / 4 or mo.momy < -FRACUNIT / 4) {
-            if (mo.floorz != mo.subsector.sector[0].floorheight) {
+            if (mo.floorz != mo.subsector.sector.floorheight) {
                 return;
             }
         }
@@ -511,9 +520,9 @@ fn P_ZMovement(mo: *MObj) void {
             const delta = (mo.target.?.z +% (mo.height >> 1)) -% mo.z;
 
             if (delta < 0 and dist < -%delta *% 3) {
-                mo.z -%= c.FLOATSPEED;
+                mo.z -%= FLOATSPEED;
             } else if (delta > 0 and dist < delta *% 3) {
-                mo.z +%= c.FLOATSPEED;
+                mo.z +%= FLOATSPEED;
             }
         }
     }
@@ -605,14 +614,14 @@ fn P_NightmareRespawn(mobj: *MObj) void {
 
     // spawn a teleport fog at old spot
     // because of removal of the body?
-    var mo = P_SpawnMobj(mobj.x, mobj.y, mobj.subsector.sector[0].floorheight, .TFOG);
+    var mo = P_SpawnMobj(mobj.x, mobj.y, mobj.subsector.sector.floorheight, .TFOG);
     // initiate teleport sound
     S_StartSound(.ofMObj(mo), .telept);
 
     // spawn a teleport fog at the new spot
     const ss = r_main.R_PointInSubsector(x, y);
 
-    mo = P_SpawnMobj(x, y, ss.sector[0].floorheight, .TFOG);
+    mo = P_SpawnMobj(x, y, ss.sector.floorheight, .TFOG);
 
     S_StartSound(.ofMObj(mo), .telept);
 
@@ -621,9 +630,9 @@ fn P_NightmareRespawn(mobj: *MObj) void {
 
     // spawn it
     const z = if (mobj.info.flags & MF_SPAWNCEILING != 0)
-        c.ONCEILINGZ
+        ONCEILINGZ
     else
-        c.ONFLOORZ;
+        ONFLOORZ;
 
     // inherit attributes from deceased one
     mo = P_SpawnMobj(x, y, z, mobj.type);
@@ -735,12 +744,12 @@ pub fn P_SpawnMobj(x: fixed_t, y: fixed_t, z: fixed_t, motype: MObjType) *MObj {
     // set subsector and/or block links
     P_SetThingPosition(mobj);
 
-    mobj.floorz = mobj.subsector.sector[0].floorheight;
-    mobj.ceilingz = mobj.subsector.sector[0].ceilingheight;
+    mobj.floorz = mobj.subsector.sector.floorheight;
+    mobj.ceilingz = mobj.subsector.sector.ceilingheight;
 
-    if (z == c.ONFLOORZ) {
+    if (z == ONFLOORZ) {
         mobj.z = mobj.floorz;
-    } else if (z == c.ONCEILINGZ) {
+    } else if (z == ONCEILINGZ) {
         mobj.z = mobj.ceilingz -% mobj.info.height;
     } else {
         mobj.z = z;
@@ -818,7 +827,7 @@ pub fn P_RespawnSpecials() void {
 
     // spawn a teleport fog at the new spot
     const ss = r_main.R_PointInSubsector(x, y);
-    var mo = P_SpawnMobj(x, y, ss.sector[0].floorheight, .IFOG);
+    var mo = P_SpawnMobj(x, y, ss.sector.floorheight, .IFOG);
     S_StartSound(.ofMObj(mo), .itmbk);
 
     // find which type to spawn
@@ -826,9 +835,9 @@ pub fn P_RespawnSpecials() void {
 
     // spawn it
     const z = if (mt.info().flags & MF_SPAWNCEILING != 0)
-        c.ONCEILINGZ
+        ONCEILINGZ
     else
-        c.ONFLOORZ;
+        ONFLOORZ;
 
     mo = P_SpawnMobj(x, y, z, mt);
     mo.spawnpoint = mthing.*;
@@ -861,7 +870,7 @@ pub fn P_SpawnPlayer(mthing: *MapThing) void {
 
     const x = @as(fixed_t, mthing.x) << FRACBITS;
     const y = @as(fixed_t, mthing.y) << FRACBITS;
-    const z = c.ONFLOORZ;
+    const z = ONFLOORZ;
     const mobj = P_SpawnMobj(x, y, z, .PLAYER);
 
     // set color translations for player sprites
@@ -963,9 +972,9 @@ pub fn P_SpawnMapThing(mthing: *MapThing) void {
     const y = @as(fixed_t, mthing.y) << FRACBITS;
 
     const z = if (info.flags & MF_SPAWNCEILING != 0)
-        c.ONCEILINGZ
+        ONCEILINGZ
     else
-        c.ONFLOORZ;
+        ONFLOORZ;
 
     const mobj = P_SpawnMobj(x, y, z, mt);
     mobj.spawnpoint = mthing.*;

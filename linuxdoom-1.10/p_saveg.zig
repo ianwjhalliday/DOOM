@@ -9,6 +9,8 @@ const Player = d_player.Player;
 const g_game = @import("g_game.zig");
 const m_fixed = @import("m_fixed.zig");
 const FRACBITS = m_fixed.FRACBITS;
+const mapdefs = @import("mapdefs.zig");
+const Sector = mapdefs.Sector;
 const p_ceilng = @import("p_ceilng.zig");
 const CeilingDirection = p_ceilng.CeilingDirection;
 const p_doors = @import("p_doors.zig");
@@ -49,7 +51,7 @@ fn stateFromIndex(index: usize) !*State {
     return &d_info.states[index];
 }
 
-fn sectorFromIndex(index: usize) !*c.sector_t {
+fn sectorFromIndex(index: usize) !*Sector {
     if (index >= p_setup.sectors.len) return error.BadSaveGame;
     return &p_setup.sectors[index];
 }
@@ -198,8 +200,8 @@ pub fn P_UnArchiveThinkers(reader: *std.Io.Reader) !void {
                 }
                 p_maputil.P_SetThingPosition(mo);
                 mo.info = mo.type.info();
-                mo.floorz = mo.subsector.sector.*.floorheight;
-                mo.ceilingz = mo.subsector.sector.*.ceilingheight;
+                mo.floorz = mo.subsector.sector.floorheight;
+                mo.ceilingz = mo.subsector.sector.ceilingheight;
                 mo.thinker.function.acp1 = p_mobj.mobj_thinker;
                 p_tick.P_AddThinker(&mo.thinker);
             }
@@ -398,7 +400,7 @@ fn savePointer(p: anytype) u32 {
     const ptr = if (@typeInfo(@TypeOf(p)) == .optional) (p orelse return 0) else p;
     return switch (std.meta.Child(@TypeOf(ptr))) {
         State => @intCast(stateIndex(ptr)),
-        c.sector_t => @intCast(p_setup.sectorIndex(ptr)),
+        Sector => @intCast(p_setup.sectorIndex(ptr)),
         Player => @intCast(playerIndex(ptr) + 1), // 0 means no player
         else => 0,
     };
@@ -419,7 +421,7 @@ fn loadPointer(P: type, i: u32) !P {
     return switch (std.meta.Child(Ptr)) {
         Player => if (i == 0) null else try playerFromIndex(i - 1),
         State => if (is_optional and i == 0) null else try stateFromIndex(i),
-        c.sector_t => try sectorFromIndex(i),
+        Sector => try sectorFromIndex(i),
         else => if (is_optional) null else undefined,
     };
 }

@@ -1,4 +1,3 @@
-const c = @import("c");
 const std = @import("std");
 
 const doomdata = @import("doomdata.zig");
@@ -23,6 +22,7 @@ const FixedMul = m_fixed.FixedMul;
 const FRACBITS = m_fixed.FRACBITS;
 const FRACUNIT = m_fixed.FRACUNIT;
 const m_menu = @import("m_menu.zig");
+const mapdefs = @import("mapdefs.zig");
 const p_setup = @import("p_setup.zig");
 const r_bsp = @import("r_bsp.zig");
 const r_data = @import("r_data.zig");
@@ -316,7 +316,7 @@ pub fn R_RenderPlayerView(player: *Player) void {
 
 /// The subsector containing the point, found by walking the BSP from the
 /// root, taking the side of each node's partition line the point is on.
-pub fn R_PointInSubsector(x: fixed_t, y: fixed_t) *c.subsector_t {
+pub fn R_PointInSubsector(x: fixed_t, y: fixed_t) *mapdefs.Subsector {
     var nodenum = R_RootBSPNodeNum();
 
     while (nodenum & NF_SUBSECTOR == 0) {
@@ -347,13 +347,13 @@ fn pointOnSide(x: fixed_t, y: fixed_t, lx: fixed_t, ly: fixed_t, ldx: fixed_t, l
 }
 
 /// Which side of a BSP node's partition line the point is on: 0 front, 1 back.
-pub fn R_PointOnSide(x: fixed_t, y: fixed_t, node: *const c.node_t) u1 {
+pub fn R_PointOnSide(x: fixed_t, y: fixed_t, node: *const mapdefs.Node) u1 {
     return pointOnSide(x, y, node.x, node.y, node.dx, node.dy);
 }
 
 /// Which side of a seg the point is on: 0 front, 1 back.
-pub fn R_PointOnSegSide(x: fixed_t, y: fixed_t, line: *const c.seg_t) u1 {
-    return pointOnSide(x, y, line.v1.*.x, line.v1.*.y, line.v2.*.x -% line.v1.*.x, line.v2.*.y -% line.v1.*.y);
+pub fn R_PointOnSegSide(x: fixed_t, y: fixed_t, line: *const mapdefs.Seg) u1 {
+    return pointOnSide(x, y, line.v1.x, line.v1.y, line.v2.x -% line.v1.x, line.v2.y -% line.v1.y);
 }
 
 /// The angle of (x, y) from the origin. The coordinates are flipped into the

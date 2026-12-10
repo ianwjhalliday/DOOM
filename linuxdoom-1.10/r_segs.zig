@@ -1,4 +1,3 @@
-const c = @import("c");
 const std = @import("std");
 
 const doomdata = @import("doomdata.zig");
@@ -14,6 +13,7 @@ const m_fixed = @import("m_fixed.zig");
 const fixed_t = m_fixed.fixed_t;
 const FixedMul = m_fixed.FixedMul;
 const FRACBITS = m_fixed.FRACBITS;
+const mapdefs = @import("mapdefs.zig");
 const r_bsp = @import("r_bsp.zig");
 const r_data = @import("r_data.zig");
 const r_draw = @import("r_draw.zig");
@@ -73,7 +73,7 @@ var maskedtexturecol: []c_short = undefined;
 /// A wall segment drawn this frame, kept so the sprites and masked textures
 /// drawn after the walls can be clipped against it.
 pub const DrawSeg = struct {
-    curline: *c.seg_t,
+    curline: *mapdefs.Seg,
     /// Screen columns the seg covers, inclusive.
     x1: c_int,
     x2: c_int,
@@ -116,17 +116,17 @@ pub fn R_ClearDrawSegs() void {
 /// The light row for a wall: the sector's light, a step darker for walls
 /// running east-west and a step lighter for walls running north-south,
 /// giving the map faked contrast.
-fn wallLights(line: *const c.seg_t, sector: *const c.sector_t) *const [MAXLIGHTSCALE]*const Colormap {
+fn wallLights(line: *const mapdefs.Seg, sector: *const mapdefs.Sector) *const [MAXLIGHTSCALE]*const Colormap {
     const lightnum = (sector.lightlevel >> LIGHTSEGSHIFT) + r_main.extralight;
-    const adjust: c_int = if (line.v1.*.y == line.v2.*.y) -1 else if (line.v1.*.x == line.v2.*.x) 1 else 0;
+    const adjust: c_int = if (line.v1.y == line.v2.y) -1 else if (line.v1.x == line.v2.x) 1 else 0;
     return &r_main.scalelight[@intCast(std.math.clamp(lightnum + adjust, 0, LIGHTLEVELS - 1))];
 }
 
 pub fn R_RenderMaskedSegRange(ds: *DrawSeg, x1: c_int, x2: c_int) void {
-    const line: *c.seg_t = ds.curline;
-    const front: *c.sector_t = line.frontsector;
-    const back: *c.sector_t = line.backsector;
-    const sidedef: *c.side_t = line.sidedef;
+    const line = ds.curline;
+    const front = line.frontsector;
+    const back = line.backsector.?;
+    const sidedef = line.sidedef;
     const texnum: usize = @intCast(r_data.texture_translations[@intCast(sidedef.midtexture)]);
 
     const lights = wallLights(line, front);
@@ -135,7 +135,7 @@ pub fn R_RenderMaskedSegRange(ds: *DrawSeg, x1: c_int, x2: c_int) void {
     r_things.spryscale = ds.scale1 +% (x1 -% ds.x1) *% ds.scalestep;
 
     // find positioning
-    const texturemid = if (line.linedef.*.flags & ML_DONTPEGBOTTOM != 0)
+    const texturemid = if (line.linedef.flags & ML_DONTPEGBOTTOM != 0)
         // bottom of the texture at the higher floor
         @max(front.floorheight, back.floorheight) +% r_data.texture_heights[texnum] -% r_main.viewz
     else
@@ -281,9 +281,9 @@ fn R_RenderSegLoop(distance: fixed_t) void {
 
 /// The seg being clipped and stored, with what R_StoreWallRange needs about it.
 pub const Wall = struct {
-    line: *c.seg_t,
+    line: *mapdefs.Seg,
     /// The subsector's sector, which vanilla uses rather than line.frontsector.
-    front: *c.sector_t,
+    front: *mapdefs.Sector,
     /// The unclipped angle from the viewer to the seg's first vertex.
     angle1: angle_t,
 };
@@ -300,8 +300,8 @@ pub fn R_StoreWallRange(wall: Wall, start: c_int, stop: c_int) void {
     if (drawsegs_count == MAXDRAWSEGS) return;
 
     const line = wall.line;
-    const sidedef: *c.side_t = line.sidedef;
-    const linedef: *c.line_t = line.linedef;
+    const sidedef = line.sidedef;
+    const linedef = line.linedef;
 
     // mark the segment as visible for auto map
     linedef.flags |= ML_MAPPED;
@@ -311,7 +311,7 @@ pub fn R_StoreWallRange(wall: Wall, start: c_int, stop: c_int) void {
     // The angle between the wall's normal and the direction from the viewer to
     // the seg's first vertex, folded into 0..90 degrees.
     const v1_angle = @min(@abs(@as(i32, @bitCast(normalangle -% wall.angle1))), ANG90);
-    const hyp = r_main.R_PointToDist(line.v1.*.x, line.v1.*.y);
+    const hyp = r_main.R_PointToDist(line.v1.x, line.v1.y);
     // The viewer's perpendicular distance to the wall's line.
     const distance = FixedMul(hyp, m_angle.finesine[(ANG90 - v1_angle) >> ANGLETOFINESHIFT]);
 
@@ -340,7 +340,7 @@ pub fn R_StoreWallRange(wall: Wall, start: c_int, stop: c_int) void {
     }
 
     const front = wall.front;
-    const back_sector: ?*c.sector_t = line.backsector;
+    const back_sector = line.backsector;
 
     // calculate texture boundaries and decide if floor / ceiling marks are
     // needed

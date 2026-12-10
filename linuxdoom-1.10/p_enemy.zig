@@ -27,12 +27,14 @@ const FixedAbs = m_fixed.FixedAbs;
 const FixedMul = m_fixed.FixedMul;
 const m_random = @import("m_random.zig");
 const P_Random = m_random.P_Random;
+const mapdefs = @import("mapdefs.zig");
 const p_doors = @import("p_doors.zig");
 const p_floor = @import("p_floor.zig");
 const p_inter = @import("p_inter.zig");
 const p_map = @import("p_map.zig");
 const p_maputil = @import("p_maputil.zig");
 const p_mobj = @import("p_mobj.zig");
+const FLOATSPEED = p_mobj.FLOATSPEED;
 const MF_AMBUSH = p_mobj.MF_AMBUSH;
 const MF_CORPSE = p_mobj.MF_CORPSE;
 const MF_FLOAT = p_mobj.MF_FLOAT;
@@ -81,7 +83,7 @@ var soundtarget: *MObj = undefined;
 
 /// Called by P_NoiseAlert. Recursively traverse adjacent sectors, sound
 /// blocking lines cut off traversal.
-fn P_RecursiveSound(sec: *c.sector_t, soundblocks: c_int) void {
+fn P_RecursiveSound(sec: *mapdefs.Sector, soundblocks: c_int) void {
     // wake up all monsters in this sector
     if (sec.validcount == r_main.validcount and sec.soundtraversed <= soundblocks + 1) {
         return; // already flooded
@@ -89,11 +91,11 @@ fn P_RecursiveSound(sec: *c.sector_t, soundblocks: c_int) void {
 
     sec.validcount = r_main.validcount;
     sec.soundtraversed = soundblocks + 1;
-    sec.soundtarget = @ptrCast(soundtarget);
+    sec.soundtarget = soundtarget;
 
     for (0..@intCast(sec.linecount)) |i| {
         const check = sec.lines[i];
-        if (check.*.flags & ML_TWOSIDED == 0) {
+        if (check.flags & ML_TWOSIDED == 0) {
             continue;
         }
 
@@ -103,12 +105,10 @@ fn P_RecursiveSound(sec: *c.sector_t, soundblocks: c_int) void {
             continue; // closed door
         }
 
-        const other = if (p_setup.sides[@intCast(check.*.sidenum[0])].sector == sec)
-            p_setup.sides[@intCast(check.*.sidenum[1])].sector
-        else
-            p_setup.sides[@intCast(check.*.sidenum[0])].sector;
+        const side: usize = @intFromBool(p_setup.sides[@intCast(check.sidenum[0])].sector == sec);
+        const other = p_setup.sides[@intCast(check.sidenum[side])].sector;
 
-        if (check.*.flags & ML_SOUNDBLOCK != 0) {
+        if (check.flags & ML_SOUNDBLOCK != 0) {
             if (soundblocks == 0) {
                 P_RecursiveSound(other, 1);
             }
@@ -233,9 +233,9 @@ fn P_Move(actor: *MObj) bool {
     if (actor.flags & MF_FLOAT != 0 and p_map.floatok) {
         // must adjust height
         if (actor.z < p_map.tmfloorz) {
-            actor.z +%= c.FLOATSPEED;
+            actor.z +%= FLOATSPEED;
         } else {
-            actor.z -%= c.FLOATSPEED;
+            actor.z -%= FLOATSPEED;
         }
 
         actor.flags |= MF_INFLOAT;
@@ -417,7 +417,7 @@ pub fn A_KeenDie(mo: *MObj) void {
         return; // other Keen not dead
     }
 
-    var junk: c.line_t = undefined;
+    var junk: mapdefs.Line = undefined;
     junk.tag = 666;
     _ = p_doors.EV_DoDoor(&junk, .open);
 }
@@ -427,7 +427,7 @@ pub fn A_Look(actor: *MObj) void {
     actor.threshold = 0; // any shot will wake up
 
     var seeyou = false;
-    const targ: ?*MObj = @ptrCast(actor.subsector.sector.*.soundtarget);
+    const targ = actor.subsector.sector.soundtarget;
 
     if (targ) |t| {
         if (t.flags & MF_SHOOTABLE != 0) {
@@ -1150,7 +1150,7 @@ pub fn A_BossDeath(actor: *MObj) void {
     }
 
     // victory!
-    var junk: c.line_t = undefined;
+    var junk: mapdefs.Line = undefined;
     junk.tag = 666;
 
     if (doomstat.gamemode == .Commercial) {

@@ -7,6 +7,7 @@ const FRACBITS = m_fixed.FRACBITS;
 const FixedDiv = m_fixed.FixedDiv;
 const fixed_t = m_fixed.fixed_t;
 const p_maputil = @import("p_maputil.zig");
+const Divline = p_maputil.Divline;
 const p_mobj = @import("p_mobj.zig");
 const MObj = p_mobj.MObj;
 const p_setup = @import("p_setup.zig");
@@ -16,12 +17,12 @@ var sightzstart: fixed_t = 0; // eye z of looker
 pub var topslope: fixed_t = 0;
 pub var bottomslope: fixed_t = 0; // slopes to top and bottom of target
 
-var strace: c.divline_t = undefined; // from t1 to t2
+var strace: Divline = undefined; // from t1 to t2
 var t2x: fixed_t = 0;
 var t2y: fixed_t = 0;
 
 /// Returns side 0 (front), 1 (back), or 2 (on).
-fn P_DivlineSide(x: fixed_t, y: fixed_t, node: *const c.divline_t) usize {
+fn P_DivlineSide(x: fixed_t, y: fixed_t, node: *const Divline) usize {
     if (node.dx == 0) {
         if (x == node.x) {
             return 2;
@@ -76,14 +77,14 @@ fn P_CrossSubsector(num: usize) bool {
         const line = seg.linedef;
 
         // already checked other side?
-        if (line.*.validcount == r_main.validcount) {
+        if (line.validcount == r_main.validcount) {
             continue;
         }
 
-        line.*.validcount = r_main.validcount;
+        line.validcount = r_main.validcount;
 
-        const v1 = line.*.v1.*;
-        const v2 = line.*.v2.*;
+        const v1 = line.v1;
+        const v2 = line.v2;
         var s1 = P_DivlineSide(v1.x, v1.y, &strace);
         var s2 = P_DivlineSide(v2.x, v2.y, &strace);
 
@@ -92,7 +93,7 @@ fn P_CrossSubsector(num: usize) bool {
             continue;
         }
 
-        const divl: c.divline_t = .{
+        const divl: Divline = .{
             .x = v1.x,
             .y = v1.y,
             .dx = v2.x -% v1.x,
@@ -108,13 +109,13 @@ fn P_CrossSubsector(num: usize) bool {
 
         // stop because it is not two sided anyway
         // might do this after updating validcount?
-        if (line.*.flags & doomdata.ML_TWOSIDED == 0) {
+        if (line.flags & doomdata.ML_TWOSIDED == 0) {
             return false;
         }
 
         // crosses a two sided line
-        const front = seg.frontsector.*;
-        const back = seg.backsector.*;
+        const front = seg.frontsector;
+        const back = seg.backsector.?;
 
         // no wall to block sight with?
         if (front.floorheight == back.floorheight and front.ceilingheight == back.ceilingheight) {
@@ -164,7 +165,7 @@ fn P_CrossBSPNode(bspnum: u16) bool {
     const bsp = &p_setup.nodes[bspnum];
 
     // decide which side the start point is on
-    const dl: c.divline_t = .{ .x = bsp.x, .y = bsp.y, .dx = bsp.dx, .dy = bsp.dy };
+    const dl: Divline = .{ .x = bsp.x, .y = bsp.y, .dx = bsp.dx, .dy = bsp.dy };
     var side = P_DivlineSide(strace.x, strace.y, &dl);
     if (side == 2) {
         side = 0; // an "on" should cross both sides

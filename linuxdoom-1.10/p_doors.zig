@@ -9,6 +9,7 @@ const Card = doomdef.Card;
 const m_fixed = @import("m_fixed.zig");
 const fixed_t = m_fixed.fixed_t;
 const FRACUNIT = m_fixed.FRACUNIT;
+const mapdefs = @import("mapdefs.zig");
 const p_mobj = @import("p_mobj.zig");
 const MObj = p_mobj.MObj;
 const p_floor = @import("p_floor.zig");
@@ -47,7 +48,7 @@ pub const DoorType = enum(c_uint) {
 pub const Door = extern struct {
     thinker: p_tick.Thinker,
     type: DoorType,
-    sector: *c.sector_t,
+    sector: *mapdefs.Sector,
     topheight: fixed_t,
     speed: fixed_t,
     direction: DoorDirection,
@@ -129,7 +130,7 @@ fn checkLock(player: *Player, lock: Lock) bool {
     return false;
 }
 
-pub fn EV_DoLockedDoor(line: *c.line_t, doortype: DoorType, thing: *MObj) bool {
+pub fn EV_DoLockedDoor(line: *mapdefs.Line, doortype: DoorType, thing: *MObj) bool {
     const p = thing.player orelse return false;
 
     const lock: Lock = switch (line.special) {
@@ -144,11 +145,11 @@ pub fn EV_DoLockedDoor(line: *c.line_t, doortype: DoorType, thing: *MObj) bool {
 }
 
 /// Doors open to 4 units below the lowest surrounding ceiling.
-fn doorOpenHeight(sector: *c.sector_t) fixed_t {
+fn doorOpenHeight(sector: *mapdefs.Sector) fixed_t {
     return p_spec.P_FindLowestCeilingSurrounding(sector) -% 4 * FRACUNIT;
 }
 
-pub fn EV_DoDoor(line: *c.line_t, doortype: DoorType) bool {
+pub fn EV_DoDoor(line: *mapdefs.Line, doortype: DoorType) bool {
     var secnum: c_int = -1;
     var rtn = false;
     while (true) {
@@ -189,7 +190,7 @@ pub fn EV_DoDoor(line: *c.line_t, doortype: DoorType) bool {
     return rtn;
 }
 
-pub fn EV_VerticalDoor(line: *c.line_t, thing: *MObj) void {
+pub fn EV_VerticalDoor(line: *mapdefs.Line, thing: *MObj) void {
     const blue: Lock = .{ .card = .BlueCard, .skull = .BlueSkull, .message = d_strings.text.PD_BLUEK };
     const yellow: Lock = .{ .card = .YellowCard, .skull = .YellowSkull, .message = d_strings.text.PD_YELLOWK };
     const red: Lock = .{ .card = .RedCard, .skull = .RedSkull, .message = d_strings.text.PD_REDK };
@@ -216,7 +217,7 @@ pub fn EV_VerticalDoor(line: *c.line_t, thing: *MObj) void {
     }
 
     // Only front sides can be used, so the door is the sector behind the line.
-    const sec: *c.sector_t = p_setup.sides[@intCast(line.sidenum[1])].sector;
+    const sec = p_setup.sides[@intCast(line.sidenum[1])].sector;
 
     // If the sector has an active thinker, use it
     if (sec.specialdata) |data| switch (doortype) {
@@ -257,7 +258,7 @@ pub fn EV_VerticalDoor(line: *c.line_t, thing: *MObj) void {
     if (doortype == .open or doortype == .blazeOpen) line.special = 0;
 }
 
-pub fn P_SpawnDoorCloseIn30(sec: *c.sector_t) void {
+pub fn P_SpawnDoorCloseIn30(sec: *mapdefs.Sector) void {
     const door = z_zone.create(Door, .LevSpec, null);
 
     p_tick.P_AddThinker(&door.thinker);
@@ -278,7 +279,7 @@ pub fn P_SpawnDoorCloseIn30(sec: *c.sector_t) void {
     door.topcountdown = 30 * 35;
 }
 
-pub fn P_SpawnDoorRaiseIn5Mins(sec: *c.sector_t) void {
+pub fn P_SpawnDoorRaiseIn5Mins(sec: *mapdefs.Sector) void {
     const door = z_zone.create(Door, .LevSpec, null);
 
     p_tick.P_AddThinker(&door.thinker);

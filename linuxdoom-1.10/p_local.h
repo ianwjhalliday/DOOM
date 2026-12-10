@@ -23,7 +23,7 @@
 #ifndef __P_LOCAL__
 #define __P_LOCAL__
 
-#include "r_defs.h"
+#include "m_fixed.h"
 
 #define FLOATSPEED		(FRACUNIT*4)
 
@@ -58,87 +58,12 @@
 // follow a player exlusively for 3 seconds
 #define	BASETHRESHOLD	 	100
 
-
-
-//
-// P_TICK
-//
-
-// both the head and tail of the thinker list
-extern	thinker_t	thinkercap;	
-
-
-void P_InitThinkers (void);
-void P_AddThinker (thinker_t* thinker);
-void P_RemoveThinker (thinker_t* thinker);
-
-
-//
-// P_MOBJ
-//
-#define ONFLOORZ		MININT
-#define ONCEILINGZ		MAXINT
-
 // Time interval for item respawning.
 #define ITEMQUESIZE		128
-
-
-
-void 	P_RemoveMobj (mobj_t* th);
-void 	P_MobjThinker (mobj_t* mobj);
-
-
-//
-// P_MAPUTL
-//
-typedef struct
-{
-    fixed_t	x;
-    fixed_t	y;
-    fixed_t	dx;
-    fixed_t	dy;
-    
-} divline_t;
-
-typedef struct
-{
-    fixed_t	frac;		// along trace line
-    boolean	isaline;
-    union {
-	mobj_t*	thing;
-	line_t*	line;
-    }			d;
-} intercept_t;
 
 #define PT_ADDLINES		1
 #define PT_ADDTHINGS	2
 #define PT_EARLYOUT		4
-
-void P_SetThingPosition (mobj_t* thing);
-
-
-//
-// P_MAP
-//
-
-
-boolean P_ChangeSector (sector_t* sector, boolean crunch);
-
-
-
-//
-// P_INTER
-//
-extern int		maxammo[NUMAMMO];
-extern int		clipammo[NUMAMMO];
-
-void
-P_DamageMobj
-( mobj_t*	target,
-  mobj_t*	inflictor,
-  mobj_t*	source,
-  int		damage );
-
 
 #endif	// __P_LOCAL__
 //-----------------------------------------------------------------------------

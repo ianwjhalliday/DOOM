@@ -3,6 +3,7 @@ const std = @import("std");
 
 const m_random = @import("m_random.zig");
 const P_Random = m_random.P_Random;
+const mapdefs = @import("mapdefs.zig");
 const p_setup = @import("p_setup.zig");
 const p_spec = @import("p_spec.zig");
 const p_tick = @import("p_tick.zig");
@@ -22,7 +23,7 @@ pub const GlowDirection = enum(c_int) {
 /// thinker pointer to T_FireFlicker as a *FireFlicker.
 pub const FireFlicker = extern struct {
     thinker: p_tick.Thinker,
-    sector: *c.sector_t,
+    sector: *mapdefs.Sector,
     count: c_int,
     maxlight: c_int,
     minlight: c_int,
@@ -32,7 +33,7 @@ pub const FireFlicker = extern struct {
 /// thinker pointer to T_LightFlash as a *LightFlash.
 pub const LightFlash = extern struct {
     thinker: p_tick.Thinker,
-    sector: *c.sector_t,
+    sector: *mapdefs.Sector,
     count: c_int,
     maxlight: c_int,
     minlight: c_int,
@@ -44,7 +45,7 @@ pub const LightFlash = extern struct {
 /// thinker pointer to T_StrobeFlash as a *Strobe.
 pub const Strobe = extern struct {
     thinker: p_tick.Thinker,
-    sector: *c.sector_t,
+    sector: *mapdefs.Sector,
     count: c_int,
     minlight: c_int,
     maxlight: c_int,
@@ -56,7 +57,7 @@ pub const Strobe = extern struct {
 /// thinker pointer to T_Glow as a *Glow.
 pub const Glow = extern struct {
     thinker: p_tick.Thinker,
-    sector: *c.sector_t,
+    sector: *mapdefs.Sector,
     minlight: c_int,
     maxlight: c_int,
     direction: GlowDirection,
@@ -77,7 +78,7 @@ fn T_FireFlicker(flick: *FireFlicker) void {
     flick.count = 4;
 }
 
-pub fn P_SpawnFireFlicker(sector: *c.sector_t) void {
+pub fn P_SpawnFireFlicker(sector: *mapdefs.Sector) void {
     // Note that we are resetting sector attributes.
     // Nothing special about it during gameplay.
     sector.special = 0;
@@ -106,7 +107,7 @@ pub fn T_LightFlash(flash: *LightFlash) void {
     }
 }
 
-pub fn P_SpawnLightFlash(sector: *c.sector_t) void {
+pub fn P_SpawnLightFlash(sector: *mapdefs.Sector) void {
     // nothing special about it during gameplay
     sector.special = 0;
 
@@ -138,7 +139,7 @@ pub fn T_StrobeFlash(flash: *Strobe) void {
     }
 }
 
-pub fn P_SpawnStrobeFlash(sector: *c.sector_t, fastOrSlow: c_int, inSync: bool) void {
+pub fn P_SpawnStrobeFlash(sector: *mapdefs.Sector, fastOrSlow: c_int, inSync: bool) void {
     const flash = z_zone.create(Strobe, .LevSpec, null);
 
     p_tick.P_AddThinker(&flash.thinker);
@@ -158,7 +159,7 @@ pub fn P_SpawnStrobeFlash(sector: *c.sector_t, fastOrSlow: c_int, inSync: bool) 
     flash.count = if (inSync) 1 else @mod(P_Random(), 8) + 1;
 }
 
-pub fn EV_StartLightStrobing(line: *c.line_t) void {
+pub fn EV_StartLightStrobing(line: *mapdefs.Line) void {
     var secnum: c_int = -1;
     while (true) {
         secnum = p_spec.P_FindSectorFromLineTag(line, secnum);
@@ -172,7 +173,7 @@ pub fn EV_StartLightStrobing(line: *c.line_t) void {
     }
 }
 
-pub fn EV_TurnTagLightsOff(line: *c.line_t) void {
+pub fn EV_TurnTagLightsOff(line: *mapdefs.Line) void {
     for (p_setup.sectors) |*sector| if (sector.tag == line.tag) {
         var min = sector.lightlevel;
         for (sector.lines[0..@intCast(sector.linecount)]) |l| {
@@ -183,7 +184,7 @@ pub fn EV_TurnTagLightsOff(line: *c.line_t) void {
     };
 }
 
-pub fn EV_LightTurnOn(line: *c.line_t, brightness: c_int) void {
+pub fn EV_LightTurnOn(line: *mapdefs.Line, brightness: c_int) void {
     var bright = brightness;
     for (p_setup.sectors) |*sector| if (sector.tag == line.tag) {
         // bright = 0 means to search for highest light level surrounding sector
@@ -219,7 +220,7 @@ pub fn T_Glow(g: *Glow) void {
     }
 }
 
-pub fn P_SpawnGlowingLight(sector: *c.sector_t) void {
+pub fn P_SpawnGlowingLight(sector: *mapdefs.Sector) void {
     const g = z_zone.create(Glow, .LevSpec, null);
 
     p_tick.P_AddThinker(&g.thinker);

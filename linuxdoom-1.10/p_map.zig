@@ -24,8 +24,10 @@ const FixedAbs = m_fixed.FixedAbs;
 const FixedDiv = m_fixed.FixedDiv;
 const FixedMul = m_fixed.FixedMul;
 const m_random = @import("m_random.zig");
+const mapdefs = @import("mapdefs.zig");
 const p_inter = @import("p_inter.zig");
 const p_maputil = @import("p_maputil.zig");
+const Intercept = p_maputil.Intercept;
 const p_mobj = @import("p_mobj.zig");
 const MF_DROPPED = p_mobj.MF_DROPPED;
 const MF_DROPOFF = p_mobj.MF_DROPOFF;
@@ -65,12 +67,12 @@ var tmdropoffz: fixed_t = 0;
 
 /// Keep track of the line that lowers the ceiling, so missiles don't explode
 /// against sky hack walls.
-pub var ceilingline: ?*const c.line_t = null;
+pub var ceilingline: ?*const mapdefs.Line = null;
 
 // keep track of special lines as they are hit, but don't process them until
 // the move is proven valid
 const MAXSPECIALCROSS = 8;
-pub var spechit: [MAXSPECIALCROSS]*c.line_t = undefined;
+pub var spechit: [MAXSPECIALCROSS]*mapdefs.Line = undefined;
 pub var numspechit: usize = 0;
 
 fn PIT_StompThing(thing: *MObj) bool {
@@ -121,9 +123,9 @@ pub fn P_TeleportMove(thing: *MObj, x: fixed_t, y: fixed_t) bool {
 
     // The base floor/ceiling is from the subsector that contains the point.
     // Any contacted lines the step closer together will adjust them.
-    tmfloorz = newsubsec.sector.*.floorheight;
-    tmdropoffz = newsubsec.sector.*.floorheight;
-    tmceilingz = newsubsec.sector.*.ceilingheight;
+    tmfloorz = newsubsec.sector.floorheight;
+    tmdropoffz = newsubsec.sector.floorheight;
+    tmceilingz = newsubsec.sector.ceilingheight;
 
     r_main.validcount += 1;
     numspechit = 0;
@@ -157,7 +159,7 @@ pub fn P_TeleportMove(thing: *MObj, x: fixed_t, y: fixed_t) bool {
     return true;
 }
 
-fn PIT_CheckLine(ld: *c.line_t) bool {
+fn PIT_CheckLine(ld: *mapdefs.Line) bool {
     if (!tmbbox.overlaps(BBox.fromArray(&ld.bbox).*)) {
         return true;
     }
@@ -233,7 +235,7 @@ fn PIT_CheckThing(thing: *MObj) bool {
 
     // check for skulls slamming into things
     if (tmthing.flags & MF_SKULLFLY != 0) {
-        const damage = tmthing.info.*.damage * (@mod(m_random.P_Random(), 8) + 1);
+        const damage = tmthing.info.damage * (@mod(m_random.P_Random(), 8) + 1);
 
         p_inter.P_DamageMobj(thing, tmthing, tmthing, damage);
 
@@ -279,7 +281,7 @@ fn PIT_CheckThing(thing: *MObj) bool {
         }
 
         // damage / explode
-        const damage = tmthing.info.*.damage * (@mod(m_random.P_Random(), 8) + 1);
+        const damage = tmthing.info.damage * (@mod(m_random.P_Random(), 8) + 1);
         p_inter.P_DamageMobj(thing, tmthing, tmthing.target, damage);
 
         // don't traverse any more
@@ -330,9 +332,9 @@ pub fn P_CheckPosition(thing: *MObj, x: fixed_t, y: fixed_t) bool {
 
     // The base floor/ceiling is from the subsector that contains the point.
     // Any contacted lines the step closer together will adjust them.
-    tmfloorz = newsubsec.sector.*.floorheight;
-    tmdropoffz = newsubsec.sector.*.floorheight;
-    tmceilingz = newsubsec.sector.*.ceilingheight;
+    tmfloorz = newsubsec.sector.floorheight;
+    tmdropoffz = newsubsec.sector.floorheight;
+    tmceilingz = newsubsec.sector.ceilingheight;
 
     r_main.validcount += 1;
     numspechit = 0;
@@ -485,8 +487,8 @@ fn P_ThingHeightClip(thing: *MObj) bool {
 var bestslidefrac: fixed_t = 0;
 var secondslidefrac: fixed_t = 0;
 
-var bestslideline: ?*c.line_t = null;
-var secondslideline: ?*c.line_t = null;
+var bestslideline: ?*mapdefs.Line = null;
+var secondslideline: ?*mapdefs.Line = null;
 
 var slidemo: *MObj = undefined;
 
@@ -494,13 +496,13 @@ var tmxmove: fixed_t = 0;
 var tmymove: fixed_t = 0;
 
 /// Adjusts the xmove / ymove so that the next move will slide along the wall.
-fn P_HitSlideLine(ld: *const c.line_t) void {
-    if (ld.slopetype == c.ST_HORIZONTAL) {
+fn P_HitSlideLine(ld: *const mapdefs.Line) void {
+    if (ld.slopetype == .horizontal) {
         tmymove = 0;
         return;
     }
 
-    if (ld.slopetype == c.ST_VERTICAL) {
+    if (ld.slopetype == .vertical) {
         tmxmove = 0;
         return;
     }
@@ -530,14 +532,13 @@ fn P_HitSlideLine(ld: *const c.line_t) void {
     tmymove = FixedMul(newlen, m_angle.finesine[lineangle]);
 }
 
-fn PTR_SlideTraverse(in: *c.intercept_t) bool {
-    if (in.isaline == 0) {
-        I_Error("PTR_SlideTraverse: not a line?");
-    }
+fn PTR_SlideTraverse(in: *Intercept) bool {
+    const li = switch(in.d) {
+        .line => |line| line,
+        else => I_Error("PTR_SlideTraverse: not a line?"),
+    };
 
-    const li = in.d.line;
-
-    if (li.*.flags & ML_TWOSIDED == 0) {
+    if (li.flags & ML_TWOSIDED == 0) {
         if (p_maputil.P_PointOnLineSide(slidemo.x, slidemo.y, li) != 0) {
             // don't hit the back side
             return true;
@@ -661,48 +662,52 @@ pub var attackrange: fixed_t = 0;
 var aimslope: fixed_t = 0;
 
 /// Sets linetarget and aimslope when a target is aimed at
-fn PTR_AimTraverse(in: *c.intercept_t) bool {
-    if (in.isaline != 0) {
-        // shoot a line
-        const li = in.d.line;
+fn PTR_AimTraverse(in: *Intercept) bool {
+    return switch (in.d) {
+        .line => |line| PTR_AimTraverseLine(in.frac, line),
+        .thing => |thing| PTR_AimTraverseThing(in.frac, thing),
+    };
+}
 
-        if (li.*.flags & ML_TWOSIDED == 0) {
-            return false; // stop
-        }
-
-        // Crosses a two sided line. A two sided line will restrict the
-        // possible target ranges.
-        p_maputil.P_LineOpening(li);
-
-        if (p_maputil.openbottom >= p_maputil.opentop) {
-            return false; // stop
-        }
-
-        const dist = FixedMul(attackrange, in.frac);
-
-        if (li.*.frontsector.*.floorheight != li.*.backsector.*.floorheight) {
-            const slope = FixedDiv(p_maputil.openbottom -% shootz, dist);
-            if (slope > p_sight.bottomslope) {
-                p_sight.bottomslope = slope;
-            }
-        }
-
-        if (li.*.frontsector.*.ceilingheight != li.*.backsector.*.ceilingheight) {
-            const slope = FixedDiv(p_maputil.opentop -% shootz, dist);
-            if (slope < p_sight.topslope) {
-                p_sight.topslope = slope;
-            }
-        }
-
-        if (p_sight.topslope <= p_sight.bottomslope) {
-            return false; // stop
-        }
-
-        return true; // shot continues
+/// shoot a line
+fn PTR_AimTraverseLine(frac: fixed_t, li: *mapdefs.Line) bool {
+    if (li.flags & ML_TWOSIDED == 0) {
+        return false; // stop
     }
 
-    // shoot a thing
-    const th: *MObj = @ptrCast(in.d.thing);
+    // Crosses a two sided line. A two sided line will restrict the
+    // possible target ranges.
+    p_maputil.P_LineOpening(li);
+
+    if (p_maputil.openbottom >= p_maputil.opentop) {
+        return false; // stop
+    }
+
+    const dist = FixedMul(attackrange, frac);
+
+    if (li.frontsector.floorheight != li.backsector.?.floorheight) {
+        const slope = FixedDiv(p_maputil.openbottom -% shootz, dist);
+        if (slope > p_sight.bottomslope) {
+            p_sight.bottomslope = slope;
+        }
+    }
+
+    if (li.frontsector.ceilingheight != li.backsector.?.ceilingheight) {
+        const slope = FixedDiv(p_maputil.opentop -% shootz, dist);
+        if (slope < p_sight.topslope) {
+            p_sight.topslope = slope;
+        }
+    }
+
+    if (p_sight.topslope <= p_sight.bottomslope) {
+        return false; // stop
+    }
+
+    return true; // shot continues
+}
+
+/// shoot a thing
+fn PTR_AimTraverseThing(frac: fixed_t, th: *MObj) bool {
     if (th == shootthing) {
         return true; // can't shoot self
     }
@@ -712,7 +717,7 @@ fn PTR_AimTraverse(in: *c.intercept_t) bool {
     }
 
     // check angles to see if the thing can be aimed at
-    const dist = FixedMul(attackrange, in.frac);
+    const dist = FixedMul(attackrange, frac);
     var thingtopslope = FixedDiv(th.z +% th.height -% shootz, dist);
 
     if (thingtopslope < p_sight.bottomslope) {
@@ -740,62 +745,66 @@ fn PTR_AimTraverse(in: *c.intercept_t) bool {
     return false; // don't go any farther
 }
 
-fn PTR_ShootTraverse(in: *c.intercept_t) bool {
-    if (in.isaline != 0) {
-        const li = in.d.line;
+fn PTR_ShootTraverse(in: *Intercept) bool {
+    return switch (in.d) {
+        .line => |line| PTR_ShootTraverseLine(in.frac, line),
+        .thing => |thing| PTR_ShootTraverseThing(in.frac, thing),
+    };
+}
 
-        if (li.*.special != 0) {
-            p_spec.P_ShootSpecialLine(shootthing, li);
-        }
-
-        if (li.*.flags & ML_TWOSIDED != 0) {
-            // crosses a two sided line
-            p_maputil.P_LineOpening(li);
-
-            const dist = FixedMul(attackrange, in.frac);
-
-            const linebottomslope = FixedDiv(p_maputil.openbottom -% shootz, dist);
-            const hitsbottom = li.*.frontsector.*.floorheight != li.*.backsector.*.floorheight and
-                linebottomslope > aimslope;
-
-            const linetopslope = FixedDiv(p_maputil.opentop -% shootz, dist);
-            const hitstop = li.*.frontsector.*.ceilingheight != li.*.backsector.*.ceilingheight and
-                linetopslope < aimslope;
-
-            if (!hitsbottom and !hitstop) {
-                return true; // shot continues
-            }
-        }
-
-        // hit line
-
-        // position a bit closer
-        const frac = in.frac -% FixedDiv(4 * FRACUNIT, attackrange);
-        const x = p_maputil.trace.x +% FixedMul(p_maputil.trace.dx, frac);
-        const y = p_maputil.trace.y +% FixedMul(p_maputil.trace.dy, frac);
-        const z = shootz +% FixedMul(aimslope, FixedMul(frac, attackrange));
-
-        if (li.*.frontsector.*.ceilingpic == r_sky.skyflatnum) {
-            // don't shoot the sky!
-            if (z > li.*.frontsector.*.ceilingheight) {
-                return false;
-            }
-
-            // it's a sky hack wall
-            if (li.*.backsector != null and li.*.backsector.*.ceilingpic == r_sky.skyflatnum) {
-                return false;
-            }
-        }
-
-        // Spawn bullet puffs.
-        p_mobj.P_SpawnPuff(x, y, z);
-
-        // don't go any farther
-        return false;
+fn PTR_ShootTraverseLine(in_frac: fixed_t, li: *mapdefs.Line) bool {
+    if (li.special != 0) {
+        p_spec.P_ShootSpecialLine(shootthing, li);
     }
 
-    // shoot a thing
-    const th: *MObj = @ptrCast(in.d.thing);
+    if (li.flags & ML_TWOSIDED != 0) {
+        // crosses a two sided line
+        p_maputil.P_LineOpening(li);
+
+        const dist = FixedMul(attackrange, in_frac);
+
+        const linebottomslope = FixedDiv(p_maputil.openbottom -% shootz, dist);
+        const hitsbottom = li.frontsector.floorheight != li.backsector.?.floorheight and
+            linebottomslope > aimslope;
+
+        const linetopslope = FixedDiv(p_maputil.opentop -% shootz, dist);
+        const hitstop = li.frontsector.ceilingheight != li.backsector.?.ceilingheight and
+            linetopslope < aimslope;
+
+        if (!hitsbottom and !hitstop) {
+            return true; // shot continues
+        }
+    }
+
+    // hit line
+
+    // position a bit closer
+    const frac = in_frac -% FixedDiv(4 * FRACUNIT, attackrange);
+    const x = p_maputil.trace.x +% FixedMul(p_maputil.trace.dx, frac);
+    const y = p_maputil.trace.y +% FixedMul(p_maputil.trace.dy, frac);
+    const z = shootz +% FixedMul(aimslope, FixedMul(frac, attackrange));
+
+    if (li.frontsector.ceilingpic == r_sky.skyflatnum) {
+        // don't shoot the sky!
+        if (z > li.frontsector.ceilingheight) {
+            return false;
+        }
+
+        // it's a sky hack wall
+        if (li.backsector != null and li.backsector.?.ceilingpic == r_sky.skyflatnum) {
+            return false;
+        }
+    }
+
+    // Spawn bullet puffs.
+    p_mobj.P_SpawnPuff(x, y, z);
+
+    // don't go any farther
+    return false;
+}
+
+// shoot a thing
+fn PTR_ShootTraverseThing(in_frac: fixed_t, th: *MObj) bool {
     if (th == shootthing) {
         return true; // can't shoot self
     }
@@ -805,7 +814,7 @@ fn PTR_ShootTraverse(in: *c.intercept_t) bool {
     }
 
     // check angles to see if the thing can be aimed
-    const dist = FixedMul(attackrange, in.frac);
+    const dist = FixedMul(attackrange, in_frac);
     const thingtopslope = FixedDiv(th.z +% th.height -% shootz, dist);
 
     if (thingtopslope < aimslope) {
@@ -821,14 +830,14 @@ fn PTR_ShootTraverse(in: *c.intercept_t) bool {
     // hit thing
 
     // position a bit closer
-    const frac = in.frac -% FixedDiv(10 * FRACUNIT, attackrange);
+    const frac = in_frac -% FixedDiv(10 * FRACUNIT, attackrange);
 
     const x = p_maputil.trace.x +% FixedMul(p_maputil.trace.dx, frac);
     const y = p_maputil.trace.y +% FixedMul(p_maputil.trace.dy, frac);
     const z = shootz +% FixedMul(aimslope, FixedMul(frac, attackrange));
 
     // Spawn bullet puffs or blood spots, depending on target type.
-    if (in.d.thing.*.flags & MF_NOBLOOD != 0) {
+    if (th.flags & MF_NOBLOOD != 0) {
         p_mobj.P_SpawnPuff(x, y, z);
     } else {
         p_mobj.P_SpawnBlood(x, y, z, la_damage);
@@ -884,9 +893,14 @@ pub fn P_LineAttack(th: *MObj, _angle: angle_t, distance: fixed_t, slope: fixed_
 
 var usething: *MObj = undefined;
 
-fn PTR_UseTraverse(in: *c.intercept_t) bool {
-    if (in.d.line.*.special == 0) {
-        p_maputil.P_LineOpening(in.d.line);
+fn PTR_UseTraverse(in: *Intercept) bool {
+    const line = switch (in.d) {
+        .line => |l| l,
+        else => unreachable,
+    };
+
+    if (line.special == 0) {
+        p_maputil.P_LineOpening(line);
         if (p_maputil.openrange <= 0) {
             S_StartSound(.ofMObj(usething), .noway);
 
@@ -898,9 +912,9 @@ fn PTR_UseTraverse(in: *c.intercept_t) bool {
         return true;
     }
 
-    const side = p_maputil.P_PointOnLineSide(usething.x, usething.y, in.d.line);
+    const side = p_maputil.P_PointOnLineSide(usething.x, usething.y, line);
 
-    _ = p_switch.P_UseSpecialLine(usething, in.d.line, side);
+    _ = p_switch.P_UseSpecialLine(usething, line, side);
 
     // can't use for more than one special line in a row
     return false;
@@ -1034,7 +1048,7 @@ fn PIT_ChangeSector(thing: *MObj) bool {
 /// true, they will take damage as they are being crushed. If crunch is
 /// false, you should set the sector height back the way it was and call
 /// P_ChangeSector again to undo the changes.
-pub fn P_ChangeSector(sector: *c.sector_t, crunch: bool) bool {
+pub fn P_ChangeSector(sector: *mapdefs.Sector, crunch: bool) bool {
     nofit = false;
     crushchange = crunch;
 

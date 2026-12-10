@@ -6,6 +6,7 @@ const ML_TWOSIDED = doomdata.ML_TWOSIDED;
 const m_fixed = @import("m_fixed.zig");
 const fixed_t = m_fixed.fixed_t;
 const FRACUNIT = m_fixed.FRACUNIT;
+const mapdefs = @import("mapdefs.zig");
 const p_map = @import("p_map.zig");
 const p_setup = @import("p_setup.zig");
 const p_spec = @import("p_spec.zig");
@@ -55,7 +56,7 @@ pub const Floor = extern struct {
     thinker: p_tick.Thinker,
     type: FloorType,
     crush: bool,
-    sector: *c.sector_t,
+    sector: *mapdefs.Sector,
     direction: MoveDirection,
     newspecial: c_int,
     texture: c_short,
@@ -85,7 +86,7 @@ pub const MoveDirection = enum(c_int) {
 };
 
 pub fn T_MovePlane(
-    sector: *c.sector_t,
+    sector: *mapdefs.Sector,
     speed: fixed_t,
     dest: fixed_t,
     crush: bool,
@@ -158,7 +159,7 @@ pub fn T_MoveFloor(floor: *Floor) void {
     s_sound.S_StartSound(.ofSector(floor.sector), .pstop);
 }
 
-fn minBottomTextureHeight(sec: *c.sector_t) fixed_t {
+fn minBottomTextureHeight(sec: *mapdefs.Sector) fixed_t {
     var minsize: fixed_t = std.math.maxInt(fixed_t);
     var i: c_int = 0;
     while (i < sec.linecount) : (i += 1) {
@@ -171,7 +172,7 @@ fn minBottomTextureHeight(sec: *c.sector_t) fixed_t {
     return minsize;
 }
 
-pub fn EV_DoFloor(line: *c.line_t, floortype: FloorType) bool {
+pub fn EV_DoFloor(line: *mapdefs.Line, floortype: FloorType) bool {
     var secnum: c_int = -1;
     var rtn = false;
 
@@ -230,20 +231,20 @@ pub fn EV_DoFloor(line: *c.line_t, floortype: FloorType) bool {
 
         switch (floortype) {
             .raiseFloor24AndChange => {
-                sec.floorpic = line.frontsector.*.floorpic;
-                sec.special = line.frontsector.*.special;
+                sec.floorpic = line.frontsector.floorpic;
+                sec.special = line.frontsector.special;
             },
             .lowerAndChange => {
                 floor.texture = sec.floorpic;
 
                 // BUG: vanilla reuses sec for the neighbor sector here, so the
                 // loop bound becomes the neighbor's linecount. Kept for demo sync.
-                var s: *c.sector_t = sec;
+                var s: *mapdefs.Sector = sec;
                 var i: c_int = 0;
                 while (i < s.linecount) : (i += 1) {
                     if (!p_spec.twoSided(sec, i)) continue;
 
-                    const other: c_int = if (p_spec.getSide(sec, i, 0).sector == sec) 1 else 0;
+                    const other: c_int = @intFromBool(p_spec.getSide(sec, i, 0).sector == sec);
                     s = p_spec.getSector(sec, i, other);
                     if (s.floorheight == floor.floordestheight) {
                         floor.texture = s.floorpic;
@@ -259,7 +260,7 @@ pub fn EV_DoFloor(line: *c.line_t, floortype: FloorType) bool {
     return rtn;
 }
 
-pub fn EV_BuildStairs(line: *c.line_t, stairtype: StairType) bool {
+pub fn EV_BuildStairs(line: *mapdefs.Line, stairtype: StairType) bool {
     const speed: fixed_t, const stairsize: fixed_t = switch (stairtype) {
         .build8 => .{ FLOORSPEED / 4, 8 * FRACUNIT },
         .turbo16 => .{ FLOORSPEED * 4, 16 * FRACUNIT },
@@ -287,10 +288,10 @@ pub fn EV_BuildStairs(line: *c.line_t, stairtype: StairType) bool {
         // 2.   Other side is the next sector to raise
         while (true) {
             for (sec.lines[0..@intCast(sec.linecount)]) |ln| {
-                if (ln.*.flags & ML_TWOSIDED == 0) continue;
-                if (ln.*.frontsector != sec) continue;
+                if (ln.flags & ML_TWOSIDED == 0) continue;
+                if (ln.frontsector != sec) continue;
 
-                const next: *c.sector_t = ln.*.backsector;
+                const next = ln.backsector.?;
                 if (next.floorpic != texture) continue;
 
                 height +%= stairsize;
@@ -310,7 +311,7 @@ pub fn EV_BuildStairs(line: *c.line_t, stairtype: StairType) bool {
     return rtn;
 }
 
-fn addStairStep(sec: *c.sector_t, speed: fixed_t, destheight: fixed_t) void {
+fn addStairStep(sec: *mapdefs.Sector, speed: fixed_t, destheight: fixed_t) void {
     const floor = z_zone.create(Floor, .LevSpec, null);
     p_tick.P_AddThinker(&floor.thinker);
     sec.specialdata = floor;

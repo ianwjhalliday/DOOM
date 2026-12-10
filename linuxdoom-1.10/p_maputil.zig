@@ -10,12 +10,28 @@ const FixedDiv = m_fixed.FixedDiv;
 const FixedMul = m_fixed.FixedMul;
 const FRACBITS = m_fixed.FRACBITS;
 const FRACUNIT = m_fixed.FRACUNIT;
+const mapdefs = @import("mapdefs.zig");
 const p_mobj = @import("p_mobj.zig");
 const MF_NOBLOCKMAP = p_mobj.MF_NOBLOCKMAP;
 const MF_NOSECTOR = p_mobj.MF_NOSECTOR;
 const MObj = p_mobj.MObj;
 const p_setup = @import("p_setup.zig");
 const r_main = @import("r_main.zig");
+
+pub const Divline = struct {
+    x: fixed_t,
+    y: fixed_t,
+    dx: fixed_t,
+    dy: fixed_t,
+};
+
+pub const Intercept = struct {
+    frac: fixed_t, // trace along line
+    d: union(enum) {
+        line: *mapdefs.Line,
+        thing: *MObj,
+    },
+};
 
 /// Gives an estimation of distance (not exact)
 pub fn P_AproxDistance(dx: fixed_t, dy: fixed_t) fixed_t {
@@ -28,23 +44,23 @@ pub fn P_AproxDistance(dx: fixed_t, dy: fixed_t) fixed_t {
 }
 
 /// Returns 0 (front side) or 1 (back side)
-pub fn P_PointOnLineSide(x: fixed_t, y: fixed_t, line: *const c.line_t) c_int {
+pub fn P_PointOnLineSide(x: fixed_t, y: fixed_t, line: *const mapdefs.Line) c_int {
     if (line.dx == 0) {
-        if (x <= line.v1.*.x) {
+        if (x <= line.v1.x) {
             return @intFromBool(line.dy > 0);
         }
         return @intFromBool(line.dy < 0);
     }
 
     if (line.dy == 0) {
-        if (y <= line.v1.*.y) {
+        if (y <= line.v1.y) {
             return @intFromBool(line.dx < 0);
         }
         return @intFromBool(line.dx > 0);
     }
 
-    const dx = x -% line.v1.*.x;
-    const dy = y -% line.v1.*.y;
+    const dx = x -% line.v1.x;
+    const dy = y -% line.v1.y;
 
     const left = FixedMul(line.dy >> FRACBITS, dx);
     const right = FixedMul(dy, line.dx >> FRACBITS);
@@ -57,42 +73,40 @@ pub fn P_PointOnLineSide(x: fixed_t, y: fixed_t, line: *const c.line_t) c_int {
 
 /// Considers the line to be infinite
 /// Returns 0 (front side) or 1 (back side), or -1 if box crosses the line.
-pub fn P_BoxOnLineSide(tmbox: *const BBox, ld: *const c.line_t) c_int {
+pub fn P_BoxOnLineSide(tmbox: *const BBox, ld: *const mapdefs.Line) c_int {
     const p1: c_int, const p2: c_int = switch (ld.slopetype) {
-        c.ST_HORIZONTAL => blk: {
+        .horizontal => blk: {
             const flip = ld.dx < 0;
             break :blk .{
-                @intFromBool(flip != (tmbox.top > ld.v1.*.y)),
-                @intFromBool(flip != (tmbox.bottom > ld.v1.*.y)),
+                @intFromBool(flip != (tmbox.top > ld.v1.y)),
+                @intFromBool(flip != (tmbox.bottom > ld.v1.y)),
             };
         },
 
-        c.ST_VERTICAL => blk: {
+        .vertical => blk: {
             const flip = ld.dy < 0;
             break :blk .{
-                @intFromBool(flip != (tmbox.right < ld.v1.*.x)),
-                @intFromBool(flip != (tmbox.left < ld.v1.*.x)),
+                @intFromBool(flip != (tmbox.right < ld.v1.x)),
+                @intFromBool(flip != (tmbox.left < ld.v1.x)),
             };
         },
 
-        c.ST_POSITIVE => .{
+        .positive => .{
             P_PointOnLineSide(tmbox.left, tmbox.top, ld),
             P_PointOnLineSide(tmbox.right, tmbox.bottom, ld),
         },
 
-        c.ST_NEGATIVE => .{
+        .negative => .{
             P_PointOnLineSide(tmbox.right, tmbox.top, ld),
             P_PointOnLineSide(tmbox.left, tmbox.bottom, ld),
         },
-
-        else => unreachable,
     };
 
     return if (p1 == p2) p1 else -1;
 }
 
 /// Returns 0 (front side) or 1 (back side)
-fn P_PointOnDivlineSide(x: fixed_t, y: fixed_t, line: *const c.divline_t) c_int {
+fn P_PointOnDivlineSide(x: fixed_t, y: fixed_t, line: *const Divline) c_int {
     if (line.dx == 0) {
         return if (x <= line.x) @intFromBool(line.dy > 0) else @intFromBool(line.dy < 0);
     }
@@ -120,16 +134,9 @@ fn P_PointOnDivlineSide(x: fixed_t, y: fixed_t, line: *const c.divline_t) c_int 
     return 1; // back side
 }
 
-fn P_MakeDivline(li: *const c.line_t, dl: *c.divline_t) void {
-    dl.x = li.v1.*.x;
-    dl.y = li.v1.*.y;
-    dl.dx = li.dx;
-    dl.dy = li.dy;
-}
-
 /// Returns the fractional intercept point along the first divline.
 /// This is only called by the addthings and addlines traversers.
-pub fn P_InterceptVector(v2: *const c.divline_t, v1: *const c.divline_t) fixed_t {
+pub fn P_InterceptVector(v2: *const Divline, v1: *const Divline) fixed_t {
     const den = FixedMul(v1.dy >> 8, v2.dx) -% FixedMul(v1.dx >> 8, v2.dy);
 
     if (den == 0) {
@@ -147,7 +154,7 @@ pub var openrange: fixed_t = 0;
 pub var lowfloor: fixed_t = 0;
 
 /// Sets opentop and openbottom to the window through a two sided line.
-pub fn P_LineOpening(linedef: *const c.line_t) void {
+pub fn P_LineOpening(linedef: *const mapdefs.Line) void {
     if (linedef.sidenum[1] == -1) {
         // single sided line
         openrange = 0;
@@ -155,16 +162,16 @@ pub fn P_LineOpening(linedef: *const c.line_t) void {
     }
 
     const front = linedef.frontsector;
-    const back = linedef.backsector;
+    const back = linedef.backsector.?;
 
-    opentop = @min(front.*.ceilingheight, back.*.ceilingheight);
+    opentop = @min(front.ceilingheight, back.ceilingheight);
 
-    if (front.*.floorheight > back.*.floorheight) {
-        openbottom = front.*.floorheight;
-        lowfloor = back.*.floorheight;
+    if (front.floorheight > back.floorheight) {
+        openbottom = front.floorheight;
+        lowfloor = back.floorheight;
     } else {
-        openbottom = back.*.floorheight;
-        lowfloor = front.*.floorheight;
+        openbottom = back.floorheight;
+        lowfloor = front.floorheight;
     }
 
     openrange = opentop -% openbottom;
@@ -184,7 +191,7 @@ pub fn P_UnsetThingPosition(thing: *MObj) void {
         if (thing.sprev != null) {
             thing.sprev.?.snext = thing.snext;
         } else {
-            thing.subsector.sector.*.thinglist = @ptrCast(thing.snext);
+            thing.subsector.sector.thinglist = thing.snext;
         }
     }
 
@@ -219,13 +226,13 @@ pub fn P_SetThingPosition(thing: *MObj) void {
         const sec = ss.sector;
 
         thing.sprev = null;
-        thing.snext = @ptrCast(sec.*.thinglist);
+        thing.snext = sec.thinglist;
 
-        if (sec.*.thinglist != null) {
-            sec.*.thinglist.*.sprev = @ptrCast(thing);
+        if (sec.thinglist != null) {
+            sec.thinglist.?.sprev = thing;
         }
 
-        sec.*.thinglist = @ptrCast(thing);
+        sec.thinglist = thing;
     }
 
     // link into blockmap
@@ -258,7 +265,7 @@ pub fn P_SetThingPosition(thing: *MObj) void {
 // exit with false without checking anything else.
 //
 
-pub const LineVisitor = *const fn (*c.line_t) bool;
+pub const LineVisitor = *const fn (*mapdefs.Line) bool;
 pub const ThingVisitor = *const fn (*MObj) bool;
 
 /// The validcount flags are used to avoid checking lines that are marked in
@@ -308,10 +315,10 @@ pub fn P_BlockThingsIterator(x: c_int, y: c_int, func: ThingVisitor) bool {
 // INTERCEPT ROUTINES
 //
 const MAXINTERCEPTS = 128;
-var intercepts: [MAXINTERCEPTS]c.intercept_t = undefined;
+var intercepts: [MAXINTERCEPTS]Intercept = undefined;
 var intercept_n: usize = 0;
 
-pub var trace: c.divline_t = undefined;
+pub var trace: Divline = undefined;
 var earlyout = false;
 
 /// Looks for lines in the given block that intercept the given trace to add
@@ -319,11 +326,11 @@ var earlyout = false;
 ///
 /// A line is crossed if its endpoints are on opposite sides of the trace.
 /// Returns true if earlyout and a solid line hit.
-fn PIT_AddLineIntercepts(ld: *c.line_t) bool {
+fn PIT_AddLineIntercepts(ld: *mapdefs.Line) bool {
     // avoid precision problems with two routines
     const s1: c_int, const s2: c_int = if (trace.dx > FRACUNIT * 16 or trace.dy > FRACUNIT * 16 or trace.dx < -FRACUNIT * 16 or trace.dy < -FRACUNIT * 16) .{
-        P_PointOnDivlineSide(ld.v1.*.x, ld.v1.*.y, &trace),
-        P_PointOnDivlineSide(ld.v2.*.x, ld.v2.*.y, &trace),
+        P_PointOnDivlineSide(ld.v1.x, ld.v1.y, &trace),
+        P_PointOnDivlineSide(ld.v2.x, ld.v2.y, &trace),
     } else .{
         P_PointOnLineSide(trace.x, trace.y, ld),
         P_PointOnLineSide(trace.x +% trace.dx, trace.y +% trace.dy, ld),
@@ -334,8 +341,12 @@ fn PIT_AddLineIntercepts(ld: *c.line_t) bool {
     }
 
     // hit the line
-    var dl: c.divline_t = .{};
-    P_MakeDivline(ld, &dl);
+    var dl: Divline = .{
+        .x = ld.v1.x,
+        .y = ld.v1.y,
+        .dx = ld.dx,
+        .dy = ld.dy,
+    };
     const frac = P_InterceptVector(&trace, &dl);
 
     if (frac < 0) {
@@ -349,7 +360,6 @@ fn PIT_AddLineIntercepts(ld: *c.line_t) bool {
 
     intercepts[intercept_n] = .{
         .frac = frac,
-        .isaline = 1,
         .d = .{ .line = ld },
     };
     intercept_n += 1;
@@ -377,7 +387,7 @@ fn PIT_AddThingIntercepts(thing: *MObj) bool {
         return true; // line isn't crossed
     }
 
-    const dl = c.divline_t{
+    const dl = Divline{
         .x = x1,
         .y = y1,
         .dx = x2 -% x1,
@@ -392,19 +402,18 @@ fn PIT_AddThingIntercepts(thing: *MObj) bool {
 
     intercepts[intercept_n] = .{
         .frac = frac,
-        .isaline = 0,
-        .d = .{ .thing = @ptrCast(thing) },
+        .d = .{ .thing = thing },
     };
     intercept_n += 1;
 
     return true; // keep going
 }
 
-pub const Traverser = *const fn (*c.intercept_t) bool;
+pub const Traverser = *const fn (*Intercept) bool;
 
 /// Returns true if the traverser function returns true for all lines.
 fn P_TraverseIntercepts(func: Traverser, maxfrac: fixed_t) bool {
-    var in: *c.intercept_t = undefined;
+    var in: *Intercept = undefined;
 
     for (0..intercept_n) |_| {
         var dist: fixed_t = std.math.maxInt(fixed_t);

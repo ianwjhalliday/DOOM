@@ -2,6 +2,7 @@ const c = @import("c");
 
 const m_angle = @import("m_angle.zig");
 const ANGLETOFINESHIFT = m_angle.ANGLETOFINESHIFT;
+const mapdefs = @import("mapdefs.zig");
 const S_StartSound = @import("s_sound.zig").S_StartSound;
 const p_map = @import("p_map.zig");
 const p_mobj = @import("p_mobj.zig");
@@ -15,7 +16,7 @@ const p_tick = @import("p_tick.zig");
 //
 // TELEPORTATION
 //
-pub fn EV_Teleport(line: *c.line_t, side: c_int, thing: *MObj) bool {
+pub fn EV_Teleport(line: *mapdefs.Line, side: c_int, thing: *MObj) bool {
 
     // don't teleport missiles
     if (thing.flags & MF_MISSILE != 0) {
@@ -38,7 +39,7 @@ pub fn EV_Teleport(line: *c.line_t, side: c_int, thing: *MObj) bool {
             if (m.type != .TELEPORTMAN) continue;
 
             // wrong sector
-            if (m.subsector.*.sector != sector) continue;
+            if (m.subsector.sector != sector) continue;
 
             const oldx = thing.x;
             const oldy = thing.y;

@@ -835,7 +835,7 @@ fn G_CheckSpot(playernum: usize, mthing: *MapThing) bool {
     const mo = P_SpawnMobj(
         x +% 20 *% m_angle.vanillaFineSine(an + m_angle.FINEANGLES / 4), // finecosine[an]
         y +% 20 *% m_angle.vanillaFineSine(an),
-        ss.sector[0].floorheight,
+        ss.sector.floorheight,
         .TFOG,
     );
 

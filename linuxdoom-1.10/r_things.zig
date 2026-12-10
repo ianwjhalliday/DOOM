@@ -1,4 +1,3 @@
-const c = @import("c");
 const std = @import("std");
 
 const doomdef = @import("doomdef.zig");
@@ -18,6 +17,7 @@ const FixedDiv = m_fixed.FixedDiv;
 const FixedMul = m_fixed.FixedMul;
 const FRACBITS = m_fixed.FRACBITS;
 const FRACUNIT = m_fixed.FRACUNIT;
+const mapdefs = @import("mapdefs.zig");
 const p_mobj = @import("p_mobj.zig");
 const MF_SHADOW = p_mobj.MF_SHADOW;
 const MF_TRANSLATION = p_mobj.MF_TRANSLATION;
@@ -391,7 +391,7 @@ fn R_ProjectSprite(thing: *MObj) void {
         spritelights[@intCast(@min(xscale >> (LIGHTSCALESHIFT - @as(u5, r_main.detailshift)), MAXLIGHTSCALE - 1))];
 }
 
-pub fn R_AddSprites(sec: *c.sector_t) void {
+pub fn R_AddSprites(sec: *mapdefs.Sector) void {
     // BSP is traversed by subsector. A sector might have been split into
     // several subsectors during BSP building. Thus we check whether its
     // already added.
@@ -406,8 +406,8 @@ pub fn R_AddSprites(sec: *c.sector_t) void {
 
     // Handle all things in sector.
     var thing = sec.thinglist;
-    while (thing != null) : (thing = thing.*.snext) {
-        R_ProjectSprite(@ptrCast(thing));
+    while (thing != null) : (thing = thing.?.snext) {
+        R_ProjectSprite(thing.?);
     }
 }
 
@@ -466,7 +466,7 @@ fn R_DrawPSprite(psp: *p_pspr.PspDef) void {
 
 fn R_DrawPlayerSprites() void {
     // get light level
-    const lightnum = (r_main.viewplayer.mo.?.subsector.sector.*.lightlevel >> LIGHTSEGSHIFT) + r_main.extralight;
+    const lightnum = (r_main.viewplayer.mo.?.subsector.sector.lightlevel >> LIGHTSEGSHIFT) + r_main.extralight;
     const index: usize = @intCast(std.math.clamp(lightnum, 0, LIGHTLEVELS - 1));
     spritelights = &r_main.scalelight[index];
 

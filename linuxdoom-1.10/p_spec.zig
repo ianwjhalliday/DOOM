@@ -15,6 +15,7 @@ const fixed_t = m_fixed.fixed_t;
 const FRACUNIT = m_fixed.FRACUNIT;
 const m_random = @import("m_random.zig");
 const P_Random = m_random.P_Random;
+const mapdefs = @import("mapdefs.zig");
 const p_ceilng = @import("p_ceilng.zig");
 const p_doors = @import("p_doors.zig");
 const p_floor = @import("p_floor.zig");
@@ -92,8 +93,8 @@ var anims: []Anim = &.{};
 
 // Animating line specials
 const MAXLINEANIMS = 64;
-var linespeciallist_buf: [MAXLINEANIMS]*c.line_t = undefined;
-var linespeciallist: []*c.line_t = &.{};
+var linespeciallist_buf: [MAXLINEANIMS]*mapdefs.Line = undefined;
+var linespeciallist: []*mapdefs.Line = &.{};
 
 pub fn P_InitPicAnims() void {
     var index: usize = 0;
@@ -134,36 +135,32 @@ pub fn P_InitPicAnims() void {
     anims = anims_buf[0..index];
 }
 
-/// Will return a side_t* given the number of the current sector, the line
+/// Will return a *Side given the number of the current sector, the line
 /// number, and the side (0/1) that you want.
-pub fn getSide(sector: *const c.sector_t, line: c_int, side: c_int) *c.side_t {
-    return &p_setup.sides[@intCast(sector.lines[@intCast(line)].*.sidenum[@intCast(side)])];
+pub fn getSide(sector: *const mapdefs.Sector, line: c_int, side: c_int) *mapdefs.Side {
+    return &p_setup.sides[@intCast(sector.lines[@intCast(line)].sidenum[@intCast(side)])];
 }
 
-/// Will return a sector_t* given the number of the current sector, the line
+/// Will return a *Sector given the number of the current sector, the line
 /// number and the side (0/1) that you want.
-pub fn getSector(sector: *const c.sector_t, line: c_int, side: c_int) *c.sector_t {
+pub fn getSector(sector: *const mapdefs.Sector, line: c_int, side: c_int) *mapdefs.Sector {
     return getSide(sector, line, side).sector;
 }
 
 /// Given the sector number and the line number, it will tell you whether the
 /// line is two-sided or not.
-pub fn twoSided(sector: *const c.sector_t, line: c_int) bool {
-    return sector.lines[@intCast(line)].*.flags & ML_TWOSIDED != 0;
+pub fn twoSided(sector: *const mapdefs.Sector, line: c_int) bool {
+    return sector.lines[@intCast(line)].flags & ML_TWOSIDED != 0;
 }
 
-/// Return *sector_t of sector next to current. null if not two-sided line.
-pub fn getNextSector(line: *c.line_t, sec: *c.sector_t) ?*c.sector_t {
+/// Return *Sector of sector next to current. null if not two-sided line.
+pub fn getNextSector(line: *mapdefs.Line, sec: *mapdefs.Sector) ?*mapdefs.Sector {
     if (line.flags & ML_TWOSIDED == 0) return null;
-
-    return if (line.frontsector == sec)
-        line.backsector
-    else
-        line.frontsector;
+    return if (line.frontsector == sec) line.backsector else line.frontsector;
 }
 
 // Find the lowest floor height in surrounding sectors
-pub fn P_FindLowestFloorSurrounding(sec: *c.sector_t) fixed_t {
+pub fn P_FindLowestFloorSurrounding(sec: *mapdefs.Sector) fixed_t {
     var floor = sec.floorheight;
     for (sec.lines[0..@intCast(sec.linecount)]) |line| {
         const other = getNextSector(line, sec) orelse continue;
@@ -173,7 +170,7 @@ pub fn P_FindLowestFloorSurrounding(sec: *c.sector_t) fixed_t {
 }
 
 // Find the highest floor height in surrounding sectors
-pub fn P_FindHighestFloorSurrounding(sec: *c.sector_t) fixed_t {
+pub fn P_FindHighestFloorSurrounding(sec: *mapdefs.Sector) fixed_t {
     // BUG: Vanilla starts at -500 instead of the lowest possible height, so if
     // every neighbor's floor is below -500 this returns -500.
     var floor: fixed_t = -500 * FRACUNIT;
@@ -193,7 +190,7 @@ pub fn P_FindHighestFloorSurrounding(sec: *c.sector_t) fixed_t {
 const MAX_ADJOINING_SECTORS = 20;
 
 /// Find next highest floor in surrounding sectors.
-pub fn P_FindNextHighestFloor(sec: *c.sector_t, currentheight: fixed_t) fixed_t {
+pub fn P_FindNextHighestFloor(sec: *mapdefs.Sector, currentheight: fixed_t) fixed_t {
     var heightlist: [MAX_ADJOINING_SECTORS]fixed_t = undefined;
     var h: usize = 0;
 
@@ -218,7 +215,7 @@ pub fn P_FindNextHighestFloor(sec: *c.sector_t, currentheight: fixed_t) fixed_t 
 }
 
 // Find the lowest ceiling height in surrounding sectors
-pub fn P_FindLowestCeilingSurrounding(sec: *c.sector_t) fixed_t {
+pub fn P_FindLowestCeilingSurrounding(sec: *mapdefs.Sector) fixed_t {
     var height: fixed_t = std.math.maxInt(fixed_t);
     for (sec.lines[0..@intCast(sec.linecount)]) |line| {
         const other = getNextSector(line, sec) orelse continue;
@@ -228,7 +225,7 @@ pub fn P_FindLowestCeilingSurrounding(sec: *c.sector_t) fixed_t {
 }
 
 // Find the highest ceiling height in surrounding sectors
-pub fn P_FindHighestCeilingSurrounding(sec: *c.sector_t) fixed_t {
+pub fn P_FindHighestCeilingSurrounding(sec: *mapdefs.Sector) fixed_t {
     // BUG: Vanilla starts at 0, so if every neighbor's ceiling is below 0
     // this returns 0.
     var height: fixed_t = 0;
@@ -240,7 +237,7 @@ pub fn P_FindHighestCeilingSurrounding(sec: *c.sector_t) fixed_t {
 }
 
 /// Return the next sector number that line tag refers to.
-pub fn P_FindSectorFromLineTag(line: *c.line_t, start: c_int) c_int {
+pub fn P_FindSectorFromLineTag(line: *mapdefs.Line, start: c_int) c_int {
     for (@intCast(start + 1)..p_setup.sectors.len) |i| {
         if (p_setup.sectors[i].tag == line.tag) {
             return @intCast(i);
@@ -250,7 +247,7 @@ pub fn P_FindSectorFromLineTag(line: *c.line_t, start: c_int) c_int {
 }
 
 /// Find minimum light from an adjacent sector
-pub fn P_FindMinSurroundingLight(sector: *c.sector_t, max: c_int) c_int {
+pub fn P_FindMinSurroundingLight(sector: *mapdefs.Sector, max: c_int) c_int {
     var min = max;
     for (sector.lines[0..@intCast(sector.linecount)]) |line| {
         const other = getNextSector(line, sector) orelse continue;
@@ -261,13 +258,13 @@ pub fn P_FindMinSurroundingLight(sector: *c.sector_t, max: c_int) c_int {
 
 /// W1 triggers fire once. The argument is evaluated first, so the special
 /// clears after the action runs, as in vanilla.
-fn once(line: *c.line_t, _: anytype) void {
+fn once(line: *mapdefs.Line, _: anytype) void {
     line.special = 0;
 }
 
 /// Called every time a thing origin is about to cross a line with a non-zero
 /// special.
-pub fn P_CrossSpecialLine(line: *c.line_t, side: c_int, thing: *MObj) void {
+pub fn P_CrossSpecialLine(line: *mapdefs.Line, side: c_int, thing: *MObj) void {
     // Triggers that other things can activate
     if (thing.player == null) {
         // Things that should not trigger specials
@@ -388,7 +385,7 @@ pub fn P_CrossSpecialLine(line: *c.line_t, side: c_int, thing: *MObj) void {
 }
 
 /// Impact specials. Called when a thing shoots a special line.
-pub fn P_ShootSpecialLine(thing: *MObj, line: *c.line_t) void {
+pub fn P_ShootSpecialLine(thing: *MObj, line: *mapdefs.Line) void {
     // Impacts that other things can activate.
     if (thing.player == null) {
         switch (line.special) {
@@ -422,7 +419,7 @@ pub fn P_ShootSpecialLine(thing: *MObj, line: *c.line_t) void {
 
 /// Called every tic frame that the player origin is in a special sector.
 pub fn P_PlayerInSpecialSector(player: *Player) void {
-    const sector: *c.sector_t = player.mo.?.subsector.sector;
+    const sector = player.mo.?.subsector.sector;
 
     // Falling but not all the way down yet?
     if (player.mo.?.z != sector.floorheight) return;
@@ -516,7 +513,7 @@ pub fn P_UpdateSpecials() void {
     };
 }
 
-pub fn EV_DoDonut(line: *c.line_t) bool {
+pub fn EV_DoDonut(line: *mapdefs.Line) bool {
     var rtn = false;
 
     var secnum: c_int = -1;
@@ -535,11 +532,11 @@ pub fn EV_DoDonut(line: *c.line_t) bool {
         const s2 = getNextSector(s1.lines[0], s1).?;
 
         for (s2.lines[0..@intCast(s2.linecount)]) |s2_line| {
-            if (s2_line.*.flags & ML_TWOSIDED == 0 or s2_line.*.backsector == s1) continue;
+            if (s2_line.flags & ML_TWOSIDED == 0 or s2_line.backsector == s1) continue;
 
             // BUG: A two-sided line can lack a back sector in a malformed
             // map. Vanilla reads garbage through it. We panic here instead.
-            const s3: *c.sector_t = s2_line.*.backsector;
+            const s3 = s2_line.backsector.?;
 
             // Spawn rising slime
             const s2_floor = z_zone.create(p_floor.Floor, .LevSpec, null);

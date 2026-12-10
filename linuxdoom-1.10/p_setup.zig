@@ -17,6 +17,9 @@ const MAXPLAYERS = doomdef.MAXPLAYERS;
 const Skill = doomdef.Skill;
 const doomstat = @import("doomstat.zig");
 const d_info = @import("d_info.zig");
+const g_game = @import("g_game.zig");
+const G_DeathMatchSpawnPlayer = g_game.G_DeathMatchSpawnPlayer;
+const i_system = @import("i_system.zig");
 const m_angle = @import("m_angle.zig");
 const angle_t = m_angle.angle_t;
 const m_bbox = @import("m_bbox.zig");
@@ -25,13 +28,11 @@ const m_fixed = @import("m_fixed.zig");
 const fixed_t = m_fixed.fixed_t;
 const FixedDiv = m_fixed.FixedDiv;
 const FRACBITS = m_fixed.FRACBITS;
-const g_game = @import("g_game.zig");
-const G_DeathMatchSpawnPlayer = g_game.G_DeathMatchSpawnPlayer;
-const i_system = @import("i_system.zig");
 const I_Error = i_system.I_Error;
 const m_swap = @import("m_swap.zig");
 const SHORT = m_swap.SHORT;
 const USHORT = m_swap.USHORT;
+const mapdefs = @import("mapdefs.zig");
 const p_mobj = @import("p_mobj.zig");
 const MObj = p_mobj.MObj;
 const P_SpawnMapThing = p_mobj.P_SpawnMapThing;
@@ -56,13 +57,13 @@ const z_zone = @import("z_zone.zig");
 // MAP related Lookup tables.
 // Store VERTEXES, LINEDEFS, SIDEDEFS, etc.
 //
-pub var vertexes: []c.vertex_t = undefined;
-pub var segs: []c.seg_t = undefined;
-pub var sectors: []c.sector_t = undefined;
-pub var subsectors: []c.subsector_t = undefined;
-pub var nodes: []c.node_t = undefined;
-pub var lines: []c.line_t = undefined;
-pub var sides: []c.side_t = undefined;
+pub var vertexes: []mapdefs.Vertex = undefined;
+pub var segs: []mapdefs.Seg = undefined;
+pub var sectors: []mapdefs.Sector = undefined;
+pub var subsectors: []mapdefs.Subsector = undefined;
+pub var nodes: []mapdefs.Node = undefined;
+pub var lines: []mapdefs.Line = undefined;
+pub var sides: []mapdefs.Side = undefined;
 
 
 // BLOCKMAP
@@ -104,7 +105,7 @@ pub var playerstarts: [MAXPLAYERS]MapThing = undefined;
 
 
 /// The index of a sector in sectors.
-pub fn sectorIndex(sector: *const c.sector_t) usize {
+pub fn sectorIndex(sector: *const mapdefs.Sector) usize {
     return sector - sectors.ptr;
 }
 
@@ -117,7 +118,7 @@ fn P_LoadVertexes(lump: c_int) void {
     const numvertexes = @divTrunc(W_LumpLength(lump), @sizeOf(MapVertex));
 
     // Allocate zone memory for buffer.
-    vertexes = z_zone.alloc(c.vertex_t, numvertexes, .Level, null);
+    vertexes = z_zone.alloc(mapdefs.Vertex, numvertexes, .Level, null);
 
     // Load data into cache.
     const ml = W_CacheLumpNum([*]MapVertex, lump, .Static);
@@ -126,8 +127,10 @@ fn P_LoadVertexes(lump: c_int) void {
     // Copy and convert vertex coordinates,
     // internal representation as fixed.
     for (vertexes, 0..) |*li, i| {
-        li.*.x = @as(fixed_t, SHORT(ml[i].x)) << FRACBITS;
-        li.*.y = @as(fixed_t, SHORT(ml[i].y)) << FRACBITS;
+        li.* = .{
+            .x = @as(fixed_t, SHORT(ml[i].x)) << FRACBITS,
+            .y = @as(fixed_t, SHORT(ml[i].y)) << FRACBITS,
+        };
     }
 }
 
@@ -138,31 +141,30 @@ fn P_LoadVertexes(lump: c_int) void {
 fn P_LoadSegs(lump: c_int) void {
     const numsegs = @divTrunc(W_LumpLength(lump), @sizeOf(MapSeg));
 
-    segs = z_zone.alloc(c.seg_t, numsegs, .Level, null);
-    @memset(segs, std.mem.zeroes(c.seg_t));
+    segs = z_zone.alloc(mapdefs.Seg, numsegs, .Level, null);
 
     const ml = W_CacheLumpNum([*]MapSeg, lump, .Static);
     defer z_zone.Z_Free(ml);
 
     for (segs, 0..) |*li, i| {
-        li.*.v1 = &vertexes[@intCast(SHORT(ml[i].v1))];
-        li.*.v2 = &vertexes[@intCast(SHORT(ml[i].v2))];
-
-        li.*.angle = @as(angle_t, @as(c_ushort, @bitCast(SHORT(ml[i].angle)))) << 16;
-        li.*.offset = @as(fixed_t, SHORT(ml[i].offset)) << 16;
-
         const linedef = SHORT(ml[i].linedef);
         const ldef = &lines[@intCast(linedef)];
         const side = SHORT(ml[i].side);
-        li.*.linedef = ldef;
-        li.*.sidedef = &sides[@intCast(ldef.sidenum[@intCast(side)])];
-        li.*.frontsector = sides[@intCast(ldef.sidenum[@intCast(side)])].sector;
 
-        if (ldef.flags & doomdata.ML_TWOSIDED != 0) {
-            li.*.backsector = sides[@intCast(ldef.sidenum[@intCast(side ^ 1)])].sector;
-        } else {
-            li.*.backsector = 0;
-        }
+        li.* = .{
+            .v1 = &vertexes[@intCast(SHORT(ml[i].v1))],
+            .v2 = &vertexes[@intCast(SHORT(ml[i].v2))],
+            .offset = @as(fixed_t, SHORT(ml[i].offset)) << 16,
+            .angle = @as(angle_t, @as(c_ushort, @bitCast(SHORT(ml[i].angle)))) << 16,
+            .linedef = ldef,
+            .sidedef = &sides[@intCast(ldef.sidenum[@intCast(side)])],
+            .frontsector = sides[@intCast(ldef.sidenum[@intCast(side)])].sector,
+            .backsector =
+                if (ldef.flags & doomdata.ML_TWOSIDED != 0)
+                    sides[@intCast(ldef.sidenum[@intCast(side ^ 1)])].sector
+                else
+                    null,
+        };
     }
 }
 
@@ -172,15 +174,17 @@ fn P_LoadSegs(lump: c_int) void {
 //
 fn P_LoadSubsectors(lump: c_int) void {
     const numsubsectors = W_LumpLength(lump) / @sizeOf(MapSubSector);
-    subsectors = z_zone.alloc(c.subsector_t, numsubsectors, .Level, null);
-    @memset(subsectors, std.mem.zeroes(c.subsector_t));
+    subsectors = z_zone.alloc(mapdefs.Subsector, numsubsectors, .Level, null);
 
     const ms = W_CacheLumpNum([*]MapSubSector, lump, .Static);
     defer z_zone.Z_Free(ms);
 
     for (subsectors, 0..) |*ss, i| {
-        ss.numlines = SHORT(ms[i].numsegs);
-        ss.firstline = SHORT(ms[i].firstseg);
+        ss.* = .{
+            .sector = undefined, // Filled in by P_GroupLines
+            .numlines = SHORT(ms[i].numsegs),
+            .firstline = SHORT(ms[i].firstseg),
+        };
     }
 }
 
@@ -190,21 +194,31 @@ fn P_LoadSubsectors(lump: c_int) void {
 //
 fn P_LoadSectors(lump: c_int) void {
     const numsectors = W_LumpLength(lump) / @sizeOf(MapSector);
-    sectors = z_zone.alloc(c.sector_t, numsectors, .Level, null);
-    @memset(sectors, std.mem.zeroes(c.sector_t));
+    sectors = z_zone.alloc(mapdefs.Sector, numsectors, .Level, null);
 
     const ms = W_CacheLumpNum([*]MapSector, lump, .Static);
     defer z_zone.Z_Free(ms);
 
     for (sectors, 0..) |*ss, i| {
-        ss.floorheight = @as(fixed_t, SHORT(ms[i].floorheight)) << FRACBITS;
-        ss.ceilingheight = @as(fixed_t, SHORT(ms[i].ceilingheight)) << FRACBITS;
-        ss.floorpic = @intCast(r_data.R_FlatNumForName(&ms[i].floorpic));
-        ss.ceilingpic = @intCast(r_data.R_FlatNumForName(&ms[i].ceilingpic));
-        ss.lightlevel = SHORT(ms[i].lightlevel);
-        ss.special = SHORT(ms[i].special);
-        ss.tag = SHORT(ms[i].tag);
-        ss.thinglist = null;
+        // undefined values are initialized in P_GroupLines
+        ss.* = .{
+            .floorheight = @as(fixed_t, SHORT(ms[i].floorheight)) << FRACBITS,
+            .ceilingheight = @as(fixed_t, SHORT(ms[i].ceilingheight)) << FRACBITS,
+            .floorpic = @intCast(r_data.R_FlatNumForName(&ms[i].floorpic)),
+            .ceilingpic = @intCast(r_data.R_FlatNumForName(&ms[i].ceilingpic)),
+            .lightlevel = SHORT(ms[i].lightlevel),
+            .special = SHORT(ms[i].special),
+            .tag = SHORT(ms[i].tag),
+            .soundtraversed = 0,
+            .soundtarget = null,
+            .blockbox = @splat(undefined),
+            .soundorg = .{ .x = undefined, .y = undefined },
+            .validcount = 0,
+            .thinglist = null,
+            .specialdata = null,
+            .linecount = 0, // counted up in P_GroupLines
+            .lines = undefined,
+        };
     }
 }
 
@@ -215,22 +229,36 @@ fn P_LoadSectors(lump: c_int) void {
 //
 fn P_LoadNodes(lump: c_int) void {
     const numnodes = W_LumpLength(lump) / @sizeOf(MapNode);
-    nodes = z_zone.alloc(c.node_t, numnodes, .Level, null);
+    nodes = z_zone.alloc(mapdefs.Node, numnodes, .Level, null);
 
     const mn = W_CacheLumpNum([*]MapNode, lump, .Static);
     defer z_zone.Z_Free(mn);
 
     for (nodes, 0..) |*no, i| {
-        no.x = @as(fixed_t, SHORT(mn[i].x)) << FRACBITS;
-        no.y = @as(fixed_t, SHORT(mn[i].y)) << FRACBITS;
-        no.dx = @as(fixed_t, SHORT(mn[i].dx)) << FRACBITS;
-        no.dy = @as(fixed_t, SHORT(mn[i].dy)) << FRACBITS;
-        for (0..2) |j| {
-            no.children[j] = USHORT(mn[i].children[j]);
-            for (0..4) |k| {
-                no.bbox[j][k] = @as(fixed_t, SHORT(mn[i].bbox[j][k])) << FRACBITS;
-            }
-        }
+        no.* = .{
+            .x = @as(fixed_t, SHORT(mn[i].x)) << FRACBITS,
+            .y = @as(fixed_t, SHORT(mn[i].y)) << FRACBITS,
+            .dx = @as(fixed_t, SHORT(mn[i].dx)) << FRACBITS,
+            .dy = @as(fixed_t, SHORT(mn[i].dy)) << FRACBITS,
+            .bbox = .{
+                .{
+                    @as(fixed_t, SHORT(mn[i].bbox[0][0])) << FRACBITS,
+                    @as(fixed_t, SHORT(mn[i].bbox[0][1])) << FRACBITS,
+                    @as(fixed_t, SHORT(mn[i].bbox[0][2])) << FRACBITS,
+                    @as(fixed_t, SHORT(mn[i].bbox[0][3])) << FRACBITS,
+                },
+                .{
+                    @as(fixed_t, SHORT(mn[i].bbox[1][0])) << FRACBITS,
+                    @as(fixed_t, SHORT(mn[i].bbox[1][1])) << FRACBITS,
+                    @as(fixed_t, SHORT(mn[i].bbox[1][2])) << FRACBITS,
+                    @as(fixed_t, SHORT(mn[i].bbox[1][3])) << FRACBITS,
+                },
+            },
+            .children = .{
+                USHORT(mn[i].children[0]),
+                USHORT(mn[i].children[1]),
+            },
+        };
     }
 }
 
@@ -286,52 +314,47 @@ fn P_LoadThings(lump: c_int) void {
 //
 fn P_LoadLineDefs(lump: c_int) void {
     const numlines = W_LumpLength(lump) / @sizeOf(MapLineDef);
-    lines = z_zone.alloc(c.line_t, numlines, .Level, null);
-    @memset(lines, std.mem.zeroes(c.line_t));
+    lines = z_zone.alloc(mapdefs.Line, numlines, .Level, null);
 
     const mld = W_CacheLumpNum([*]MapLineDef, lump, .Static);
     defer z_zone.Z_Free(mld);
 
     for (lines, 0..) |*ld, i| {
-        ld.flags = SHORT(mld[i].flags);
-        ld.special = SHORT(mld[i].special);
-        ld.tag = SHORT(mld[i].tag);
-        ld.v1 = &vertexes[@intCast(SHORT(mld[i].v1))];
-        ld.v2 = &vertexes[@intCast(SHORT(mld[i].v2))];
-        const v1: *c.vertex_t = ld.v1;
-        const v2: *c.vertex_t = ld.v2;
-        ld.dx = v2.x -% v1.x;
-        ld.dy = v2.y -% v1.y;
+        const v1 = &vertexes[@intCast(SHORT(mld[i].v1))];
+        const v2 = &vertexes[@intCast(SHORT(mld[i].v2))];
+        const dx = v2.x -% v1.x;
+        const dy = v2.y -% v1.y;
+        const sidenum = [2]c_short{ SHORT(mld[i].sidenum[0]), SHORT(mld[i].sidenum[1]) };
 
-        if (ld.dx == 0) {
-            ld.slopetype = c.ST_VERTICAL;
-        } else if (ld.dy == 0) {
-            ld.slopetype = c.ST_HORIZONTAL;
-        } else if (FixedDiv(ld.dy, ld.dx) > 0) {
-            ld.slopetype = c.ST_POSITIVE;
-        } else {
-            ld.slopetype = c.ST_NEGATIVE;
-        }
-
-        ld.bbox = (BBox{
-            .left = @min(v1.x, v2.x),
-            .right = @max(v1.x, v2.x),
-            .bottom = @min(v1.y, v2.y),
-            .top = @max(v1.y, v2.y),
-        }).toArray();
-
-        ld.sidenum[0] = SHORT(mld[i].sidenum[0]);
-        ld.sidenum[1] = SHORT(mld[i].sidenum[1]);
-
-        ld.frontsector = if (ld.sidenum[0] != -1)
-            sides[@intCast(ld.sidenum[0])].sector
-        else
-            0;
-
-        ld.backsector = if (ld.sidenum[1] != -1)
-            sides[@intCast(ld.sidenum[1])].sector
-        else
-            0;
+        ld.* = .{
+            .v1 = v1,
+            .v2 = v2,
+            .dx = dx,
+            .dy = dy,
+            .flags = SHORT(mld[i].flags),
+            .special = SHORT(mld[i].special),
+            .tag = SHORT(mld[i].tag),
+            .sidenum = sidenum,
+            .bbox = (BBox{
+                .left = @min(v1.x, v2.x),
+                .right = @max(v1.x, v2.x),
+                .bottom = @min(v1.y, v2.y),
+                .top = @max(v1.y, v2.y),
+            }).toArray(),
+            .slopetype =
+                if (dx == 0)
+                    .vertical
+                else if (dy == 0)
+                    .horizontal
+                else if (FixedDiv(dy, dx) > 0)
+                    .positive
+                else
+                    .negative,
+            .frontsector = sides[@intCast(sidenum[0])].sector,
+            .backsector = if (sidenum[1] != -1) sides[@intCast(sidenum[1])].sector else null,
+            .validcount = 0,
+            .specialdata = null,
+        };
     }
 }
 
@@ -341,19 +364,20 @@ fn P_LoadLineDefs(lump: c_int) void {
 //
 fn P_LoadSideDefs(lump: c_int) void {
     const numsides = W_LumpLength(lump) / @sizeOf(MapSideDef);
-    sides = z_zone.alloc(c.side_t, numsides, .Level, null);
-    @memset(sides, std.mem.zeroes(c.side_t));
+    sides = z_zone.alloc(mapdefs.Side, numsides, .Level, null);
 
     const msd = W_CacheLumpNum([*]MapSideDef, lump, .Static);
     defer z_zone.Z_Free(msd);
 
     for (sides, 0..) |*sd, i| {
-        sd.*.textureoffset = @as(fixed_t, SHORT(msd[i].textureoffset)) << FRACBITS;
-        sd.*.rowoffset = @as(fixed_t, SHORT(msd[i].rowoffset)) << FRACBITS;
-        sd.*.toptexture = @intCast(r_data.R_TextureNumForName(&msd[i].toptexture));
-        sd.*.bottomtexture = @intCast(r_data.R_TextureNumForName(&msd[i].bottomtexture));
-        sd.*.midtexture = @intCast(r_data.R_TextureNumForName(&msd[i].midtexture));
-        sd.*.sector = &sectors[@intCast(SHORT(msd[i].sector))];
+        sd.* = .{
+            .textureoffset = @as(fixed_t, SHORT(msd[i].textureoffset)) << FRACBITS,
+            .rowoffset = @as(fixed_t, SHORT(msd[i].rowoffset)) << FRACBITS,
+            .toptexture = @intCast(r_data.R_TextureNumForName(&msd[i].toptexture)),
+            .bottomtexture = @intCast(r_data.R_TextureNumForName(&msd[i].bottomtexture)),
+            .midtexture = @intCast(r_data.R_TextureNumForName(&msd[i].midtexture)),
+            .sector = &sectors[@intCast(SHORT(msd[i].sector))],
+        };
     }
 }
 
@@ -390,24 +414,24 @@ fn P_LoadBlockMap(lump: c_int) void {
 fn P_GroupLines() void {
     // look up sector number for each subsector
     for (subsectors) |*ss| {
-        const seg = &segs[@intCast(ss.*.firstline)];
-        ss.*.sector = seg.*.sidedef[0].sector;
+        const seg = &segs[@intCast(ss.firstline)];
+        ss.sector = seg.sidedef.sector;
     }
 
     // count number of lines in each sector
     var total: usize = 0;
     for (lines) |li| {
         total += 1;
-        li.frontsector[0].linecount += 1;
+        li.frontsector.linecount += 1;
 
-        if (li.backsector != 0 and li.backsector != li.frontsector) {
+        if (li.backsector != null and li.backsector != li.frontsector) {
             total += 1;
-            li.backsector[0].linecount += 1;
+            li.backsector.?.linecount += 1;
         }
     }
 
     // build line tables for each sector
-    const linebuffer_slice = z_zone.alloc([*c]c.line_t, total, .Level, null);
+    const linebuffer_slice = z_zone.alloc(*mapdefs.Line, total, .Level, null);
     var linebuffer = linebuffer_slice.ptr;
 
     for (sectors) |*sector| {
@@ -419,8 +443,8 @@ fn P_GroupLines() void {
             if (li.frontsector == sector or li.backsector == sector) {
                 linebuffer[j] = li;
                 j += 1;
-                bbox.add(li.v1.*.x, li.v1.*.y);
-                bbox.add(li.v2.*.x, li.v2.*.y);
+                bbox.add(li.v1.x, li.v1.y);
+                bbox.add(li.v2.x, li.v2.y);
             }
         }
         if (j != sector.linecount) {
@@ -428,7 +452,7 @@ fn P_GroupLines() void {
         }
         linebuffer += j;
 
-        // set the degenmobj_t to the middle of the bounding box
+        // set the sound origin to the middle of the bounding box
         // BUG: BBox.add's else-if can leave top or right at .empty's minInt,
         // so the sum overflows (MAP14, MAP18, MAP22, MAP30) and the sound
         // origin lands far off the map. Wrapping matches vanilla.
@@ -465,9 +489,9 @@ pub fn P_SetupLevel(episode: c_int, map: c_int) void {
     g_game.wminfo.maxfrags = 0;
     g_game.wminfo.partime = 180;
     for (&g_game.players) |*player| {
-        player.*.killcount = 0;
-        player.*.secretcount = 0;
-        player.*.itemcount = 0;
+        player.killcount = 0;
+        player.secretcount = 0;
+        player.itemcount = 0;
     }
 
     // Initial height of PointOfView
@@ -522,7 +546,7 @@ pub fn P_SetupLevel(episode: c_int, map: c_int) void {
     if (g_game.deathmatch) {
         for (&g_game.players, g_game.playeringame, 0..) |*player, ingame, i| {
             if (ingame) {
-                player.*.mo = null;
+                player.mo = null;
                 G_DeathMatchSpawnPlayer(i);
             }
         }
