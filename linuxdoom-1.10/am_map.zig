@@ -24,6 +24,7 @@ const FixedMul = m_fixed.FixedMul;
 const FRACBITS = m_fixed.FRACBITS;
 const FRACUNIT = m_fixed.FRACUNIT;
 const p_setup = @import("p_setup.zig");
+const MAPBLOCKSIZE = p_setup.MAPBLOCKSIZE;
 const st_stuff = @import("st_stuff.zig");
 const ST_Responder = st_stuff.ST_Responder;
 const v_video = @import("v_video.zig");
@@ -38,6 +39,8 @@ pub const AM_MSGEXITED = AM_MSGHEADER | 'x' << 8;
 
 const MAXINT = std.math.maxInt(fixed_t);
 const MININT = std.math.minInt(fixed_t);
+
+const PLAYERRADIUS = 16 * FRACUNIT;
 
 // For use if I do walls with outsides/insides
 const REDS              = 256 - 5 * 16;
@@ -161,7 +164,7 @@ fn mlinef(comptime ax: comptime_float, comptime ay: comptime_float, comptime bx:
 //   starting from the middle.
 //
 const player_arrow = blk: {
-    const R = 8 * c.PLAYERRADIUS / 7;
+    const R = 8 * PLAYERRADIUS / 7;
     break :blk [_]mline_t{
         mline(-R + R/8, 0, R, 0),   // -----
         mline(R, 0, R - R/2, R/4),   // ----->
@@ -174,7 +177,7 @@ const player_arrow = blk: {
 };
 
 const cheat_player_arrow = blk: {
-    const R = 8 * c.PLAYERRADIUS / 7;
+    const R = 8 * PLAYERRADIUS / 7;
     break :blk [_]mline_t{
         mline(-R + R/8, 0, R, 0),   // -----
         mline(R, 0, R - R/2, R/6),  // ----->
@@ -396,14 +399,14 @@ fn AM_findMinMaxBoundries() void {
     max_w = max_x - min_x;
     max_h = max_y - min_y;
 
-    min_w = 2 * c.PLAYERRADIUS; // const? never changed?
-    min_h = 2 * c.PLAYERRADIUS;
+    min_w = 2 * PLAYERRADIUS; // const? never changed?
+    min_h = 2 * PLAYERRADIUS;
 
     const a = FixedDiv(f_w << FRACBITS, max_w);
     const b = FixedDiv(f_h << FRACBITS, max_h);
 
     min_scale_mtof = if (a < b) a else b;
-    max_scale_mtof = FixedDiv(f_h << FRACBITS, 2 * c.PLAYERRADIUS);
+    max_scale_mtof = FixedDiv(f_h << FRACBITS, 2 * PLAYERRADIUS);
 }
 
 
@@ -1031,8 +1034,8 @@ fn AM_drawMline(ml: *mline_t, color: u8) void {
 fn AM_drawGrid(color: u8) void {
     // Figure out start of vertical gridlines
     var start = m_x;
-    if (@mod(start -% p_setup.bmaporgx, c.MAPBLOCKUNITS << FRACBITS) != 0) {
-        start +%= (c.MAPBLOCKUNITS << FRACBITS) -% @mod(start -% p_setup.bmaporgx, c.MAPBLOCKUNITS << FRACBITS);
+    if (@mod(start -% p_setup.bmaporgx, MAPBLOCKSIZE) != 0) {
+        start +%= MAPBLOCKSIZE -% @mod(start -% p_setup.bmaporgx, MAPBLOCKSIZE);
     }
     var end = m_x +% m_w;
 
@@ -1041,7 +1044,7 @@ fn AM_drawGrid(color: u8) void {
     ml.a.y = m_y;
     ml.b.y = m_y +% m_h;
     var x = start;
-    while (x < end) : (x +%= c.MAPBLOCKUNITS << FRACBITS) {
+    while (x < end) : (x +%= MAPBLOCKSIZE) {
         ml.a.x = x;
         ml.b.x = x;
         AM_drawMline(&ml, color);
@@ -1049,8 +1052,8 @@ fn AM_drawGrid(color: u8) void {
 
     // Figure out start of horizontal gridlines
     start = m_y;
-    if (@mod(start -% p_setup.bmaporgy, c.MAPBLOCKUNITS << FRACBITS) != 0) {
-        start +%= (c.MAPBLOCKUNITS << FRACBITS) -% @mod(start -% p_setup.bmaporgy, c.MAPBLOCKUNITS << FRACBITS);
+    if (@mod(start -% p_setup.bmaporgy, MAPBLOCKSIZE) != 0) {
+        start +%= MAPBLOCKSIZE -% @mod(start -% p_setup.bmaporgy, MAPBLOCKSIZE);
     }
     end = m_y +% m_h;
 
@@ -1058,7 +1061,7 @@ fn AM_drawGrid(color: u8) void {
     ml.a.x = m_x;
     ml.b.x = m_x +% m_w;
     var y = start;
-    while (y < end) : (y +%= c.MAPBLOCKUNITS << FRACBITS) {
+    while (y < end) : (y +%= MAPBLOCKSIZE) {
         ml.a.y = y;
         ml.b.y = y;
         AM_drawMline(&ml, color);

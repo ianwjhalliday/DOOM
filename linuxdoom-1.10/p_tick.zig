@@ -1,5 +1,3 @@
-const c = @import("c");
-
 const p_mobj = @import("p_mobj.zig");
 const MObj = p_mobj.MObj;
 const p_spec = @import("p_spec.zig");

@@ -1,5 +1,3 @@
-pub const c = @import("c");
-
 const player_t = @import("p_user.zig").player_t;
 
 const fmt = @import("std").fmt;

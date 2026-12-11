@@ -1,5 +1,3 @@
-const c = @import("c");
-
 const doomdata = @import("doomdata.zig");
 const NF_SUBSECTOR = doomdata.NF_SUBSECTOR;
 const m_fixed = @import("m_fixed.zig");

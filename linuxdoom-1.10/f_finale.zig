@@ -36,8 +36,6 @@ const W_CacheLumpNameFmt = w_wad.W_CacheLumpNameFmt;
 const W_CacheLumpNum = w_wad.W_CacheLumpNum;
 const Z_Tag = @import("z_zone.zig").Z_Tag;
 
-const patch_t = v_video.c.patch_t;
-
 // Stage of animation:
 //  0 = text, 1 = art screen, 2 = character cast
 var finalestage: c_int = 0;
@@ -152,7 +150,7 @@ pub fn F_Ticker() void {
     if (doomstat.gamemode == .Commercial and finalecount > 50) {
         // go on to the next level
         for (0..doomdef.MAXPLAYERS) |i| {
-            if (g_game.players[i].cmd.buttons != 0) {
+            if (g_game.players[i].cmd.buttons.raw != 0) {
                 if (g_game.gamemap == 30) {
                     F_StartCast();
                 } else {
@@ -477,7 +475,7 @@ fn F_CastPrint(text: []const u8) void {
 // F_CastDrawer
 //
 fn F_CastDrawer() void {
-    V_DrawPatch(0, 0, 0, W_CacheLumpName(*patch_t, "BOSSBACK", .Cache));
+    V_DrawPatch(0, 0, 0, W_CacheLumpName(*c.patch_t, "BOSSBACK", .Cache));
 
     F_CastPrint(castorder[castnum].name());
 
@@ -487,7 +485,7 @@ fn F_CastDrawer() void {
     const lump = sprframe.lump[0];
     const flip = sprframe.flip[0];
 
-    const patch = W_CacheLumpNum(*patch_t, lump + r_data.firstspritelump, .Cache);
+    const patch = W_CacheLumpNum(*c.patch_t, lump + r_data.firstspritelump, .Cache);
 
     if (flip) {
         V_DrawPatchFlipped(160, 170, 0, patch);
@@ -500,7 +498,7 @@ fn F_CastDrawer() void {
 //
 // F_DrawPatchCol
 //
-fn F_DrawPatchCol(x: c_int, patch: *v_video.c.patch_t, col: c_int) void {
+fn F_DrawPatchCol(x: c_int, patch: *c.patch_t, col: c_int) void {
     const patchAsBytes = @as([*]u8, @ptrCast(patch));
     const columnofs = @as([*]c_int, @ptrCast(&patch.columnofs[0]));
     const colofs: usize = @intCast(LONG(columnofs[@intCast(col)]));
@@ -535,8 +533,8 @@ fn F_BunnyScroll() void {
         var laststage: c_int = 0;
     };
 
-    const p1 = W_CacheLumpName(*patch_t, "PFUB2", .Level);
-    const p2 = W_CacheLumpName(*patch_t, "PFUB1", .Level);
+    const p1 = W_CacheLumpName(*c.patch_t, "PFUB2", .Level);
+    const p2 = W_CacheLumpName(*c.patch_t, "PFUB1", .Level);
 
     var scrolled = 320 - @divTrunc(finalecount - 230, 2);
     if (scrolled > 320) {
@@ -564,7 +562,7 @@ fn F_BunnyScroll() void {
             @divTrunc(doomdef.SCREENWIDTH - 13 * 8, 2),
             @divTrunc(doomdef.SCREENHEIGHT - 8 * 8, 2),
             0,
-            W_CacheLumpName(*patch_t, "END0", .Cache)
+            W_CacheLumpName(*c.patch_t, "END0", .Cache)
         );
         S.laststage = 0;
         return;
@@ -583,7 +581,7 @@ fn F_BunnyScroll() void {
         @divTrunc(doomdef.SCREENWIDTH - 13 * 8, 2),
         @divTrunc(doomdef.SCREENHEIGHT - 8 * 8, 2),
         0,
-        W_CacheLumpNameFmt(*patch_t, "END{d}", .{stage}, .Cache),
+        W_CacheLumpNameFmt(*c.patch_t, "END{d}", .{stage}, .Cache),
     );
 }
 
@@ -605,12 +603,12 @@ pub fn F_Drawer() void {
     switch (g_game.gameepisode) {
         1 =>
             if (doomstat.gamemode == .Retail)
-                V_DrawPatch(0, 0, 0, W_CacheLumpName(*patch_t, "CREDIT", .Cache))
+                V_DrawPatch(0, 0, 0, W_CacheLumpName(*c.patch_t, "CREDIT", .Cache))
             else
-                V_DrawPatch(0, 0, 0, W_CacheLumpName(*patch_t, "HELP2", .Cache)),
-        2 => V_DrawPatch(0, 0, 0, W_CacheLumpName(*patch_t, "VICTORY2", .Cache)),
+                V_DrawPatch(0, 0, 0, W_CacheLumpName(*c.patch_t, "HELP2", .Cache)),
+        2 => V_DrawPatch(0, 0, 0, W_CacheLumpName(*c.patch_t, "VICTORY2", .Cache)),
         3 => F_BunnyScroll(),
-        4 => V_DrawPatch(0, 0, 0, W_CacheLumpName(*patch_t, "ENDPIC", .Cache)),
+        4 => V_DrawPatch(0, 0, 0, W_CacheLumpName(*c.patch_t, "ENDPIC", .Cache)),
         else => unreachable,
     }
 }

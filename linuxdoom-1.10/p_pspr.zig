@@ -1,4 +1,3 @@
-const c = @import("c");
 const std = @import("std");
 
 const d_info = @import("d_info.zig");
@@ -25,6 +24,8 @@ const P_Random = m_random.P_Random;
 const p_enemy = @import("p_enemy.zig");
 const p_inter = @import("p_inter.zig");
 const p_map = @import("p_map.zig");
+const MELEERANGE = p_map.MELEERANGE;
+const MISSILERANGE = p_map.MISSILERANGE;
 const p_mobj = @import("p_mobj.zig");
 const MF_JUSTATTACKED = p_mobj.MF_JUSTATTACKED;
 const MObj = p_mobj.MObj;
@@ -183,7 +184,7 @@ pub fn A_WeaponReady(player: *Player, psp: *PspDef) void {
 
     // check for fire
     //  the missile launcher and bfg do not auto fire
-    if (player.cmd.buttons & c.BT_ATTACK != 0) {
+    if (player.cmd.buttons.normal.attack) {
         if (!player.attackdown or
             (player.readyweapon != .Missile and player.readyweapon != .Bfg))
         {
@@ -206,7 +207,7 @@ pub fn A_WeaponReady(player: *Player, psp: *PspDef) void {
 pub fn A_ReFire(player: *Player, _: *PspDef) void {
     // check for fire
     //  (if a weaponchange is pending, let it go through instead)
-    if (player.cmd.buttons & c.BT_ATTACK != 0 and
+    if (player.cmd.buttons.normal.attack and
         player.pendingweapon == .NoChange and
         player.health != 0)
     {
@@ -272,8 +273,8 @@ pub fn A_Punch(player: *Player, _: *PspDef) void {
 
     const spread = (P_Random() - P_Random()) << 18;
     const angle = player.mo.?.angle +% @as(angle_t, @bitCast(spread));
-    const slope = p_map.P_AimLineAttack(player.mo.?, angle, c.MELEERANGE);
-    p_map.P_LineAttack(player.mo.?, angle, c.MELEERANGE, slope, damage);
+    const slope = p_map.P_AimLineAttack(player.mo.?, angle, MELEERANGE);
+    p_map.P_LineAttack(player.mo.?, angle, MELEERANGE, slope, damage);
 
     // turn to face target
     if (p_map.linetarget) |linetarget| {
@@ -288,8 +289,8 @@ pub fn A_Saw(player: *Player, _: *PspDef) void {
     const spread = (P_Random() - P_Random()) << 18;
     const angle = player.mo.?.angle +% @as(angle_t, @bitCast(spread));
     // use meleerange + 1 so the puff doesn't skip the flash
-    const slope = p_map.P_AimLineAttack(player.mo.?, angle, c.MELEERANGE + 1);
-    p_map.P_LineAttack(player.mo.?, angle, c.MELEERANGE + 1, slope, damage);
+    const slope = p_map.P_AimLineAttack(player.mo.?, angle, MELEERANGE + 1);
+    p_map.P_LineAttack(player.mo.?, angle, MELEERANGE + 1, slope, damage);
 
     const linetarget = p_map.linetarget orelse {
         s_sound.S_StartSound(.ofMObj(player.mo), .sawful);
@@ -365,7 +366,7 @@ fn P_GunShot(mo: *MObj, accurate: bool) void {
         angle +%= @bitCast(spread);
     }
 
-    p_map.P_LineAttack(mo, angle, c.MISSILERANGE, bulletslope, damage);
+    p_map.P_LineAttack(mo, angle, MISSILERANGE, bulletslope, damage);
 }
 
 pub fn A_FirePistol(player: *Player, _: *PspDef) void {
@@ -411,7 +412,7 @@ pub fn A_FireShotgun2(player: *Player, _: *PspDef) void {
         const angle = player.mo.?.angle +% @as(angle_t, @bitCast(spread));
 
         const bslope = bulletslope +% ((P_Random() - P_Random()) << 5);
-        p_map.P_LineAttack(player.mo.?, angle, c.MISSILERANGE, bslope, damage);
+        p_map.P_LineAttack(player.mo.?, angle, MISSILERANGE, bslope, damage);
     }
 }
 

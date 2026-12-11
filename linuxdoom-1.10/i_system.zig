@@ -90,7 +90,7 @@ const emptycmd = TicCmd{
     .angleturn = 0,
     .consistancy = 0,
     .chatchar = 0,
-    .buttons = 0,
+    .buttons = .{ .raw = 0 },
 };
 pub fn I_BaseTiccmd() *const TicCmd {
     return &emptycmd;

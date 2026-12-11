@@ -1,5 +1,3 @@
-pub const c = @import("c");
-
 const std = @import("std");
 const fmt = std.fmt;
 const mem = std.mem;
@@ -74,6 +72,7 @@ const P_Random = m_random.P_Random;
 const p_enemy = @import("p_enemy.zig");
 
 const p_inter = @import("p_inter.zig");
+const MAXHEALTH = p_inter.MAXHEALTH;
 
 const p_mobj = @import("p_mobj.zig");
 const MF_SHADOW = p_mobj.MF_SHADOW;
@@ -363,11 +362,11 @@ pub fn G_BuildTiccmd(cmd: *TicCmd) void {
     cmd.chatchar = HU_dequeueChatChar();
 
     if (gamekeydown[@intCast(key_fire)] or mousebuttons[@intCast(mousebfire)] or joybuttons[@intCast(joybfire)]) {
-        cmd.buttons |= @intCast(c.BT_ATTACK);
+        cmd.buttons.normal.attack = true;
     }
 
     if (gamekeydown[@intCast(key_use)] or joybuttons[@intCast(joybuse)]) {
-        cmd.buttons |= @intCast(c.BT_USE);
+        cmd.buttons.normal.use = true;
         // clear double clicks if hit use button
         dclicks = 0;
     }
@@ -375,8 +374,8 @@ pub fn G_BuildTiccmd(cmd: *TicCmd) void {
     // chainsaw overrides
     for (0..WeaponType.count-1) |i| {
         if (gamekeydown['1'+i]) {
-            cmd.buttons |= @intCast(c.BT_CHANGE);
-            cmd.buttons |= @intCast(i<<c.BT_WEAPONSHIFT);
+            cmd.buttons.normal.change = true;
+            cmd.buttons.normal.weapon = @intCast(i);
             break;
         }
     }
@@ -393,7 +392,7 @@ pub fn G_BuildTiccmd(cmd: *TicCmd) void {
             dclicks += 1;
         }
         if (dclicks == 2) {
-            cmd.buttons |= @intCast(c.BT_USE);
+            cmd.buttons.normal.use = true;
             dclicks = 0;
         } else {
             dclicktime = 0;
@@ -414,7 +413,7 @@ pub fn G_BuildTiccmd(cmd: *TicCmd) void {
             dclicks2 += 1;
         }
         if (dclicks2 == 2) {
-            cmd.buttons |= @intCast(c.BT_USE);
+            cmd.buttons.normal.use = true;
             dclicks2 = 0;
         } else {
             dclicktime2 = 0;
@@ -457,12 +456,12 @@ pub fn G_BuildTiccmd(cmd: *TicCmd) void {
     // special buttons
     if (sendpause) {
         sendpause = false;
-        cmd.buttons = c.BT_SPECIAL | c.BTS_PAUSE;
+        cmd.buttons.special = .{ .kind = .pause };
     }
 
     if (sendsave) {
         sendsave = false;
-        cmd.buttons = @intCast(c.BT_SPECIAL | c.BTS_SAVEGAME | (savegameslot<<c.BTS_SAVESHIFT));
+        cmd.buttons.special = .{ .kind = .savegame, .slot = @intCast(savegameslot) };
     }
 }
 
@@ -696,9 +695,9 @@ pub fn G_Ticker() void {
     // check for special buttons
     for (0..MAXPLAYERS) |i| {
         if (playeringame[i]) {
-            if (players[i].cmd.buttons & c.BT_SPECIAL != 0) {
-                switch (players[i].cmd.buttons & c.BT_SPECIALMASK) {
-                    c.BTS_PAUSE => {
+            if (players[i].cmd.buttons.special.special) {
+                switch (players[i].cmd.buttons.special.kind) {
+                    .pause => {
                         paused = !paused;
                         if (paused) {
                             I_PauseMouseCapture();
@@ -709,12 +708,11 @@ pub fn G_Ticker() void {
                         }
                     },
 
-                    c.BTS_SAVEGAME => {
+                    .savegame => {
                         if (savedescription[0] == 0) {
                             _ = fmt.bufPrintSentinel(&savedescription, "NET GAME", .{}, 0) catch unreachable;
                         }
-                        savegameslot =
-                            (players[i].cmd.buttons & c.BTS_SAVEMASK)>>c.BTS_SAVESHIFT;
+                        savegameslot = players[i].cmd.buttons.special.slot;
                         gameaction = .SaveGame;
                     },
 
@@ -783,7 +781,7 @@ pub fn G_PlayerReborn(player: c_uint) void {
     p.usedown = true;
     p.attackdown = true;    // don't do anything immediately
     p.playerstate = .Live;
-    p.health = c.MAXHEALTH;
+    p.health = MAXHEALTH;
     p.readyweapon = WeaponType.Pistol;
     p.pendingweapon = WeaponType.Pistol;
     p.weaponowned[@backingInt(WeaponType.Fist)] = true;
@@ -1375,7 +1373,7 @@ fn G_ReadDemoTiccmd(cmd: *TicCmd) void {
     demo_p += 1;
     cmd.angleturn = @bitCast(@as(u16, demo_p[0])<<8);
     demo_p += 1;
-    cmd.buttons = demo_p[0];
+    cmd.buttons.raw = demo_p[0];
     demo_p += 1;
 }
 
@@ -1391,7 +1389,7 @@ fn G_WriteDemoTiccmd(cmd: *TicCmd) void {
     demo_p += 1;
     demo_p[0] = @bitCast(@as(i8, @truncate((@as(c_int, cmd.angleturn) + 128) >> 8)));
     demo_p += 1;
-    demo_p[0] = cmd.buttons;
+    demo_p[0] = cmd.buttons.raw;
     demo_p += 1;
     demo_p -= 4;
 

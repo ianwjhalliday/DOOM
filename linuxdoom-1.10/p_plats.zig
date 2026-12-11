@@ -1,4 +1,3 @@
-const c = @import("c");
 const std = @import("std");
 
 const i_system = @import("i_system.zig");

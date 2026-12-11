@@ -1,4 +1,3 @@
-const c = @import("c");
 const std = @import("std");
 
 const m_fixed = @import("m_fixed.zig");

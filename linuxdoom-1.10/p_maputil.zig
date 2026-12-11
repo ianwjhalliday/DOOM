@@ -1,4 +1,3 @@
-const c = @import("c");
 const std = @import("std");
 
 const m_bbox = @import("m_bbox.zig");
@@ -16,6 +15,9 @@ const MF_NOBLOCKMAP = p_mobj.MF_NOBLOCKMAP;
 const MF_NOSECTOR = p_mobj.MF_NOSECTOR;
 const MObj = p_mobj.MObj;
 const p_setup = @import("p_setup.zig");
+const MAPBLOCKSHIFT = p_setup.MAPBLOCKSHIFT;
+const MAPBLOCKSIZE = p_setup.MAPBLOCKSIZE;
+const MAPBTOFRAC = p_setup.MAPBTOFRAC;
 const r_main = @import("r_main.zig");
 
 pub const Divline = struct {
@@ -205,8 +207,8 @@ pub fn P_UnsetThingPosition(thing: *MObj) void {
         if (thing.bprev != null) {
             thing.bprev.?.bnext = thing.bnext;
         } else {
-            const blockx = (thing.x -% p_setup.bmaporgx) >> c.MAPBLOCKSHIFT;
-            const blocky = (thing.y -% p_setup.bmaporgy) >> c.MAPBLOCKSHIFT;
+            const blockx = (thing.x -% p_setup.bmaporgx) >> MAPBLOCKSHIFT;
+            const blocky = (thing.y -% p_setup.bmaporgy) >> MAPBLOCKSHIFT;
 
             if (blockx >= 0 and blockx < p_setup.bmapwidth and blocky >= 0 and blocky < p_setup.bmapheight) {
                 p_setup.blocklinks[@intCast(blocky * p_setup.bmapwidth + blockx)] = thing.bnext;
@@ -238,8 +240,8 @@ pub fn P_SetThingPosition(thing: *MObj) void {
     // link into blockmap
     if (thing.flags & MF_NOBLOCKMAP == 0) {
         // inert things don't need to be in blockmap
-        const blockx = (thing.x -% p_setup.bmaporgx) >> c.MAPBLOCKSHIFT;
-        const blocky = (thing.y -% p_setup.bmaporgy) >> c.MAPBLOCKSHIFT;
+        const blockx = (thing.x -% p_setup.bmaporgx) >> MAPBLOCKSHIFT;
+        const blocky = (thing.y -% p_setup.bmaporgy) >> MAPBLOCKSHIFT;
 
         if (blockx >= 0 and blockx < p_setup.bmapwidth and blocky >= 0 and blocky < p_setup.bmapheight) {
             const link = &p_setup.blocklinks[@intCast(blocky * p_setup.bmapwidth + blockx)];
@@ -440,17 +442,23 @@ fn P_TraverseIntercepts(func: Traverser, maxfrac: fixed_t) bool {
 }
 
 fn onBlockBoundary(v: fixed_t, origin: fixed_t) bool {
-    return @mod(v -% origin, c.MAPBLOCKSIZE) == 0;
+    return @mod(v -% origin, MAPBLOCKSIZE) == 0;
 }
 
 /// Position within the current block as a fraction of a block (0..FRACUNIT)
 fn fracInBlock(v: fixed_t) fixed_t {
-    return @mod(v, c.MAPBLOCKSIZE) >> c.MAPBTOFRAC;
+    return @mod(v, MAPBLOCKSIZE) >> MAPBTOFRAC;
 }
+
+pub const PathFlags = struct {
+    add_lines: bool = false,
+    add_things: bool = false,
+    early_out: bool = false,
+};
 
 /// Traces a line from x1,y1 to x2,y2, calling the traverser function for
 /// each. Returns true if the traverser function returns true for all lines.
-pub fn P_PathTraverse(_x1: fixed_t, _y1: fixed_t, _x2: fixed_t, _y2: fixed_t, flags: c_int, trav: Traverser) bool {
+pub fn P_PathTraverse(_x1: fixed_t, _y1: fixed_t, _x2: fixed_t, _y2: fixed_t, flags: PathFlags, trav: Traverser) bool {
     var x1 = _x1;
     var y1 = _y1;
     var x2 = _x2;
@@ -460,10 +468,11 @@ pub fn P_PathTraverse(_x1: fixed_t, _y1: fixed_t, _x2: fixed_t, _y2: fixed_t, fl
     // this function call down only, so they could probably be put in a struct
     // and made a stack context here, instead of global, passed down to the
     // functions that use them.
-    // TODO: Also, it looks like PT_EARLYOUT is never used other than this
-    // flags read here, so might be the case earlyout is never set true.
+    // TODO: Also, it looks like early_out (formerly PT_EARLYOUT) is never
+    // used other than this flags read here, so might be the case earlyout is
+    // never set true.
 
-    earlyout = flags & c.PT_EARLYOUT != 0;
+    earlyout = flags.early_out;
 
     r_main.validcount += 1;
     intercept_n = 0;
@@ -485,13 +494,13 @@ pub fn P_PathTraverse(_x1: fixed_t, _y1: fixed_t, _x2: fixed_t, _y2: fixed_t, fl
 
     x1 -%= p_setup.bmaporgx;
     y1 -%= p_setup.bmaporgy;
-    const xt1 = x1 >> c.MAPBLOCKSHIFT;
-    const yt1 = y1 >> c.MAPBLOCKSHIFT;
+    const xt1 = x1 >> MAPBLOCKSHIFT;
+    const yt1 = y1 >> MAPBLOCKSHIFT;
 
     x2 -%= p_setup.bmaporgx;
     y2 -%= p_setup.bmaporgy;
-    const xt2 = x2 >> c.MAPBLOCKSHIFT;
-    const yt2 = y2 >> c.MAPBLOCKSHIFT;
+    const xt2 = x2 >> MAPBLOCKSHIFT;
+    const yt2 = y2 >> MAPBLOCKSHIFT;
 
     const mapxstep: c_int, const xpartial, const ystep = if (xt2 > xt1) .{
         1, FRACUNIT -% fracInBlock(x1), FixedDiv(y2 -% y1, FixedAbs(x2 -% x1))
@@ -501,7 +510,7 @@ pub fn P_PathTraverse(_x1: fixed_t, _y1: fixed_t, _x2: fixed_t, _y2: fixed_t, fl
         0, FRACUNIT, 256 * FRACUNIT
     };
 
-    var yintercept = (y1 >> c.MAPBTOFRAC) +% FixedMul(xpartial, ystep);
+    var yintercept = (y1 >> MAPBTOFRAC) +% FixedMul(xpartial, ystep);
 
     const mapystep: c_int, const ypartial, const xstep = if (yt2 > yt1) .{
         1, FRACUNIT -% fracInBlock(y1), FixedDiv(x2 -% x1, FixedAbs(y2 -% y1))
@@ -511,7 +520,7 @@ pub fn P_PathTraverse(_x1: fixed_t, _y1: fixed_t, _x2: fixed_t, _y2: fixed_t, fl
         0, FRACUNIT, 256 * FRACUNIT
     };
 
-    var xintercept = (x1 >> c.MAPBTOFRAC) +% FixedMul(ypartial, xstep);
+    var xintercept = (x1 >> MAPBTOFRAC) +% FixedMul(ypartial, xstep);
 
     // Step through map blocks. Count is present to prevent a round off
     // error from skipping the break.
@@ -519,13 +528,13 @@ pub fn P_PathTraverse(_x1: fixed_t, _y1: fixed_t, _x2: fixed_t, _y2: fixed_t, fl
     var mapy = yt1;
 
     for (0..64) |_| {
-        if (flags & c.PT_ADDLINES != 0) {
+        if (flags.add_lines) {
             if (!P_BlockLinesIterator(mapx, mapy, PIT_AddLineIntercepts)) {
                 return false; // early out
             }
         }
 
-        if (flags & c.PT_ADDTHINGS != 0) {
+        if (flags.add_things) {
             if (!P_BlockThingsIterator(mapx, mapy, PIT_AddThingIntercepts)) {
                 return false; // early out
             }

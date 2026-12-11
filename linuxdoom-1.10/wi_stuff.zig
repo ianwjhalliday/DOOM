@@ -28,8 +28,6 @@ const z_zone = @import("z_zone.zig");
 const Z_ChangeTag = z_zone.Z_ChangeTag;
 const Z_Tag = z_zone.Z_Tag;
 
-const patch_t = v_video.c.patch_t;
-
 //
 // Different vetween registered DOOM (1994) and
 //  Ultimate DOOM - Final edition (retail, 1995?).
@@ -120,7 +118,7 @@ const Anim = struct {
     data2: c_int,
 
     // actual graphics for frames of animations
-    p: [3]*patch_t,
+    p: [3]*c.patch_t,
 
     // following must be initialized to zero before use!
 
@@ -292,61 +290,61 @@ const NUMCMAPS = 32;
 //
 
 // background (map of levels).
-var bg: *patch_t = undefined;
+var bg: *c.patch_t = undefined;
 
 // You Are Here graphic
-var yah: [2]*patch_t = undefined;
+var yah: [2]*c.patch_t = undefined;
 
 // splat
-var splat: *patch_t = undefined;
+var splat: *c.patch_t = undefined;
 
 // %, : graphics
-var percent: *patch_t = undefined;
-var colon: *patch_t = undefined;
+var percent: *c.patch_t = undefined;
+var colon: *c.patch_t = undefined;
 
 // 0-9 graphic
-var num: [10]*patch_t = undefined;
+var num: [10]*c.patch_t = undefined;
 
 // minus sign
-var wiminus: *patch_t = undefined;
+var wiminus: *c.patch_t = undefined;
 
 // "Finished!" graphic
-var finished: *patch_t = undefined;
+var finished: *c.patch_t = undefined;
 
 // "Entering" graphic
-var entering: *patch_t = undefined;
+var entering: *c.patch_t = undefined;
 
 // "secret"
-var sp_secret: *patch_t = undefined;
+var sp_secret: *c.patch_t = undefined;
 
 // "Kills", "Scrt", "Items", "Frags"
-var kills: *patch_t = undefined;
-var secret: *patch_t = undefined;
-var items: *patch_t = undefined;
-var frags: *patch_t = undefined;
+var kills: *c.patch_t = undefined;
+var secret: *c.patch_t = undefined;
+var items: *c.patch_t = undefined;
+var frags: *c.patch_t = undefined;
 
 // Time sucks.
-var time: *patch_t = undefined;
-var par: *patch_t = undefined;
-var sucks: *patch_t = undefined;
+var time: *c.patch_t = undefined;
+var par: *c.patch_t = undefined;
+var sucks: *c.patch_t = undefined;
 
 // "killers", "victims"
-var killers: *patch_t = undefined;
-var victims: *patch_t = undefined;
+var killers: *c.patch_t = undefined;
+var victims: *c.patch_t = undefined;
 
 // "Total", your face, your dead face
-var total: *patch_t = undefined;
-var star: *patch_t = undefined;
-var bstar: *patch_t = undefined;
+var total: *c.patch_t = undefined;
+var star: *c.patch_t = undefined;
+var bstar: *c.patch_t = undefined;
 
 // "red P[1..MAXPLAYERS]"
-var p: [MAXPLAYERS]*patch_t = undefined;
+var p: [MAXPLAYERS]*c.patch_t = undefined;
 
 // "gray P[1..MAXPLAYERS]"
-var bp: [MAXPLAYERS]*patch_t = undefined;
+var bp: [MAXPLAYERS]*c.patch_t = undefined;
 
 // Name graphics of each level (centered)
-var lnames: []*patch_t = undefined;
+var lnames: []*c.patch_t = undefined;
 
 //
 // CODE
@@ -401,7 +399,7 @@ fn WI_drawEL() void {
     );
 }
 
-fn WI_drawOnLnode(n: usize, cp: [*]*patch_t) void {
+fn WI_drawOnLnode(n: usize, cp: [*]*c.patch_t) void {
     const lnode = lnodes[@intCast(wbs.epsd)][n];
 
     var i: usize = 0;
@@ -1288,7 +1286,7 @@ fn WI_checkForAccelerate() void {
     // check for button presses to skip delays
     for (&g_game.players, g_game.playeringame) |*player, ingame| {
         if (ingame) {
-            if (player.cmd.buttons & c.BT_ATTACK != 0) {
+            if (player.cmd.buttons.normal.attack) {
                 if (!player.attackdown) {
                     acceleratestage = true;
                 }
@@ -1297,7 +1295,7 @@ fn WI_checkForAccelerate() void {
                 player.attackdown = false;
             }
 
-            if (player.cmd.buttons & c.BT_USE != 0) {
+            if (player.cmd.buttons.normal.use) {
                 if (!player.usedown) {
                     acceleratestage = true;
                 }
@@ -1351,32 +1349,32 @@ pub fn WI_Ticker() void {
 fn WI_loadData() void {
     if (doomstat.gamemode == .Commercial
         or doomstat.gamemode == .Retail and wbs.epsd == 3) {
-        bg = W_CacheLumpName(*patch_t, "INTERPIC", .Cache);
+        bg = W_CacheLumpName(*c.patch_t, "INTERPIC", .Cache);
     } else {
-        bg = W_CacheLumpNameFmt(*patch_t, "WIMAP{d}", .{wbs.epsd}, .Cache);
+        bg = W_CacheLumpNameFmt(*c.patch_t, "WIMAP{d}", .{wbs.epsd}, .Cache);
     }
 
     V_DrawPatch(0, 0, 1, bg);
 
     if (doomstat.gamemode == .Commercial) {
-        lnames = z_zone.alloc(*patch_t, NUMCMAPS, .Static, null);
+        lnames = z_zone.alloc(*c.patch_t, NUMCMAPS, .Static, null);
         for (lnames, 0..) |*lname, i| {
-            lname.* = W_CacheLumpNameFmt(*patch_t, "CWILV{d:0>2}", .{i}, .Static);
+            lname.* = W_CacheLumpNameFmt(*c.patch_t, "CWILV{d:0>2}", .{i}, .Static);
         }
     } else {
-        lnames = z_zone.alloc(*patch_t, NUMMAPS, .Static, null);
+        lnames = z_zone.alloc(*c.patch_t, NUMMAPS, .Static, null);
         for (lnames, 0..) |*lname, i| {
-            lname.* = W_CacheLumpNameFmt(*patch_t, "WILV{d}{d}", .{wbs.epsd, i}, .Static);
+            lname.* = W_CacheLumpNameFmt(*c.patch_t, "WILV{d}{d}", .{wbs.epsd, i}, .Static);
         }
 
         // you are here
-        yah[0] = W_CacheLumpName(*patch_t, "WIURH0", .Static);
+        yah[0] = W_CacheLumpName(*c.patch_t, "WIURH0", .Static);
 
         // you are here (alt.)
-        yah[1] = W_CacheLumpName(*patch_t, "WIURH1", .Static);
+        yah[1] = W_CacheLumpName(*c.patch_t, "WIURH1", .Static);
 
         // splat
-        splat = W_CacheLumpName(*patch_t, "WISPLAT", .Static);
+        splat = W_CacheLumpName(*c.patch_t, "WISPLAT", .Static);
 
         if (wbs.epsd < 3) {
             for (anims[@intCast(wbs.epsd)], 0..) |*a, j| {
@@ -1384,7 +1382,7 @@ fn WI_loadData() void {
                     // MONDO HACK!
                     if (wbs.epsd != 1 or j != 8) {
                         // animations
-                        a.p[i] = W_CacheLumpNameFmt(*patch_t, "WIA{d}{d:0>2}{d:0>2}", .{wbs.epsd, j, i}, .Static);
+                        a.p[i] = W_CacheLumpNameFmt(*c.patch_t, "WIA{d}{d:0>2}{d:0>2}", .{wbs.epsd, j, i}, .Static);
                     } else {
                         // HACK ALERT!
                         a.p[i] = anims[1][4].p[i];
@@ -1395,79 +1393,79 @@ fn WI_loadData() void {
     }
 
     // More hacks on minus sign.
-    wiminus = W_CacheLumpName(*patch_t, "WIMINUS", .Static);
+    wiminus = W_CacheLumpName(*c.patch_t, "WIMINUS", .Static);
 
     for (0..10) |i| {
         // numbers 0-9
-        num[i] = W_CacheLumpNameFmt(*patch_t, "WINUM{d}", .{i}, .Static);
+        num[i] = W_CacheLumpNameFmt(*c.patch_t, "WINUM{d}", .{i}, .Static);
     }
 
     // percent sign
-    percent = W_CacheLumpName(*patch_t, "WIPCNT", .Static);
+    percent = W_CacheLumpName(*c.patch_t, "WIPCNT", .Static);
 
     // "finished"
-    finished = W_CacheLumpName(*patch_t, "WIF", .Static);
+    finished = W_CacheLumpName(*c.patch_t, "WIF", .Static);
 
     // "entering"
-    entering = W_CacheLumpName(*patch_t, "WIENTER", .Static);
+    entering = W_CacheLumpName(*c.patch_t, "WIENTER", .Static);
 
     // "kills"
-    kills = W_CacheLumpName(*patch_t, "WIOSTK", .Static);
+    kills = W_CacheLumpName(*c.patch_t, "WIOSTK", .Static);
 
     // "scrt"
-    secret = W_CacheLumpName(*patch_t, "WIOSTS", .Static);
+    secret = W_CacheLumpName(*c.patch_t, "WIOSTS", .Static);
 
     // "secret"
-    sp_secret = W_CacheLumpName(*patch_t, "WISCRT2", .Static);
+    sp_secret = W_CacheLumpName(*c.patch_t, "WISCRT2", .Static);
 
     // Yuck.
     if (doomstat.language == .French) {
         // "items"
         if (g_game.netgame and !g_game.deathmatch) {
-            items = W_CacheLumpName(*patch_t, "WIOBJ", .Static);
+            items = W_CacheLumpName(*c.patch_t, "WIOBJ", .Static);
         } else {
-            items = W_CacheLumpName(*patch_t, "WIOSTI", .Static);
+            items = W_CacheLumpName(*c.patch_t, "WIOSTI", .Static);
         }
     } else {
-        items = W_CacheLumpName(*patch_t, "WIOSTI", .Static);
+        items = W_CacheLumpName(*c.patch_t, "WIOSTI", .Static);
     }
 
     // "frgs"
-    frags = W_CacheLumpName(*patch_t, "WIFRGS", .Static);
+    frags = W_CacheLumpName(*c.patch_t, "WIFRGS", .Static);
 
     // ":"
-    colon = W_CacheLumpName(*patch_t, "WICOLON", .Static);
+    colon = W_CacheLumpName(*c.patch_t, "WICOLON", .Static);
 
     // "time"
-    time = W_CacheLumpName(*patch_t, "WITIME", .Static);
+    time = W_CacheLumpName(*c.patch_t, "WITIME", .Static);
 
     // "sucks"
-    sucks = W_CacheLumpName(*patch_t, "WISUCKS", .Static);
+    sucks = W_CacheLumpName(*c.patch_t, "WISUCKS", .Static);
 
     // "par"
-    par = W_CacheLumpName(*patch_t, "WIPAR", .Static);
+    par = W_CacheLumpName(*c.patch_t, "WIPAR", .Static);
 
     // "killers" (vertical)
-    killers = W_CacheLumpName(*patch_t, "WIKILRS", .Static);
+    killers = W_CacheLumpName(*c.patch_t, "WIKILRS", .Static);
 
     // "victims" (horiz)
-    victims = W_CacheLumpName(*patch_t, "WIVCTMS", .Static);
+    victims = W_CacheLumpName(*c.patch_t, "WIVCTMS", .Static);
 
     // "total"
-    total = W_CacheLumpName(*patch_t, "WIMSTT", .Static);
+    total = W_CacheLumpName(*c.patch_t, "WIMSTT", .Static);
 
     // your face
-    star = W_CacheLumpName(*patch_t, "STFST01", .Static);
+    star = W_CacheLumpName(*c.patch_t, "STFST01", .Static);
 
     // dead face
-    bstar = W_CacheLumpName(*patch_t, "STFDEAD0", .Static);
+    bstar = W_CacheLumpName(*c.patch_t, "STFDEAD0", .Static);
 
     for (0..MAXPLAYERS) |i| {
         // "1,2,3,4"
-        p[i] = W_CacheLumpNameFmt(*patch_t, "STPB{d}", .{i}, .Static);
+        p[i] = W_CacheLumpNameFmt(*c.patch_t, "STPB{d}", .{i}, .Static);
 
         // "1,2,3,4"
-        bp[i] = W_CacheLumpNameFmt(*patch_t, "WIBP{d}", .{i + 1}, .Static);
+        bp[i] = W_CacheLumpNameFmt(*c.patch_t, "WIBP{d}", .{i + 1}, .Static);
     }
 }
 

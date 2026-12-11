@@ -1,5 +1,3 @@
-const c = @import("c");
-
 // Finally, for odd reasons, the player input
 // is buffered within the player data struct,
 // as commands per game tick.

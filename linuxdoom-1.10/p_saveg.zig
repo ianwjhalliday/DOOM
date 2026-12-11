@@ -1,4 +1,3 @@
-const c = @import("c");
 const std = @import("std");
 
 const d_info = @import("d_info.zig");
@@ -6,6 +5,8 @@ const State = d_info.State;
 const StateNum = d_info.StateNum;
 const d_player = @import("d_player.zig");
 const Player = d_player.Player;
+const d_ticcmd = @import("d_ticcmd.zig");
+const TicCmd = d_ticcmd.TicCmd;
 const g_game = @import("g_game.zig");
 const m_fixed = @import("m_fixed.zig");
 const FRACBITS = m_fixed.FRACBITS;
@@ -551,6 +552,14 @@ pub const SavedTicCmd = extern struct {
     consistancy: i16,
     chatchar: u8,
     buttons: u8,
+
+    pub fn save_buttons(live: TicCmd) u8 {
+        return live.buttons.raw;
+    }
+
+    pub fn load_buttons(live: *TicCmd, saved: SavedTicCmd) !void {
+        live.buttons.raw = saved.buttons;
+    }
 };
 
 /// pspdef_t as vanilla's 32-bit build laid it out, the savegame format.

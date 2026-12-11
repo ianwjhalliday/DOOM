@@ -1,5 +1,3 @@
-const c = @import("c");
-
 const std = @import("std");
 
 const TicCmd = @import("d_ticcmd.zig").TicCmd;
@@ -25,6 +23,7 @@ const VERSION = doomdef.VERSION;
 const d_main = @import("d_main.zig");
 const D_DoAdvanceDemo = d_main.D_DoAdvanceDemo;
 const D_ProcessEvents = d_main.D_ProcessEvents;
+const MAXEVENTS = d_main.MAXEVENTS;
 
 const g_game = @import("g_game.zig");
 const G_BuildTiccmd = g_game.G_BuildTiccmd;
@@ -543,7 +542,7 @@ fn CheckAbort() void {
 
     I_StartTic();
     while (d_main.eventtail != d_main.eventhead)
-        : (d_main.eventtail = (1 + d_main.eventtail) & (c.MAXEVENTS-1)) {
+        : (d_main.eventtail = (1 + d_main.eventtail) & (MAXEVENTS - 1)) {
         const ev = &d_main.events[d_main.eventtail];
         if (ev.type == .KeyDown and ev.data1 == KEY_ESCAPE) {
             I_Error("Network game synchronization aborted.");
@@ -842,8 +841,8 @@ pub fn TryRunTics() void {
                 for (0..MAXPLAYERS) |j| {
                     const cmd = &netcmds[j][@intCast(buf)];
                     cmd.chatchar = 0;
-                    if (cmd.buttons & c.BT_SPECIAL != 0) {
-                        cmd.buttons = 0;
+                    if (cmd.buttons.special.special) {
+                        cmd.buttons.raw = 0;
                     }
                 }
             }

@@ -1,5 +1,3 @@
-const c = @import("c");
-
 const m_angle = @import("m_angle.zig");
 const ANGLETOFINESHIFT = m_angle.ANGLETOFINESHIFT;
 const mapdefs = @import("mapdefs.zig");

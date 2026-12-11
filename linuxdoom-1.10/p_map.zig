@@ -1,5 +1,3 @@
-const c = @import("c");
-
 const d_main = @import("d_main.zig");
 const d_player = @import("d_player.zig");
 const Player = d_player.Player;
@@ -43,6 +41,8 @@ const MF_SPECIAL = p_mobj.MF_SPECIAL;
 const MF_TELEPORT = p_mobj.MF_TELEPORT;
 const MObj = p_mobj.MObj;
 const p_setup = @import("p_setup.zig");
+const MAPBLOCKSHIFT = p_setup.MAPBLOCKSHIFT;
+const MAXRADIUS = p_setup.MAXRADIUS;
 const p_sight = @import("p_sight.zig");
 const p_spec = @import("p_spec.zig");
 const p_switch = @import("p_switch.zig");
@@ -51,6 +51,9 @@ const r_main = @import("r_main.zig");
 const r_sky = @import("r_sky.zig");
 const s_sound = @import("s_sound.zig");
 const S_StartSound = s_sound.S_StartSound;
+
+pub const MELEERANGE = 64 * FRACUNIT;
+pub const MISSILERANGE = 32 * 64 * FRACUNIT;
 
 var tmbbox: BBox = undefined;
 var tmthing: *MObj = undefined;
@@ -131,10 +134,10 @@ pub fn P_TeleportMove(thing: *MObj, x: fixed_t, y: fixed_t) bool {
     numspechit = 0;
 
     // stomp on any things contacted
-    const xl = (tmbbox.left -% p_setup.bmaporgx -% c.MAXRADIUS) >> c.MAPBLOCKSHIFT;
-    const xh = (tmbbox.right -% p_setup.bmaporgx +% c.MAXRADIUS) >> c.MAPBLOCKSHIFT;
-    const yl = (tmbbox.bottom -% p_setup.bmaporgy -% c.MAXRADIUS) >> c.MAPBLOCKSHIFT;
-    const yh = (tmbbox.top -% p_setup.bmaporgy +% c.MAXRADIUS) >> c.MAPBLOCKSHIFT;
+    const xl = (tmbbox.left -% p_setup.bmaporgx -% MAXRADIUS) >> MAPBLOCKSHIFT;
+    const xh = (tmbbox.right -% p_setup.bmaporgx +% MAXRADIUS) >> MAPBLOCKSHIFT;
+    const yl = (tmbbox.bottom -% p_setup.bmaporgy -% MAXRADIUS) >> MAPBLOCKSHIFT;
+    const yh = (tmbbox.top -% p_setup.bmaporgy +% MAXRADIUS) >> MAPBLOCKSHIFT;
 
     var bx = xl;
     while (bx <= xh) : (bx += 1) {
@@ -353,10 +356,10 @@ pub fn P_CheckPosition(thing: *MObj, x: fixed_t, y: fixed_t) bool {
     // block range that is out of bounds or empty, so nothing is checked. The
     // other blockmap index calculations wrap for the same reason.
     {
-        const xl = (tmbbox.left -% p_setup.bmaporgx -% c.MAXRADIUS) >> c.MAPBLOCKSHIFT;
-        const xh = (tmbbox.right -% p_setup.bmaporgx +% c.MAXRADIUS) >> c.MAPBLOCKSHIFT;
-        const yl = (tmbbox.bottom -% p_setup.bmaporgy -% c.MAXRADIUS) >> c.MAPBLOCKSHIFT;
-        const yh = (tmbbox.top -% p_setup.bmaporgy +% c.MAXRADIUS) >> c.MAPBLOCKSHIFT;
+        const xl = (tmbbox.left -% p_setup.bmaporgx -% MAXRADIUS) >> MAPBLOCKSHIFT;
+        const xh = (tmbbox.right -% p_setup.bmaporgx +% MAXRADIUS) >> MAPBLOCKSHIFT;
+        const yl = (tmbbox.bottom -% p_setup.bmaporgy -% MAXRADIUS) >> MAPBLOCKSHIFT;
+        const yh = (tmbbox.top -% p_setup.bmaporgy +% MAXRADIUS) >> MAPBLOCKSHIFT;
 
         var bx = xl;
         while (bx <= xh) : (bx += 1) {
@@ -371,10 +374,10 @@ pub fn P_CheckPosition(thing: *MObj, x: fixed_t, y: fixed_t) bool {
 
     // check lines
     {
-        const xl = (tmbbox.left -% p_setup.bmaporgx) >> c.MAPBLOCKSHIFT;
-        const xh = (tmbbox.right -% p_setup.bmaporgx) >> c.MAPBLOCKSHIFT;
-        const yl = (tmbbox.bottom -% p_setup.bmaporgy) >> c.MAPBLOCKSHIFT;
-        const yh = (tmbbox.top -% p_setup.bmaporgy) >> c.MAPBLOCKSHIFT;
+        const xl = (tmbbox.left -% p_setup.bmaporgx) >> MAPBLOCKSHIFT;
+        const xh = (tmbbox.right -% p_setup.bmaporgx) >> MAPBLOCKSHIFT;
+        const yl = (tmbbox.bottom -% p_setup.bmaporgy) >> MAPBLOCKSHIFT;
+        const yh = (tmbbox.top -% p_setup.bmaporgy) >> MAPBLOCKSHIFT;
 
         var bx = xl;
         while (bx <= xh) : (bx += 1) {
@@ -596,9 +599,9 @@ pub fn P_SlideMove(mo: *MObj) void {
 
         bestslidefrac = FRACUNIT + 1;
 
-        _ = p_maputil.P_PathTraverse(leadx, leady, leadx +% mo.momx, leady +% mo.momy, c.PT_ADDLINES, PTR_SlideTraverse);
-        _ = p_maputil.P_PathTraverse(trailx, leady, trailx +% mo.momx, leady +% mo.momy, c.PT_ADDLINES, PTR_SlideTraverse);
-        _ = p_maputil.P_PathTraverse(leadx, traily, leadx +% mo.momx, traily +% mo.momy, c.PT_ADDLINES, PTR_SlideTraverse);
+        _ = p_maputil.P_PathTraverse(leadx, leady, leadx +% mo.momx, leady +% mo.momy, .{ .add_lines = true }, PTR_SlideTraverse);
+        _ = p_maputil.P_PathTraverse(trailx, leady, trailx +% mo.momx, leady +% mo.momy, .{ .add_lines = true }, PTR_SlideTraverse);
+        _ = p_maputil.P_PathTraverse(leadx, traily, leadx +% mo.momx, traily +% mo.momy, .{ .add_lines = true }, PTR_SlideTraverse);
 
         // move up to the wall
         if (bestslidefrac == FRACUNIT + 1) {
@@ -866,7 +869,7 @@ pub fn P_AimLineAttack(th: *MObj, _angle: angle_t, distance: fixed_t) fixed_t {
     attackrange = distance;
     linetarget = null;
 
-    _ = p_maputil.P_PathTraverse(th.x, th.y, x2, y2, c.PT_ADDLINES | c.PT_ADDTHINGS, PTR_AimTraverse);
+    _ = p_maputil.P_PathTraverse(th.x, th.y, x2, y2, .{ .add_lines = true, .add_things = true }, PTR_AimTraverse);
 
     if (linetarget != null) {
         return aimslope;
@@ -888,7 +891,7 @@ pub fn P_LineAttack(th: *MObj, _angle: angle_t, distance: fixed_t, slope: fixed_
     attackrange = distance;
     aimslope = slope;
 
-    _ = p_maputil.P_PathTraverse(th.x, th.y, x2, y2, c.PT_ADDLINES | c.PT_ADDTHINGS, PTR_ShootTraverse);
+    _ = p_maputil.P_PathTraverse(th.x, th.y, x2, y2, .{ .add_lines = true, .add_things = true }, PTR_ShootTraverse);
 }
 
 var usething: *MObj = undefined;
@@ -920,6 +923,8 @@ fn PTR_UseTraverse(in: *Intercept) bool {
     return false;
 }
 
+const USERANGE = 64 * FRACUNIT;
+
 /// Looks for special lines in front of the player to activate.
 pub fn P_UseLines(player: *Player) void {
     usething = player.mo.?;
@@ -928,10 +933,10 @@ pub fn P_UseLines(player: *Player) void {
 
     const x1 = player.mo.?.x;
     const y1 = player.mo.?.y;
-    const x2 = x1 +% (c.USERANGE >> FRACBITS) *% m_angle.finecosine[angle];
-    const y2 = y1 +% (c.USERANGE >> FRACBITS) *% m_angle.finesine[angle];
+    const x2 = x1 +% (USERANGE >> FRACBITS) *% m_angle.finecosine[angle];
+    const y2 = y1 +% (USERANGE >> FRACBITS) *% m_angle.finesine[angle];
 
-    _ = p_maputil.P_PathTraverse(x1, y1, x2, y2, c.PT_ADDLINES, PTR_UseTraverse);
+    _ = p_maputil.P_PathTraverse(x1, y1, x2, y2, .{ .add_lines = true }, PTR_UseTraverse);
 }
 
 var bombsource: ?*MObj = undefined;
@@ -972,11 +977,11 @@ pub fn P_RadiusAttack(spot: *MObj, source: ?*MObj, damage: c_int) void {
     // search loses its MAXRADIUS margin, so a large thing whose center sits
     // in a block just outside the blast radius is never checked, even when
     // its edge is in range. Zig's << drops the high bits like vanilla's did.
-    const dist = (damage + c.MAXRADIUS) << FRACBITS;
-    const yh = (spot.y +% dist -% p_setup.bmaporgy) >> c.MAPBLOCKSHIFT;
-    const yl = (spot.y -% dist -% p_setup.bmaporgy) >> c.MAPBLOCKSHIFT;
-    const xh = (spot.x +% dist -% p_setup.bmaporgx) >> c.MAPBLOCKSHIFT;
-    const xl = (spot.x -% dist -% p_setup.bmaporgx) >> c.MAPBLOCKSHIFT;
+    const dist = (damage + MAXRADIUS) << FRACBITS;
+    const yh = (spot.y +% dist -% p_setup.bmaporgy) >> MAPBLOCKSHIFT;
+    const yl = (spot.y -% dist -% p_setup.bmaporgy) >> MAPBLOCKSHIFT;
+    const xh = (spot.x +% dist -% p_setup.bmaporgx) >> MAPBLOCKSHIFT;
+    const xl = (spot.x -% dist -% p_setup.bmaporgx) >> MAPBLOCKSHIFT;
 
     bombspot = spot;
     bombsource = source;

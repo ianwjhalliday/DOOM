@@ -1,5 +1,3 @@
-pub const c = @import("c");
-
 const std = @import("std");
 
 const d_main = @import("d_main.zig");
@@ -28,6 +26,7 @@ const m_fixed = @import("m_fixed.zig");
 const fixed_t = m_fixed.fixed_t;
 const FixedDiv = m_fixed.FixedDiv;
 const FRACBITS = m_fixed.FRACBITS;
+const FRACUNIT = m_fixed.FRACUNIT;
 const I_Error = i_system.I_Error;
 const m_swap = @import("m_swap.zig");
 const SHORT = m_swap.SHORT;
@@ -52,6 +51,21 @@ const W_Reload = w_wad.W_Reload;
 const z_zone = @import("z_zone.zig");
 
 
+// mapblocks are used to check movement
+// against lines and things
+pub const MAPBLOCKUNITS = 128;
+pub const MAPBLOCKSIZE = MAPBLOCKUNITS * FRACUNIT;
+pub const MAPBLOCKSHIFT = FRACBITS + 7;
+pub const MAPBTOFRAC = MAPBLOCKSHIFT - FRACBITS;
+// MAXRADIUS is for precalculated sector block boxes. The spider demon is
+// larger, but we do not have any moving sectors nearby.
+// BUG: Every blockmap search for things pads by MAXRADIUS too: collision
+// (P_CheckPosition, P_TeleportMove), the Arch-vile's corpse search and
+// P_RadiusAttack. Things are linked into the block holding their center,
+// and several monsters are wider than 32 (Spider Mastermind 128,
+// Arachnotron 64, Mancubus 48, Cyberdemon 40), so a search near a block
+// edge can miss them.
+pub const MAXRADIUS = 32 * FRACUNIT;
 
 //
 // MAP related Lookup tables.
@@ -464,10 +478,10 @@ fn P_GroupLines() void {
         // when the blockmap origin is positive. No IWAD map does that, but a
         // PWAD could. Vanilla wraps to a large value that @min clamps to the
         // map edge. bottom and left are always set by the first point.
-        const blocktop = (bbox.top -% bmaporgy +% c.MAXRADIUS) >> c.MAPBLOCKSHIFT;
-        const blockbottom = (bbox.bottom -% bmaporgy -% c.MAXRADIUS) >> c.MAPBLOCKSHIFT;
-        const blockleft = (bbox.left -% bmaporgx -% c.MAXRADIUS) >> c.MAPBLOCKSHIFT;
-        const blockright = (bbox.right -% bmaporgx +% c.MAXRADIUS) >> c.MAPBLOCKSHIFT;
+        const blocktop = (bbox.top -% bmaporgy +% MAXRADIUS) >> MAPBLOCKSHIFT;
+        const blockbottom = (bbox.bottom -% bmaporgy -% MAXRADIUS) >> MAPBLOCKSHIFT;
+        const blockleft = (bbox.left -% bmaporgx -% MAXRADIUS) >> MAPBLOCKSHIFT;
+        const blockright = (bbox.right -% bmaporgx +% MAXRADIUS) >> MAPBLOCKSHIFT;
         sector.blockbox = (BBox{
             .top = @min(blocktop, bmapheight - 1),
             .bottom = @max(blockbottom, 0),

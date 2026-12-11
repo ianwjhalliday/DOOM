@@ -1,5 +1,3 @@
-const c = @import("c");
-
 const doomdef = @import("doomdef.zig");
 const PowerType = doomdef.PowerType;
 const WeaponType = doomdef.WeaponType;
@@ -45,6 +43,8 @@ const r_main = @import("r_main.zig");
 // Index of the special effects (INVUL inverse) map.
 const INVERSECOLORMAP = 32;
 
+pub const VIEWHEIGHT = 41 * FRACUNIT;
+
 // 16 pixels of bob
 const MAXBOB = 0x100000;
 
@@ -79,7 +79,7 @@ fn P_CalcHeight(player: *Player) void {
 
     if (player.cheats & CF_NOMOMENTUM != 0 or !onground) {
         // BUG: This block is suspicious, setting viewz three different ways
-        player.viewz = player.mo.?.z +% c.VIEWHEIGHT;
+        player.viewz = player.mo.?.z +% VIEWHEIGHT;
         player.viewz = @min(player.viewz, player.mo.?.ceilingz -% 4*FRACUNIT);
         player.viewz = player.mo.?.z +% player.viewheight;
         return;
@@ -93,13 +93,13 @@ fn P_CalcHeight(player: *Player) void {
     if (player.playerstate == .Live) {
         player.viewheight +%= player.deltaviewheight;
 
-        if (player.viewheight > c.VIEWHEIGHT) {
-            player.viewheight = c.VIEWHEIGHT;
+        if (player.viewheight > VIEWHEIGHT) {
+            player.viewheight = VIEWHEIGHT;
             player.deltaviewheight = 0;
         }
 
-        if (player.viewheight < c.VIEWHEIGHT/2) {
-            player.viewheight = c.VIEWHEIGHT/2;
+        if (player.viewheight < VIEWHEIGHT/2) {
+            player.viewheight = VIEWHEIGHT/2;
             if (player.deltaviewheight <= 0) {
                 player.deltaviewheight = 1;
             }
@@ -186,7 +186,7 @@ fn P_DeathThink(player: *Player) void {
         player.damagecount -= 1;
     }
 
-    if (player.cmd.buttons & c.BT_USE != 0) {
+    if (player.cmd.buttons.normal.use) {
         player.playerstate = .Reborn;
     }
 }
@@ -235,15 +235,15 @@ pub fn P_PlayerThink(player: *Player) void {
     // Check for weapon change.
 
     // A special event has no other buttons.
-    if (cmd.buttons & c.BT_SPECIAL != 0) {
-        cmd.buttons = 0;
+    if (cmd.buttons.special.special) {
+        cmd.buttons.raw = 0;
     }
 
-    if (cmd.buttons & c.BT_CHANGE != 0) {
+    if (cmd.buttons.normal.change) {
         // The actual changing of the weapon is done
         //  when the weapon psprite can do it
         //  (read: not in the middle of an attack).
-        var newweapon: WeaponType = @fromBackingInt(@intCast((cmd.buttons & c.BT_WEAPONMASK) >> c.BT_WEAPONSHIFT));
+        var newweapon: WeaponType = @fromBackingInt(cmd.buttons.normal.weapon);
 
         if (newweapon == .Fist
             and player.owns(.Chainsaw)
@@ -269,7 +269,7 @@ pub fn P_PlayerThink(player: *Player) void {
     }
 
     // check for use
-    if (cmd.buttons & c.BT_USE != 0) {
+    if (cmd.buttons.normal.use) {
         if (!player.usedown) {
             p_map.P_UseLines(player);
             player.usedown = true;

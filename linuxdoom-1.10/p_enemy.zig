@@ -1,4 +1,3 @@
-const c = @import("c");
 const std = @import("std");
 
 const d_info = @import("d_info.zig");
@@ -32,6 +31,8 @@ const p_doors = @import("p_doors.zig");
 const p_floor = @import("p_floor.zig");
 const p_inter = @import("p_inter.zig");
 const p_map = @import("p_map.zig");
+const MELEERANGE = p_map.MELEERANGE;
+const MISSILERANGE = p_map.MISSILERANGE;
 const p_maputil = @import("p_maputil.zig");
 const p_mobj = @import("p_mobj.zig");
 const FLOATSPEED = p_mobj.FLOATSPEED;
@@ -50,6 +51,8 @@ const MObj = p_mobj.MObj;
 const p_pspr = @import("p_pspr.zig");
 const PspDef = p_pspr.PspDef;
 const p_setup = @import("p_setup.zig");
+const MAPBLOCKSHIFT = p_setup.MAPBLOCKSHIFT;
+const MAXRADIUS = p_setup.MAXRADIUS;
 const p_sight = @import("p_sight.zig");
 const p_switch = @import("p_switch.zig");
 const p_tick = @import("p_tick.zig");
@@ -133,7 +136,7 @@ fn P_CheckMeleeRange(actor: *MObj) bool {
     const pl = actor.target.?;
     const dist = p_maputil.P_AproxDistance(pl.x -% actor.x, pl.y -% actor.y);
 
-    if (dist >= c.MELEERANGE - 20 * FRACUNIT +% pl.info.radius) {
+    if (dist >= MELEERANGE - 20 * FRACUNIT +% pl.info.radius) {
         return false;
     }
 
@@ -385,7 +388,7 @@ fn P_LookForPlayers(actor: *MObj, allaround: bool) bool {
             if (an > ANG90 and an < ANG270) {
                 const dist = p_maputil.P_AproxDistance(player.mo.?.x -% actor.x, player.mo.?.y -% actor.y);
                 // if real close, react anyway
-                if (dist > c.MELEERANGE) {
+                if (dist > MELEERANGE) {
                     continue; // behind back
                 }
             }
@@ -568,13 +571,13 @@ pub fn A_PosAttack(actor: *MObj) void {
 
     A_FaceTarget(actor);
     var angle = actor.angle;
-    const slope = p_map.P_AimLineAttack(actor, angle, c.MISSILERANGE);
+    const slope = p_map.P_AimLineAttack(actor, angle, MISSILERANGE);
 
     s_sound.S_StartSound(.ofMObj(actor), .pistol);
     const spread = (P_Random() - P_Random()) << 20;
     angle +%= @bitCast(spread);
     const damage = (@mod(P_Random(), 5) + 1) * 3;
-    p_map.P_LineAttack(actor, angle, c.MISSILERANGE, slope, damage);
+    p_map.P_LineAttack(actor, angle, MISSILERANGE, slope, damage);
 }
 
 pub fn A_SPosAttack(actor: *MObj) void {
@@ -585,13 +588,13 @@ pub fn A_SPosAttack(actor: *MObj) void {
     s_sound.S_StartSound(.ofMObj(actor), .shotgn);
     A_FaceTarget(actor);
     const bangle = actor.angle;
-    const slope = p_map.P_AimLineAttack(actor, bangle, c.MISSILERANGE);
+    const slope = p_map.P_AimLineAttack(actor, bangle, MISSILERANGE);
 
     for (0..3) |_| {
         const spread = (P_Random() - P_Random()) << 20;
         const angle = bangle +% @as(angle_t, @bitCast(spread));
         const damage = (@mod(P_Random(), 5) + 1) * 3;
-        p_map.P_LineAttack(actor, angle, c.MISSILERANGE, slope, damage);
+        p_map.P_LineAttack(actor, angle, MISSILERANGE, slope, damage);
     }
 }
 
@@ -603,12 +606,12 @@ pub fn A_CPosAttack(actor: *MObj) void {
     s_sound.S_StartSound(.ofMObj(actor), .shotgn);
     A_FaceTarget(actor);
     const bangle = actor.angle;
-    const slope = p_map.P_AimLineAttack(actor, bangle, c.MISSILERANGE);
+    const slope = p_map.P_AimLineAttack(actor, bangle, MISSILERANGE);
 
     const spread = (P_Random() - P_Random()) << 20;
     const angle = bangle +% @as(angle_t, @bitCast(spread));
     const damage = (@mod(P_Random(), 5) + 1) * 3;
-    p_map.P_LineAttack(actor, angle, c.MISSILERANGE, slope, damage);
+    p_map.P_LineAttack(actor, angle, MISSILERANGE, slope, damage);
 }
 
 pub fn A_CPosRefire(actor: *MObj) void {
@@ -853,10 +856,10 @@ pub fn A_VileChase(actor: *MObj) void {
         viletryx = actor.x +% actor.info.speed *% xspeed[@intCast(@backingInt(actor.movedir))];
         viletryy = actor.y +% actor.info.speed *% yspeed[@intCast(@backingInt(actor.movedir))];
 
-        const xl = (viletryx -% p_setup.bmaporgx -% c.MAXRADIUS * 2) >> c.MAPBLOCKSHIFT;
-        const xh = (viletryx -% p_setup.bmaporgx +% c.MAXRADIUS * 2) >> c.MAPBLOCKSHIFT;
-        const yl = (viletryy -% p_setup.bmaporgy -% c.MAXRADIUS * 2) >> c.MAPBLOCKSHIFT;
-        const yh = (viletryy -% p_setup.bmaporgy +% c.MAXRADIUS * 2) >> c.MAPBLOCKSHIFT;
+        const xl = (viletryx -% p_setup.bmaporgx -% MAXRADIUS * 2) >> MAPBLOCKSHIFT;
+        const xh = (viletryx -% p_setup.bmaporgx +% MAXRADIUS * 2) >> MAPBLOCKSHIFT;
+        const yl = (viletryy -% p_setup.bmaporgy -% MAXRADIUS * 2) >> MAPBLOCKSHIFT;
+        const yh = (viletryy -% p_setup.bmaporgy +% MAXRADIUS * 2) >> MAPBLOCKSHIFT;
 
         vileobj = actor;
         var bx = xl;

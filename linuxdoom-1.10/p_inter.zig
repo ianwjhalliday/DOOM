@@ -1,5 +1,3 @@
-const c = @import("c");
-
 const am_map = @import("am_map.zig");
 const AM_Stop = am_map.AM_Stop;
 const doomdef = @import("doomdef.zig");
@@ -54,7 +52,11 @@ const Sfx = sounds.Sfx;
 const s_sound = @import("s_sound.zig");
 const S_StartSound = s_sound.S_StartSound;
 
+// follow a player exclusively for 3 seconds
+const BASETHRESHOLD = 100;
+
 const BONUSADD = 6;
+pub const MAXHEALTH = 100;
 
 
 // a weapon is found with two clip loads,
@@ -208,13 +210,13 @@ fn P_GiveWeapon(player: *Player, weapon: WeaponType, dropped: bool) bool {
 // Returns false if the body isn't needed at all
 //
 fn P_GiveBody(player: *Player, num: c_int) bool {
-    if (player.health >= c.MAXHEALTH) {
+    if (player.health >= MAXHEALTH) {
         return false;
     }
 
     player.health += num;
-    if (player.health > c.MAXHEALTH) {
-        player.health = c.MAXHEALTH;
+    if (player.health > MAXHEALTH) {
+        player.health = MAXHEALTH;
     }
     player.mo.?.health = player.health;
 
@@ -866,7 +868,7 @@ pub fn P_DamageMobj(target: *MObj, inflictor: ?*MObj, source: ?*MObj, _damage: c
         // if not intent on another player,
         // chase after this one
         target.target = source;
-        target.threshold = c.BASETHRESHOLD;
+        target.threshold = BASETHRESHOLD;
         if (target.state == target.info.spawnstate.state()
             and target.info.seestate != .NULL) {
             _ = P_SetMobjState(target, target.info.seestate);

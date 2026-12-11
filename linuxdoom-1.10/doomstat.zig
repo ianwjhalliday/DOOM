@@ -1,5 +1,3 @@
-const c = @import("c");
-
 const doomdef = @import("doomdef.zig");
 const GameMode = doomdef.GameMode;
 const Language = doomdef.Language;

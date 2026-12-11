@@ -1,5 +1,3 @@
-pub const c = @import("c");
-
 const std = @import("std");
 
 const doomdata = @import("doomdata.zig");
@@ -36,6 +34,7 @@ const m_random = @import("m_random.zig");
 const P_Random = m_random.P_Random;
 const mapdefs = @import("mapdefs.zig");
 const p_map = @import("p_map.zig");
+const MELEERANGE = p_map.MELEERANGE;
 const p_maputil = @import("p_maputil.zig");
 const P_SetThingPosition = p_maputil.P_SetThingPosition;
 const P_UnsetThingPosition = p_maputil.P_UnsetThingPosition;
@@ -45,6 +44,8 @@ const p_tick = @import("p_tick.zig");
 const P_AddThinker = p_tick.P_AddThinker;
 const P_RemoveThinker = p_tick.P_RemoveThinker;
 const Thinker = p_tick.Thinker;
+const p_user = @import("p_user.zig");
+const VIEWHEIGHT = p_user.VIEWHEIGHT;
 const r_main = @import("r_main.zig");
 const r_sky = @import("r_sky.zig");
 const s_sound = @import("s_sound.zig");
@@ -506,7 +507,7 @@ fn P_ZMovement(mo: *MObj) void {
     if (mo.player != null and mo.z < mo.floorz) {
         mo.player.?.viewheight -%= mo.floorz -% mo.z;
 
-        mo.player.?.deltaviewheight = (c.VIEWHEIGHT -% mo.player.?.viewheight) >> 3;
+        mo.player.?.deltaviewheight = (VIEWHEIGHT -% mo.player.?.viewheight) >> 3;
     }
 
     // adjust height
@@ -890,7 +891,7 @@ pub fn P_SpawnPlayer(mthing: *MapThing) void {
     p.bonuscount = 0;
     p.extralight = 0;
     p.fixedcolormap = 0;
-    p.viewheight = c.VIEWHEIGHT;
+    p.viewheight = VIEWHEIGHT;
 
     // setup gun psprite
     p_pspr.P_SetupPsprites(p);
@@ -1020,7 +1021,7 @@ pub fn P_SpawnPuff(x: fixed_t, y: fixed_t, z: fixed_t) void {
     }
 
     // don't make punches spark on the wall
-    if (p_map.attackrange == c.MELEERANGE) {
+    if (p_map.attackrange == MELEERANGE) {
         _ = P_SetMobjState(th, .PUFF3);
     }
 }
