@@ -561,12 +561,12 @@ pub fn ST_Responder(ev: *const Event) bool {
       if (doomstat.gamemode == .Commercial)
       {
         epsd = 1;
-        map = @as(c_int, buf[0] - '0')*10 + buf[1] - '0';
+        map = (@as(c_int, buf[0]) - '0') * 10 + @as(c_int, buf[1]) - '0';
       }
       else
       {
-        epsd = buf[0] - '0';
-        map = buf[1] - '0';
+        epsd = @as(c_int, buf[0]) - '0';
+        map = @as(c_int, buf[1]) - '0';
       }
 
       // Catch invalid maps.
