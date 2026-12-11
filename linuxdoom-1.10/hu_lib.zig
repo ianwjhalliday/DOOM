@@ -12,9 +12,6 @@ const v_video = @import("v_video.zig");
 const V_DrawPatch = v_video.V_DrawPatch;
 
 
-// background and foreground screen numbers
-// different from other modules.
-const BG = 1;
 const FG = 0;
 
 const HU_MAXLINES = 4;
@@ -142,14 +139,14 @@ pub fn HUlib_eraseTextLine(l: *HudTextLine) void {
 
     if (!am_map.automapactive and r_draw.viewwindowx != 0 and l.needsupdate != 0) {
         const lh = SHORT(l.f[0].height) + 1;
+        const wx: usize = @intCast(r_draw.viewwindowx);
+        const ww: usize = @intCast(r_draw.viewwidth);
         for (@intCast(l.y)..@intCast(l.y + lh)) |y| {
-            const yoffset = y * SCREENWIDTH;
             if (y < r_draw.viewwindowy or y >= r_draw.viewwindowy + r_draw.viewheight) {
-                r_draw.R_VideoErase(yoffset, SCREENWIDTH);   // erase entire line
+                r_draw.R_VideoErase(0, y, SCREENWIDTH, 1); // erase entire line
             } else {
-                r_draw.R_VideoErase(yoffset, @intCast(r_draw.viewwindowx)); // erase left border
-                r_draw.R_VideoErase(yoffset + @as(usize, @intCast(r_draw.viewwindowx + r_draw.viewwidth)), @intCast(r_draw.viewwindowx));
-                // erase right border
+                r_draw.R_VideoErase(0, y, wx, 1); // erase left border
+                r_draw.R_VideoErase(wx + ww, y, wx, 1); // erase right border
             }
         }
     }

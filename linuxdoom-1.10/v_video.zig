@@ -1,25 +1,22 @@
-const std = @import("std");
-
 const doomdef = @import("doomdef.zig");
 const SCREENHEIGHT = doomdef.SCREENHEIGHT;
 const SCREENWIDTH = doomdef.SCREENWIDTH;
-const i_system = @import("i_system.zig");
-const m_fixed = @import("m_fixed.zig");
-const fixed_t = m_fixed.fixed_t;
 const m_swap = @import("m_swap.zig");
-const LONG = m_swap.LONG;
 const SHORT = m_swap.SHORT;
-const I_AllocLow = i_system.I_AllocLow;
 const r_patch = @import("r_patch.zig");
 const Patch = r_patch.Patch;
 
-// Each screen is [SCREENWIDTH*SCREENHEIGHT]; 
-pub var screens: [5][*]u8 = undefined;
+pub const Screen = [SCREENHEIGHT][SCREENWIDTH]u8;
+
+// Aligned for f_wipe's 16-bit view. Each screen is 64000 bytes, so every
+// one starts aligned.
+pub var screens: [5]Screen align(2) = undefined;
 
 pub var usegamma: c_int = undefined;
 
 // Now where did these came from?
 pub const gammatable = [5][256]u8{
+    // zig fmt: off
     .{1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,
      17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,
      33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,
@@ -100,6 +97,7 @@ pub const gammatable = [5][256]u8{
      234,234,235,235,236,236,237,237,238,239,239,240,240,241,241,242,242,
      243,243,244,244,245,245,246,246,247,247,248,248,249,249,250,250,251,
      251,252,252,253,254,254,255,255}
+    // zig fmt: on
 };
 
 //
@@ -128,98 +126,85 @@ pub fn V_CopyRectSigned(
 }
 
 pub fn V_CopyRect(
-    srcx: u32,
-    srcy: u32,
-    srcscrn: u32,
-    width: u32,
-    height: u32,
-    destx: u32,
-    desty: u32,
-    destscrn: u32,
+    srcx: usize,
+    srcy: usize,
+    srcscrn: usize,
+    width: usize,
+    height: usize,
+    destx: usize,
+    desty: usize,
+    destscrn: usize,
 ) void {
-    var src: [*]u8 = screens[srcscrn] + doomdef.SCREENWIDTH * srcy + srcx;
-    var dest: [*]u8 = screens[destscrn] + doomdef.SCREENWIDTH * desty + destx;
+    const src: *const Screen = &screens[srcscrn];
+    const dest = &screens[destscrn];
 
-    for (0..height) |_| {
-        @memcpy(dest[0..width], src);
-        src += doomdef.SCREENWIDTH;
-        dest += doomdef.SCREENWIDTH;
+    for (0..height) |y| {
+        @memcpy(dest[desty + y][destx..][0..width], src[srcy + y][srcx..][0..width]);
     }
 }
 
-//
-// V_DrawPatch
-// Masks a column based masked pic to the screen.
-//
-pub fn V_DrawPatchSigned(x: c_int, y: c_int, scrn: u32, patch: *Patch) void {
+/// Copy screen srcscrn to destscrn
+pub fn V_CopyScreen(destscrn: u32, srcscrn: u32) void {
+    screens[destscrn] = screens[srcscrn];
+}
+
+fn V_DrawPatchBase(_x: u32, _y: u32, scrn: u32, patch: *Patch, comptime flipped: bool) void {
+    const top: u32 = @intCast(@as(i64, _y) - SHORT(patch.topoffset));
+    const left: u32 = @intCast(@as(i64, _x) - SHORT(patch.leftoffset));
+    const w: u32 = @intCast(SHORT(patch.width));
+    const screen = &screens[scrn];
+
+    for (0..w) |col| {
+        const x = left + col;
+        const c = if (flipped) w - 1 - col else col;
+
+        var posts = patch.column(c).posts();
+        while (posts.next()) |post| {
+            for (post.pixels, top + post.topdelta..) |px, y| {
+                screen[y][x] = px;
+            }
+        }
+    }
+}
+
+/// Masks a column based masked pic to the screen.
+pub fn V_DrawPatch(x: u32, y: u32, scrn: u32, patch: *Patch) void {
+    V_DrawPatchBase(x, y, scrn, patch, false);
+}
+
+/// Variant of V_DrawPatch taking signed int position to support callers that
+/// still pass in signed ints. Ideally this function is eliminated by adjusting
+/// and simplifying the call sites.
+pub fn V_DrawPatchSigned(x: i32, y: i32, scrn: u32, patch: *Patch) void {
     V_DrawPatch(@intCast(x), @intCast(y), scrn, patch);
 }
 
-pub fn V_DrawPatch(_x: u32, _y: u32, scrn: u32, patch: *Patch) void {
-    const top: u32 = @intCast(@as(i64, _y) - SHORT(patch.topoffset));
-    const left: u32 = @intCast(@as(i64, _x) - SHORT(patch.leftoffset));
-    const w: u32 = @intCast(SHORT(patch.width));
-    const screen: *[SCREENHEIGHT][SCREENWIDTH]u8 = @ptrCast(screens[scrn]);
+/// Masks a column based masked pic to the screen.
+/// Flips horizontally, e.g. to mirror face.
+pub fn V_DrawPatchFlipped(x: u32, y: u32, scrn: u32, patch: *Patch) void {
+    V_DrawPatchBase(x, y, scrn, patch, true);
+}
 
-    for (0..w) |col| {
-        const x = left + col;
+/// Draw a single column of a patch at a given x column on the given screen
+pub fn V_DrawPatchCol(x: usize, scrn: usize, patch: *Patch, col: usize) void {
+    const screen = &screens[scrn];
 
-        var posts = patch.column(col).posts();
-        while (posts.next()) |post| {
-            for (post.pixels, top + post.topdelta..) |px, y| {
-                screen[y][x] = px;
-            }
+    var posts = patch.column(col).posts();
+    while (posts.next()) |post| {
+        for (post.pixels, post.topdelta..) |px, y| {
+            screen[y][x] = px;
         }
     }
 }
 
-//
-// V_DrawPatchFlipped 
-// Masks a column based masked pic to the screen.
-// Flips horizontally, e.g. to mirror face.
-//
-pub fn V_DrawPatchFlipped(_x: u32, _y: u32, scrn: u32, patch: *Patch) void {
-    const top: u32 = @intCast(@as(i64, _y) - SHORT(patch.topoffset));
-    const left: u32 = @intCast(@as(i64, _x) - SHORT(patch.leftoffset));
-    const w: u32 = @intCast(SHORT(patch.width));
-    const screen: *[SCREENHEIGHT][SCREENWIDTH]u8 = @ptrCast(screens[scrn]);
-
-    for (0..w) |col| {
-        const x = left + col;
-
-        var posts = patch.column(w - 1 - col).posts();
-        while (posts.next()) |post| {
-            for (post.pixels, top + post.topdelta..) |px, y| {
-                screen[y][x] = px;
-            }
+/// Tile a flat across the specified screen for the specified number of rows.
+pub fn V_TileFlat(scrn: usize, flat: *const [64 * 64]u8, rows: usize) void {
+    for (screens[scrn][0..rows], 0..) |*row, y| {
+        const flat_row = flat[(y & 63) * 64 ..][0..64];
+        var x: usize = 0;
+        while (x < SCREENWIDTH) : (x += 64) {
+            const n = @min(64, SCREENWIDTH - x);
+            @memcpy(row[x..][0..n], flat_row[0..n]);
         }
-    }
-}
-
-//
-// V_DrawBlock
-// Draw a linear block of pixels into the view buffer.
-//
-pub fn V_DrawBlock(x: u32, y: u32, scrn: u32, width: u32, height: u32, _src: [*]u8) void {
-    var dest = screens[scrn] + y * doomdef.SCREENWIDTH + x;
-    var src = _src;
-
-    for (0..height) |_| {
-        @memcpy(dest[0..width], src);
-        src += width;
-        dest += doomdef.SCREENWIDTH;
-    }
-}
-
-
-//
-// V_Init
-//
-pub fn V_Init() void {
-    // stick these in low dos memory on PCs
-    const base: [*]u8 = I_AllocLow(doomdef.SCREENWIDTH * doomdef.SCREENHEIGHT * 4) orelse unreachable;
-
-    for (0..4) |i| {
-        screens[i] = base + i * doomdef.SCREENWIDTH * doomdef.SCREENHEIGHT;
     }
 }

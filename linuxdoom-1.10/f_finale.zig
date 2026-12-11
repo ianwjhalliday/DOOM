@@ -15,7 +15,6 @@ const d_strings = @import("d_strings.zig");
 const g_game = @import("g_game.zig");
 const hu_stuff = @import("hu_stuff.zig");
 const m_swap = @import("m_swap.zig");
-const LONG = m_swap.LONG;
 const SHORT = m_swap.SHORT;
 const p_pspr = @import("p_pspr.zig");
 const FF_FRAMEMASK = p_pspr.FF_FRAMEMASK;
@@ -36,7 +35,6 @@ const w_wad = @import("w_wad.zig");
 const W_CacheLumpName = w_wad.W_CacheLumpName;
 const W_CacheLumpNameFmt = w_wad.W_CacheLumpNameFmt;
 const W_CacheLumpNum = w_wad.W_CacheLumpNum;
-const Z_Tag = @import("z_zone.zig").Z_Tag;
 
 // Stage of animation:
 //  0 = text, 1 = art screen, 2 = character cast
@@ -190,22 +188,8 @@ pub fn F_Ticker() void {
 //
 fn F_TextWrite() void {
     // erase the entire screen to a tiled background
-    const src = W_CacheLumpName([*]const u8, finaleflat, .Cache);
-    var dest = v_video.screens[0];
-
-    for (0..SCREENHEIGHT) |y| {
-        for (0..@divTrunc(SCREENWIDTH, 64)) |x| {
-            _ = x;
-            @memcpy(dest[0..64], src + ((y & 63) << 6));
-            dest += 64;
-        }
-
-        if (SCREENWIDTH & 63 != 0) {
-            const w = SCREENWIDTH & 63;
-            @memcpy(dest[0..w], src + ((y & 63) << 6));
-            dest += w;
-        }
-    }
+    const src = W_CacheLumpName(*const [64 * 64]u8, finaleflat, .Cache);
+    v_video.V_TileFlat(0, src, SCREENHEIGHT);
 
     // draw some of the text onto the screen
     var cx: u32 = 10;
@@ -498,21 +482,6 @@ fn F_CastDrawer() void {
 
 
 //
-// F_DrawPatchCol
-//
-fn F_DrawPatchCol(x: usize, patch: *Patch, col: usize) void {
-    const screen: *[SCREENHEIGHT][SCREENWIDTH]u8 = @ptrCast(v_video.screens[0]);
-
-    var posts = patch.column(col).posts();
-    while (posts.next()) |post| {
-        for (post.pixels, post.topdelta..) |px, y| {
-            screen[y][x] = px;
-        }
-    }
-}
-
-
-//
 // F_BunnyScroll
 //
 fn F_BunnyScroll() void {
@@ -524,14 +493,10 @@ fn F_BunnyScroll() void {
     const p2 = W_CacheLumpName(*Patch, "PFUB1", .Level);
 
     const scrolled: usize = @intCast(std.math.clamp(320 - @divTrunc(finalecount - 230, 2), 0, 320));
+    const seam = SCREENWIDTH - scrolled;
 
-    for (0..SCREENWIDTH) |x| {
-        if (x + scrolled < 320) {
-            F_DrawPatchCol(x, p1, x + scrolled);
-        } else {
-            F_DrawPatchCol(x, p2, x + scrolled - 320);
-        }
-    }
+    for (0..seam) |x| v_video.V_DrawPatchCol(x, 0, p1, x + scrolled);
+    for (seam..SCREENWIDTH) |x| v_video.V_DrawPatchCol(x, 0, p2, x + scrolled - 320);
 
     if (finalecount < 1130) {
         return;

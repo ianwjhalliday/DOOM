@@ -1,4 +1,6 @@
 const doomdef = @import("doomdef.zig");
+const SCREENHEIGHT = doomdef.SCREENHEIGHT;
+const SCREENWIDTH = doomdef.SCREENWIDTH;
 const doomstat = @import("doomstat.zig");
 const m_fixed = @import("m_fixed.zig");
 const fixed_t = m_fixed.fixed_t;
@@ -10,7 +12,6 @@ const r_patch = @import("r_patch.zig");
 const Patch = r_patch.Patch;
 const v_video = @import("v_video.zig");
 const w_wad = @import("w_wad.zig");
-const z_zone = @import("z_zone.zig");
 
 const MAXWIDTH = 1120;
 const MAXHEIGHT = 832;
@@ -57,7 +58,7 @@ pub var ds_source: [*]u8 = undefined;
 
 // Spectre/Invisibility
 const FUZZTABLE = 50;
-const FUZZOFF = doomdef.SCREENWIDTH;
+const FUZZOFF = SCREENWIDTH;
 
 const fuzzoffset = [FUZZTABLE]c_int{
     FUZZOFF,  -FUZZOFF, FUZZOFF,  -FUZZOFF, FUZZOFF,
@@ -98,7 +99,7 @@ pub fn R_DrawColumn() void {
         const row: usize = @intCast((frac >> FRACBITS) & 127);
         dest[0] = dc_colormap[dc_source[row]];
 
-        dest += doomdef.SCREENWIDTH;
+        dest += SCREENWIDTH;
         frac +%= fracstep;
     }
 }
@@ -125,8 +126,8 @@ pub fn R_DrawColumnLow() void {
         dest[0] = color;
         dest2[0] = color;
 
-        dest += doomdef.SCREENWIDTH;
-        dest2 += doomdef.SCREENWIDTH;
+        dest += SCREENWIDTH;
+        dest2 += SCREENWIDTH;
         frac +%= fracstep;
     }
 }
@@ -150,7 +151,7 @@ pub fn R_DrawFuzzColumn() void {
         dest[0] = r_data.colormaps[6][neighbor[0]];
 
         fuzzpos = (fuzzpos + 1) % FUZZTABLE;
-        dest += doomdef.SCREENWIDTH;
+        dest += SCREENWIDTH;
     }
 }
 
@@ -173,7 +174,7 @@ pub fn R_DrawTranslatedColumn() void {
         const row = frac >> FRACBITS;
         const texel = if (row >= 0) dc_source[@intCast(row)] else (dc_source - @as(usize, @intCast(-row)))[0];
         dest[0] = dc_colormap[dc_translation[texel]];
-        dest += doomdef.SCREENWIDTH;
+        dest += SCREENWIDTH;
         frac +%= fracstep;
     }
 }
@@ -255,7 +256,7 @@ pub fn R_DrawSpanLow() void {
 /// the framebuffer address of a pixel to draw.
 pub fn R_InitBuffer(width: c_int, height: c_int) void {
     // Handle resize, e.g. smaller view windows with border and/or status bar.
-    viewwindowx = (doomdef.SCREENWIDTH - width) >> 1;
+    viewwindowx = (SCREENWIDTH - width) >> 1;
 
     // Column offset. For windows.
     for (columnofs[0..@intCast(width)], 0..) |*ofs, i| {
@@ -263,34 +264,22 @@ pub fn R_InitBuffer(width: c_int, height: c_int) void {
     }
 
     // Same with base row offset
-    viewwindowy = if (width == doomdef.SCREENWIDTH) 0 else (doomdef.SCREENHEIGHT - SBARHEIGHT - height) >> 1;
+    viewwindowy = if (width == SCREENWIDTH) 0 else (SCREENHEIGHT - SBARHEIGHT - height) >> 1;
 
     // Precalculate all row offsets.
     for (ylookup[0..@intCast(height)], 0..) |*row, i| {
-        row.* = v_video.screens[0] + (i + @as(usize, @intCast(viewwindowy))) * doomdef.SCREENWIDTH;
+        row.* = &v_video.screens[0][@as(usize, @intCast(viewwindowy)) + i];
     }
 }
 
 /// Fills the back screen with a pattern for variable screen sizes.
 /// Also draws a beveled edge.
 pub fn R_FillBackScreen() void {
-    if (scaledviewwidth == doomdef.SCREENWIDTH) return;
+    if (scaledviewwidth == SCREENWIDTH) return;
 
     const border_name = if (doomstat.gamemode == .Commercial) "GRNROCK" else "FLOOR7_2";
-    const flat = w_wad.W_CacheLumpName([*]const u8, border_name, .Cache);
-    const screen = v_video.screens[1][0 .. doomdef.SCREENWIDTH * (doomdef.SCREENHEIGHT - SBARHEIGHT)];
-
-    for (0..doomdef.SCREENHEIGHT - SBARHEIGHT) |y| {
-        // Each screen row repeats one row of the 64x64 flat across the width.
-        const flat_row = flat[(y & 63) * 64 ..][0..64];
-        const screen_row = screen[y * doomdef.SCREENWIDTH ..][0..doomdef.SCREENWIDTH];
-
-        var x: usize = 0;
-        while (x < screen_row.len) : (x += 64) {
-            const n = @min(64, screen_row.len - x);
-            @memcpy(screen_row[x..][0..n], flat_row[0..n]);
-        }
-    }
+    const flat = w_wad.W_CacheLumpName(*const [64 * 64]u8, border_name, .Cache);
+    v_video.V_TileFlat(1, flat, SCREENHEIGHT - SBARHEIGHT);
 
     // Draw beveled edge.
     const top = w_wad.W_CacheLumpName(*Patch, "brdr_t", .Cache);
@@ -323,33 +312,23 @@ pub fn R_FillBackScreen() void {
     v_video.V_DrawPatchSigned(viewwindowx + scaledviewwidth, viewwindowy + viewheight, 1, w_wad.W_CacheLumpName(*Patch, "brdr_br", .Cache));
 }
 
-/// Copies `count` bytes at `ofs` from the back screen (screens[1]) to the
-/// screen being drawn (screens[0]).
-pub fn R_VideoErase(ofs: usize, count: usize) void {
-    @memcpy(v_video.screens[0][ofs..][0..count], v_video.screens[1][ofs..][0..count]);
+/// Copies a rectangle from the back screen (screens[1]) to the screen being
+/// drawn (screens[0]).
+pub fn R_VideoErase(x: usize, y: usize, w: usize, h: usize) void {
+    v_video.V_CopyRect(x, y, 1, w, h, x, y, 0);
 }
 
 /// Restores the border around a reduced view from the back screen, which
 /// R_FillBackScreen draws, erasing anything drawn over it, e.g. the menu.
 pub fn R_DrawViewBorder() void {
-    if (scaledviewwidth == doomdef.SCREENWIDTH) return;
+    if (scaledviewwidth == SCREENWIDTH) return;
 
-    const top: usize = @intCast(@divTrunc(doomdef.SCREENHEIGHT - SBARHEIGHT - viewheight, 2));
-    var side: usize = @intCast(@divTrunc(doomdef.SCREENWIDTH - scaledviewwidth, 2));
+    const top: usize = @intCast(@divTrunc(SCREENHEIGHT - SBARHEIGHT - viewheight, 2));
+    const side: usize = @intCast(@divTrunc(SCREENWIDTH - scaledviewwidth, 2));
+    const vh: usize = @intCast(viewheight);
 
-    // copy top and one line of left side.
-    R_VideoErase(0, top * doomdef.SCREENWIDTH + side);
-
-    // copy one line of right side and bottom
-    var ofs = (@as(usize, @intCast(viewheight)) + top) * doomdef.SCREENWIDTH - side;
-    R_VideoErase(ofs, top * doomdef.SCREENWIDTH + side);
-
-    // copy sides using wraparound.
-    ofs = top * doomdef.SCREENWIDTH + doomdef.SCREENWIDTH - side;
-    side *= 2;
-
-    for (1..@intCast(viewheight)) |_| {
-        R_VideoErase(ofs, side);
-        ofs += doomdef.SCREENWIDTH;
-    }
+    R_VideoErase(0, 0, SCREENWIDTH, top);                  // top
+    R_VideoErase(0, top + vh, SCREENWIDTH, top);           // bottom
+    R_VideoErase(0, top, side, vh);                        // left
+    R_VideoErase(SCREENWIDTH - side, top, side, vh);       // right
 }

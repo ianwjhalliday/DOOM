@@ -1,78 +1,50 @@
-const zone = @import("z_zone.zig");
+const doomdef = @import("doomdef.zig");
+const SCREENHEIGHT = doomdef.SCREENHEIGHT;
+const SCREENWIDTH = doomdef.SCREENWIDTH;
 const M_Random = @import("m_random.zig").M_Random;
-const I_ReadScreen = @import("i_video.zig").I_ReadScreen;
 const v_video = @import("v_video.zig");
-const V_DrawBlock = v_video.V_DrawBlock;
+const zone = @import("z_zone.zig");
 
-pub const WipeStyle = enum {
-    // simple gradual pixel change for 8-bit only
-    ColorXForm,
-
-    // weird screen melt
-    Melt,
-};
+const HALFSCREENWIDTH = SCREENWIDTH / 2;
 
 // when zero, stop the wipe
 var go = false;
 
-var wipe_scr_start: [*]u8 = undefined;
-var wipe_scr_end: [*]u8 = undefined;
-var wipe_scr: [*]u8 = undefined;
+var cols: [SCREENWIDTH]i32 = @splat(0);
 
-fn wipe_shittyColMajorXform(array: [*]c_short, width: usize, height: usize) void {
-    const dest = zone.alloc(c_short, width * height, .Static, null);
+const scr_display = 0;
+const scr_start = 2;
+const scr_end = 3;
+
+fn screenAsWords(scr: usize) *[HALFSCREENWIDTH * SCREENHEIGHT]c_short {
+    return @ptrCast(@alignCast(&v_video.screens[scr]));
+}
+
+fn wipe_shittyColMajorXform(array: []c_short) void {
+    const dest = zone.alloc(c_short, array.len, .Static, null);
     defer zone.free(dest);
 
-    for (0..height) |y| {
-        for (0..width) |x| {
-            dest[x * height + y] = array[y * width + x];
-        }
-    }
+    for (0..SCREENHEIGHT) |y| for (0..HALFSCREENWIDTH) |x| {
+        dest[x * SCREENHEIGHT + y] = array[y * HALFSCREENWIDTH + x];
+    };
 
     @memcpy(array, dest);
 }
 
-fn wipe_initColorXForm(width: u32, height: u32) void {
-    @memcpy(wipe_scr, wipe_scr_start[0 .. width * height]);
-}
-
-fn wipe_doColorXForm(width: u32, height: u32, ticks: usize) bool {
-    var changed = false;
-
-    var w = wipe_scr;
-    const e = wipe_scr_end;
-
-    for (0..width * height) |i| {
-        if (w[i] > e[i]) {
-            w[i] = @truncate(@max(w[i] -| ticks, e[i]));
-            changed = true;
-        } else if (w[i] < e[i]) {
-            w[i] = @truncate(@min(w[i] +| ticks, e[i]));
-            changed = true;
-        }
-    }
-
-    return !changed;
-}
-
-fn wipe_exitColorXForm() void {}
-
-var cols: []i32 = undefined;
-
-fn wipe_initMelt(width: u32, height: u32) void {
-    // copy start screen to main screen
-    @memcpy(wipe_scr, wipe_scr_start[0 .. width * height]);
-
+fn wipe_initMelt() void {
     // makes this wipe faster (in theory)
     // to have stuff in column-major format
-    wipe_shittyColMajorXform(@ptrCast(@alignCast(wipe_scr_start)), width / 2, height);
-    wipe_shittyColMajorXform(@ptrCast(@alignCast(wipe_scr_end)), width / 2, height);
+    wipe_shittyColMajorXform(screenAsWords(scr_start));
+    wipe_shittyColMajorXform(screenAsWords(scr_end));
 
+    // BUG: Vanilla allocates SCREENWIDTH amount of cols but only uses
+    // HALFWIDTH. Fixing the init loop, however, would change the number
+    // of M_Random() calls made during a wipe init. Left as-is for now.
+    //
     // setup initial column positions
     // (y<0 => not ready to scroll yet)
-    cols = zone.alloc(i32, width, .Static, null);
     cols[0] = -@mod(M_Random(), 16);
-    for (1..width) |i| {
+    for (1..SCREENWIDTH) |i| {
         const r = @mod(M_Random(), 3) - 1;
         cols[i] = cols[i - 1] + r;
         if (cols[i] > 0) {
@@ -83,38 +55,34 @@ fn wipe_initMelt(width: u32, height: u32) void {
     }
 }
 
-fn wipe_doMelt(width: u32, height: u32, ticks: usize) bool {
+fn wipe_doMelt(ticks: usize) bool {
+    const display = screenAsWords(scr_display);
+    const start = screenAsWords(scr_start);
+    const end = screenAsWords(scr_end);
+
     var done = true;
-    const halfwidth = width / 2;
 
     for (0..ticks) |_| {
-        for (0..halfwidth) |i| {
+        for (0..HALFSCREENWIDTH) |i| {
             if (cols[i] < 0) {
                 cols[i] += 1;
                 done = false;
-            } else if (cols[i] < height) {
+            } else if (cols[i] < SCREENHEIGHT) {
                 var dy = if (cols[i] < 16) cols[i] + 1 else 8;
 
-                if (cols[i] + dy >= height) {
-                    dy = @as(i32, @intCast(height)) - cols[i];
+                if (cols[i] + dy >= SCREENHEIGHT) {
+                    dy = @as(i32, SCREENHEIGHT) - cols[i];
                 }
 
-                const se = @as([*]c_short, @ptrCast(@alignCast(wipe_scr_end))) + i * height + @as(usize, @intCast(cols[i]));
-                const de = @as([*]c_short, @ptrCast(@alignCast(wipe_scr))) + @as(usize, @intCast(cols[i])) * halfwidth + i;
-
-                var idx: usize = 0;
+                const col_i: usize = @intCast(cols[i]);
                 for (0..@intCast(dy)) |j| {
-                    de[idx] = se[j];
-                    idx += halfwidth;
+                    display[(col_i + j) * HALFSCREENWIDTH + i] = end[i * SCREENHEIGHT + col_i + j];
                 }
 
                 cols[i] += dy;
-                const ss = @as([*]c_short, @ptrCast(@alignCast(wipe_scr_start))) + i * height;
-                const ds = @as([*]c_short, @ptrCast(@alignCast(wipe_scr))) + @as(usize, @intCast(cols[i])) * halfwidth + i;
-                idx = 0;
-                for (0..height - @as(usize, @intCast(cols[i]))) |j| {
-                    ds[idx] = ss[j];
-                    idx += halfwidth;
+                const col_i_dy: usize = @intCast(cols[i]);
+                for (0..SCREENHEIGHT - col_i_dy) |j| {
+                    display[(col_i_dy + j) * HALFSCREENWIDTH + i] = start[i * SCREENHEIGHT + j];
                 }
 
                 done = false;
@@ -125,46 +93,24 @@ fn wipe_doMelt(width: u32, height: u32, ticks: usize) bool {
     return done;
 }
 
-fn wipe_exitMelt() void {
-    zone.free(cols);
-}
-
 pub fn StartScreen() void {
-    wipe_scr_start = v_video.screens[2];
-    I_ReadScreen(wipe_scr_start);
+    v_video.V_CopyScreen(scr_start, scr_display);
 }
 
-pub fn EndScreen(x: u32, y: u32, width: u32, height: u32) void {
-    wipe_scr_end = v_video.screens[3];
-    I_ReadScreen(wipe_scr_end);
-    V_DrawBlock(x, y, 0, width, height, wipe_scr_start); // restore start scr.
+pub fn EndScreen() void {
+    v_video.V_CopyScreen(scr_end, scr_display);
+    v_video.V_CopyScreen(scr_display, scr_start); // restore start scr.
 }
 
-pub fn ScreenWipe(wipe: WipeStyle, width: u32, height: u32, ticks: usize) bool {
+pub fn ScreenWipe(ticks: usize) bool {
     // initial stuff
     if (!go) {
         go = true;
-        wipe_scr = v_video.screens[0];
-        switch (wipe) {
-            .ColorXForm => wipe_initColorXForm(width, height),
-            .Melt => wipe_initMelt(width, height),
-        }
+        wipe_initMelt();
     }
 
     // do a piece of wipe-in
-    const rc = switch (wipe) {
-        .ColorXForm => wipe_doColorXForm(width, height, ticks),
-        .Melt => wipe_doMelt(width, height, ticks),
-    };
-
-    // final stuff
-    if (rc) {
-        go = false;
-        switch (wipe) {
-            .ColorXForm => wipe_exitColorXForm(),
-            .Melt => wipe_exitMelt(),
-        }
-    }
+    go = !wipe_doMelt(ticks);
 
     return !go;
 }

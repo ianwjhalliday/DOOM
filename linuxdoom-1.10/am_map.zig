@@ -17,7 +17,6 @@ const cht_CheckCheat = m_cheat.cht_CheckCheat;
 const m_fixed = @import("m_fixed.zig");
 const fixed_t = m_fixed.fixed_t;
 const FixedDiv = m_fixed.FixedDiv;
-const FixedMod = m_fixed.FixedMod;
 const FixedMul = m_fixed.FixedMul;
 const FRACBITS = m_fixed.FRACBITS;
 const FRACUNIT = m_fixed.FRACUNIT;
@@ -28,6 +27,7 @@ const Patch = r_patch.Patch;
 const st_stuff = @import("st_stuff.zig");
 const ST_Responder = st_stuff.ST_Responder;
 const v_video = @import("v_video.zig");
+const Screen = v_video.Screen;
 const V_DrawPatch = v_video.V_DrawPatchSigned;
 const w_wad = @import("w_wad.zig");
 const W_CacheLumpNameFmt = w_wad.W_CacheLumpNameFmt;
@@ -232,7 +232,7 @@ var f_w: c_int = undefined;
 var f_h: c_int = undefined;
 
 var lightlev: u8 = undefined;       // used for funky strobing effect
-var fb: [*]u8 = undefined;          // pseudo-frame buffer
+var fb: *Screen = undefined;          // pseudo-frame buffer
 var amclock: c_int = undefined;
 
 var m_paninc: mpoint_t = undefined; // how far the window pans each tic (map coords)
@@ -445,7 +445,7 @@ fn AM_changeWindowLoc() void {
 //
 fn AM_initVariables() void {
     automapactive = true;
-    fb = v_video.screens[0];
+    fb = &v_video.screens[0];
 
     f_oldloc.x = MAXINT;
     amclock = 0;
@@ -814,7 +814,7 @@ pub fn AM_Ticker() void {
 // Clear automap frame buffer.
 //
 fn AM_clearFB(color: u8) void {
-    @memset(fb[0..@intCast(f_w * f_h)], color);
+    @memset(fb[0..@intCast(f_h)], @splat(color));
 }
 
 
@@ -956,31 +956,21 @@ fn AM_clipMline(ml: *mline_t, fl: *fline_t) bool {
 // Classic Bresenham w/ whatever optimizations needed for speed
 //
 fn AM_drawFline(fl: *fline_t, color: u8) void {
-    var x: c_int = 0;
-    var y: c_int = 0;
-    var dx: c_int = 0;
-    var dy: c_int = 0;
-    var sx: c_int = 0;
-    var sy: c_int = 0;
-    var ax: c_int = 0;
-    var ay: c_int = 0;
-    var d: c_int = 0;
+    const dx = fl.b.x - fl.a.x;
+    const ax = 2 * if (dx < 0) -dx else dx;
+    const sx: c_int = if (dx < 0) -1 else 1;
 
-    dx = fl.b.x - fl.a.x;
-    ax = 2 * if (dx < 0) -dx else dx;
-    sx = if (dx < 0) -1 else 1;
+    const dy = fl.b.y - fl.a.y;
+    const ay = 2 * if (dy < 0) -dy else dy;
+    const sy: c_int = if (dy < 0) -1 else 1;
 
-    dy = fl.b.y - fl.a.y;
-    ay = 2 * if (dy < 0) -dy else dy;
-    sy = if (dy < 0) -1 else 1;
-
-    x = fl.a.x;
-    y = fl.a.y;
+    var x = fl.a.x;
+    var y = fl.a.y;
 
     if (ax > ay) {
-        d = ay - @divTrunc(ax, 2);
+        var d = ay - @divTrunc(ax, 2);
         while (true) {
-            fb[@intCast(y * f_w + x)] = color;
+            fb[@intCast(y)][@intCast(x)] = color;
 
             if (x == fl.b.x) {
                 return;
@@ -995,9 +985,9 @@ fn AM_drawFline(fl: *fline_t, color: u8) void {
             d += ay;
         }
     } else {
-        d = ax - @divTrunc(ay, 2);
+        var d = ax - @divTrunc(ay, 2);
         while (true) {
-            fb[@intCast(y * f_w + x)] = color;
+            fb[@intCast(y)][@intCast(x)] = color;
 
             if (y == fl.b.y) {
                 return;
@@ -1211,7 +1201,7 @@ fn AM_drawMarks() void {
 }
 
 fn AM_drawCrosshair(color: u8) void {
-    fb[@intCast(@divTrunc(f_w * (f_h + 1), 2))] = color; // single point for now
+    fb[(doomdef.SCREENHEIGHT - 32) / 2][doomdef.SCREENWIDTH / 2] = color; // single point for now
 }
 
 pub fn AM_Drawer() void {

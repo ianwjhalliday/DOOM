@@ -330,7 +330,7 @@ pub fn I_FinishUpdate() void {
 
     c.glActiveTexture(c.GL_TEXTURE0);
     c.glBindTexture(c.GL_TEXTURE_2D, screenTexture);
-    c.glTexImage2D(c.GL_TEXTURE_2D, 0, c.GL_RED, SCREENWIDTH, SCREENHEIGHT, 0, c.GL_RED, c.GL_UNSIGNED_BYTE, v_video.screens[0]);
+    c.glTexImage2D(c.GL_TEXTURE_2D, 0, c.GL_RED, SCREENWIDTH, SCREENHEIGHT, 0, c.GL_RED, c.GL_UNSIGNED_BYTE, &v_video.screens[0]);
     c.glActiveTexture(c.GL_TEXTURE1);
     c.glBindTexture(c.GL_TEXTURE_1D, paletteTexture);
 
@@ -339,13 +339,6 @@ pub fn I_FinishUpdate() void {
     c.glBindVertexArray(0);
 
     c.glfwSwapBuffers(mainWindow);
-}
-
-//
-// I_ReadScreen
-//
-pub fn I_ReadScreen(scr: [*]u8) void {
-    @memcpy(scr, v_video.screens[0][0..SCREENWIDTH*SCREENHEIGHT]);
 }
 
 //

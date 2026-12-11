@@ -8,7 +8,6 @@ const zone = @import("z_zone.zig");
 const g_game = @import("g_game.zig");
 const hu_stuff = @import("hu_stuff.zig");
 const I_Error = @import("i_system.zig").I_Error;
-const I_ReadScreen = @import("i_video.zig").I_ReadScreen;
 const M_CheckParm = @import("m_argv.zig").M_CheckParm;
 const m_argv = @import("m_argv.zig");
 const m_menu = @import("m_menu.zig");
@@ -326,9 +325,7 @@ fn WritePCXfile(filename: []const u8, data: [*]const u8, width: c_int, height: c
 // M_ScreenShot
 //
 pub fn M_ScreenShot() void {
-    // munge planar buffer to linear
-    const linear = v_video.screens[2];
-    I_ReadScreen(linear);
+    const linear = std.mem.asBytes(&v_video.screens[0]);
 
     // find a file name to save it to
     var lbmname: [12]u8 = undefined;

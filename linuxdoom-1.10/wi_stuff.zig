@@ -1,6 +1,3 @@
-const std = @import("std");
-const i_system = @import("i_system.zig");
-
 const doomdef = @import("doomdef.zig");
 const MAXPLAYERS = doomdef.MAXPLAYERS;
 const SCREENHEIGHT = doomdef.SCREENHEIGHT;
@@ -11,6 +8,7 @@ const d_player = @import("d_player.zig");
 const WbPlayer = d_player.WbPlayer;
 const WbStart = d_player.WbStart;
 const g_game = @import("g_game.zig");
+const i_system = @import("i_system.zig");
 const m_random = @import("m_random.zig");
 const M_Random = m_random.M_Random;
 const m_swap = @import("m_swap.zig");
@@ -26,7 +24,6 @@ const W_CacheLumpName = w_wad.W_CacheLumpName;
 const W_CacheLumpNameFmt = w_wad.W_CacheLumpNameFmt;
 const z_zone = @import("z_zone.zig");
 const Z_ChangeTag = z_zone.Z_ChangeTag;
-const Z_Tag = z_zone.Z_Tag;
 
 //
 // Different vetween registered DOOM (1994) and
@@ -352,8 +349,7 @@ var lnames: []*Patch = undefined;
 
 
 fn WI_slamBackground() void {
-    const numpixels = SCREENWIDTH * SCREENHEIGHT;
-    @memcpy(v_video.screens[0][0..numpixels], v_video.screens[1]);
+    v_video.V_CopyScreen(0, 1);
 }
 
 

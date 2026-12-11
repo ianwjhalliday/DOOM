@@ -5,7 +5,6 @@ const fmt = std.fmt;
 const M_LoadDefaults = @import("m_misc.zig").M_LoadDefaults;
 const z_zone = @import("z_zone.zig");
 const Z_Init = z_zone.Z_Init;
-const Z_Tag = z_zone.Z_Tag;
 
 const am_map = @import("am_map.zig");
 const AM_Drawer = am_map.AM_Drawer;
@@ -28,7 +27,6 @@ const G_LoadGame = g_game.G_LoadGame;
 const G_RecordDemo = g_game.G_RecordDemo;
 const G_Responder = g_game.G_Responder;
 const G_TimeDemo = g_game.G_TimeDemo;
-const TicCmd = @import("d_ticcmd.zig").TicCmd;
 
 const hu_stuff = @import("hu_stuff.zig");
 const HU_Drawer = hu_stuff.HU_Drawer;
@@ -75,7 +73,6 @@ const st_stuff = @import("st_stuff.zig");
 const ST_Init = st_stuff.ST_Init;
 
 const v_video = @import("v_video.zig");
-const V_Init = v_video.V_Init;
 
 const w_wad = @import("w_wad.zig");
 const W_InitMultipleFiles = w_wad.W_InitMultipleFiles;
@@ -87,9 +84,6 @@ const WI_Drawer = wi_stuff.WI_Drawer;
 const wipe = @import("f_wipe.zig");
 
 const doomdef = @import("doomdef.zig");
-const MAXPLAYERS = doomdef.MAXPLAYERS;
-const SCREENWIDTH = doomdef.SCREENWIDTH;
-const SCREENHEIGHT = doomdef.SCREENHEIGHT;
 const VERSION = doomdef.VERSION;
 const GameState = doomdef.GameState;
 const Skill = doomdef.Skill;
@@ -297,7 +291,7 @@ fn D_Display() void {
     }
 
     // wipe update
-    wipe.EndScreen(0, 0, SCREENWIDTH, SCREENHEIGHT);
+    wipe.EndScreen();
 
     var wipestart = I_GetTime() - 1;
     var done = false;
@@ -316,7 +310,7 @@ fn D_Display() void {
             }
         }
         wipestart = nowtime;
-        done = wipe.ScreenWipe(.Melt, SCREENWIDTH, SCREENHEIGHT, @intCast(tics));
+        done = wipe.ScreenWipe(@intCast(tics));
         I_UpdateNoBlit();
         M_Drawer(); // menu is drawn even on top of wipes
         I_FinishUpdate(); // page flip or blit buffer
@@ -783,9 +777,6 @@ pub fn D_DoomMain() noreturn {
     }
 
     // init subsystems
-    stdout.print("V_Init: allocate screens.\n", .{}) catch unreachable;
-    V_Init();
-
     stdout.print("M_LoadDefaults: Load system defaults.\n", .{}) catch unreachable;
     M_LoadDefaults(); // load before initing other systems
 

@@ -1,6 +1,4 @@
-const player_t = @import("p_user.zig").player_t;
-
-const fmt = @import("std").fmt;
+const std = @import("std");
 
 const am_map = @import("am_map.zig");
 
@@ -542,7 +540,7 @@ pub fn ST_Responder(ev: *const Event) bool {
         const S = struct {
             var buf: [ST_MSGWIDTH-1:0]u8 = undefined;
         };
-        _ = fmt.bufPrintSentinel(&S.buf, "ang=0x{x};x,y=(0x{x},0x{x})", .{
+        _ = std.fmt.bufPrintSentinel(&S.buf, "ang=0x{x};x,y=(0x{x},0x{x})", .{
             @as(c_uint, @bitCast(g_game.players[g_game.consoleplayer].mo.?.angle)),
             @as(c_uint, @bitCast(g_game.players[g_game.consoleplayer].mo.?.x)),
             @as(c_uint, @bitCast(g_game.players[g_game.consoleplayer].mo.?.y)),
@@ -1237,5 +1235,4 @@ fn ST_Stop() void {
 
 pub fn ST_Init() void {
     ST_loadData();
-    v_video.screens[4] = z_zone.alloc(u8, ST_WIDTH*ST_HEIGHT, .Static, null).ptr;
 }

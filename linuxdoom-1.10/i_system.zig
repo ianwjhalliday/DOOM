@@ -135,17 +135,6 @@ pub fn I_WaitVBL(count: c_int) void {
     _ = c.usleep(@intCast(count * (1000000/70)));
 }
 
-// Allocates from low memory under dos,
-// just mallocs under unix
-pub fn I_AllocLow(length: c_int) ?[*]u8 {
-    if (std.heap.c_allocator.alloc(u8, @intCast(length))) |p| {
-        @memset(p, 0);
-        return p.ptr;
-    } else |_| {
-        return null;
-    }
-}
-
 // TODO: Switch to slice for variadic args and remove `callconv(.c)`
 pub fn I_Error(errormsg: [*:0]const u8, ...) callconv(.c) noreturn {
     // Flush pending stdout first so the error comes after it.
