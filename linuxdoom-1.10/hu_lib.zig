@@ -6,9 +6,10 @@ const SCREENWIDTH = doomdef.SCREENWIDTH;
 const m_swap = @import("m_swap.zig");
 const SHORT = m_swap.SHORT;
 const r_draw = @import("r_draw.zig");
+const r_patch = @import("r_patch.zig");
+const Patch = r_patch.Patch;
 const v_video = @import("v_video.zig");
 const V_DrawPatch = v_video.V_DrawPatch;
-const patch_t = v_video.c.patch_t;
 
 
 // background and foreground screen numbers
@@ -30,7 +31,7 @@ pub const HudTextLine = struct {
     x: c_int,
     y: c_int,
 
-    f: []*patch_t,              // font
+    f: []*Patch,                // font
     sc: c_int,                  // start character
     l: [HU_MAXLINELENGTH+1:0]u8,  // line of text
     len: usize,                 // current line length
@@ -75,7 +76,7 @@ fn HUlib_clearTextLine(t: *HudTextLine) void {
     t.needsupdate = 1; // "true"
 }
 
-pub fn HUlib_initTextLine(t: *HudTextLine, x: c_int, y: c_int, f: []*patch_t, sc: c_int) void {
+pub fn HUlib_initTextLine(t: *HudTextLine, x: c_int, y: c_int, f: []*Patch, sc: c_int) void {
     t.x = x;
     t.y = y;
     t.f = f;
@@ -158,7 +159,7 @@ pub fn HUlib_eraseTextLine(l: *HudTextLine) void {
     }
 }
 
-pub fn HUlib_initSText(s: *HudSText, x: c_int, y: c_int, h: u32, font: []*patch_t, startchar: c_int, on: *bool) void {
+pub fn HUlib_initSText(s: *HudSText, x: c_int, y: c_int, h: u32, font: []*Patch, startchar: c_int, on: *bool) void {
     s.h = h;
     s.on = on;
     s.laston = true;
@@ -227,7 +228,7 @@ pub fn HUlib_eraseSText(s: *HudSText) void {
     s.laston = s.on.*;
 }
 
-pub fn HUlib_initIText(it: *HudIText, x: c_int, y: c_int, font: []*patch_t, startchar: c_int, on: *bool) void {
+pub fn HUlib_initIText(it: *HudIText, x: c_int, y: c_int, font: []*Patch, startchar: c_int, on: *bool) void {
     it.lm = 0; // default left margin is start of text
     it.on = on;
     it.laston = true;

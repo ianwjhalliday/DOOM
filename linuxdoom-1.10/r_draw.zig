@@ -1,5 +1,3 @@
-const c = @import("c");
-
 const doomdef = @import("doomdef.zig");
 const doomstat = @import("doomstat.zig");
 const m_fixed = @import("m_fixed.zig");
@@ -8,6 +6,8 @@ const FRACBITS = m_fixed.FRACBITS;
 const r_data = @import("r_data.zig");
 const r_main = @import("r_main.zig");
 const Colormap = r_main.Colormap;
+const r_patch = @import("r_patch.zig");
+const Patch = r_patch.Patch;
 const v_video = @import("v_video.zig");
 const w_wad = @import("w_wad.zig");
 const z_zone = @import("z_zone.zig");
@@ -293,34 +293,34 @@ pub fn R_FillBackScreen() void {
     }
 
     // Draw beveled edge.
-    const top = w_wad.W_CacheLumpName(*c.patch_t, "brdr_t", .Cache);
+    const top = w_wad.W_CacheLumpName(*Patch, "brdr_t", .Cache);
     var x: c_int = 0;
     while (x < scaledviewwidth) : (x += 8) {
         v_video.V_DrawPatchSigned(viewwindowx + x, viewwindowy - 8, 1, top);
     }
 
-    const bottom = w_wad.W_CacheLumpName(*c.patch_t, "brdr_b", .Cache);
+    const bottom = w_wad.W_CacheLumpName(*Patch, "brdr_b", .Cache);
     x = 0;
     while (x < scaledviewwidth) : (x += 8) {
         v_video.V_DrawPatchSigned(viewwindowx + x, viewwindowy + viewheight, 1, bottom);
     }
 
-    const left = w_wad.W_CacheLumpName(*c.patch_t, "brdr_l", .Cache);
+    const left = w_wad.W_CacheLumpName(*Patch, "brdr_l", .Cache);
     var y: c_int = 0;
     while (y < viewheight) : (y += 8) {
         v_video.V_DrawPatchSigned(viewwindowx - 8, viewwindowy + y, 1, left);
     }
 
-    const right = w_wad.W_CacheLumpName(*c.patch_t, "brdr_r", .Cache);
+    const right = w_wad.W_CacheLumpName(*Patch, "brdr_r", .Cache);
     y = 0;
     while (y < viewheight) : (y += 8) {
         v_video.V_DrawPatchSigned(viewwindowx + scaledviewwidth, viewwindowy + y, 1, right);
     }
 
-    v_video.V_DrawPatchSigned(viewwindowx - 8, viewwindowy - 8, 1, w_wad.W_CacheLumpName(*c.patch_t, "brdr_tl", .Cache));
-    v_video.V_DrawPatchSigned(viewwindowx + scaledviewwidth, viewwindowy - 8, 1, w_wad.W_CacheLumpName(*c.patch_t, "brdr_tr", .Cache));
-    v_video.V_DrawPatchSigned(viewwindowx - 8, viewwindowy + viewheight, 1, w_wad.W_CacheLumpName(*c.patch_t, "brdr_bl", .Cache));
-    v_video.V_DrawPatchSigned(viewwindowx + scaledviewwidth, viewwindowy + viewheight, 1, w_wad.W_CacheLumpName(*c.patch_t, "brdr_br", .Cache));
+    v_video.V_DrawPatchSigned(viewwindowx - 8, viewwindowy - 8, 1, w_wad.W_CacheLumpName(*Patch, "brdr_tl", .Cache));
+    v_video.V_DrawPatchSigned(viewwindowx + scaledviewwidth, viewwindowy - 8, 1, w_wad.W_CacheLumpName(*Patch, "brdr_tr", .Cache));
+    v_video.V_DrawPatchSigned(viewwindowx - 8, viewwindowy + viewheight, 1, w_wad.W_CacheLumpName(*Patch, "brdr_bl", .Cache));
+    v_video.V_DrawPatchSigned(viewwindowx + scaledviewwidth, viewwindowy + viewheight, 1, w_wad.W_CacheLumpName(*Patch, "brdr_br", .Cache));
 }
 
 /// Copies `count` bytes at `ofs` from the back screen (screens[1]) to the

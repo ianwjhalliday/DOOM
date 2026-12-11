@@ -1,5 +1,3 @@
-const c = @import("c");
-
 const std = @import("std");
 
 const am_map = @import("am_map.zig");
@@ -13,6 +11,8 @@ const hu_lib = @import("hu_lib.zig");
 const m_menu = @import("m_menu.zig");
 const m_swap = @import("m_swap.zig");
 const SHORT = m_swap.SHORT;
+const r_patch = @import("r_patch.zig");
+const Patch = r_patch.Patch;
 const s_sound = @import("s_sound.zig");
 const S_StartSound = s_sound.S_StartSound;
 const v_video = @import("v_video.zig");
@@ -59,9 +59,7 @@ const HU_INPUTHEIGHT = 1;
 pub var chat_macros:[10][]const u8 = undefined;
 
 
-const patch_t = v_video.c.patch_t;
-
-pub var hu_font: [HU_FONTSIZE]*patch_t = undefined;
+pub var hu_font: [HU_FONTSIZE]*Patch = undefined;
 var plr: *@TypeOf(g_game.players[0]) = undefined;
 var w_title: hu_lib.HudTextLine = undefined;
 pub var chat_on = false;
@@ -188,7 +186,7 @@ pub fn HU_Init() void {
 
     // load the heads-up font
     for (0..HU_FONTSIZE) |i| {
-        hu_font[i] = W_CacheLumpNameFmt(*patch_t,  "STCFN{d:0>3}", .{i + HU_FONTSTART}, .Static);
+        hu_font[i] = W_CacheLumpNameFmt(*Patch,  "STCFN{d:0>3}", .{i + HU_FONTSTART}, .Static);
     }
 }
 

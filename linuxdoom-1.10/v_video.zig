@@ -1,8 +1,8 @@
-pub const c = @import("c");
-
 const std = @import("std");
 
 const doomdef = @import("doomdef.zig");
+const SCREENHEIGHT = doomdef.SCREENHEIGHT;
+const SCREENWIDTH = doomdef.SCREENWIDTH;
 const i_system = @import("i_system.zig");
 const m_fixed = @import("m_fixed.zig");
 const fixed_t = m_fixed.fixed_t;
@@ -10,6 +10,8 @@ const m_swap = @import("m_swap.zig");
 const LONG = m_swap.LONG;
 const SHORT = m_swap.SHORT;
 const I_AllocLow = i_system.I_AllocLow;
+const r_patch = @import("r_patch.zig");
+const Patch = r_patch.Patch;
 
 // Each screen is [SCREENWIDTH*SCREENHEIGHT]; 
 pub var screens: [5][*]u8 = undefined;
@@ -149,40 +151,24 @@ pub fn V_CopyRect(
 // V_DrawPatch
 // Masks a column based masked pic to the screen.
 //
-pub fn V_DrawPatchSigned(x: c_int, y: c_int, scrn: u32, patch: *c.patch_t) void {
+pub fn V_DrawPatchSigned(x: c_int, y: c_int, scrn: u32, patch: *Patch) void {
     V_DrawPatch(@intCast(x), @intCast(y), scrn, patch);
 }
 
-pub fn V_DrawPatch(_x: u32, _y: u32, scrn: u32, patch: *c.patch_t) void {
-    const y: u32 = @intCast(@as(i64, _y) - SHORT(patch.topoffset));
-    const x: u32 = @intCast(@as(i64, _x) - SHORT(patch.leftoffset));
-
-    const w = @as(u32, @intCast(SHORT(patch.width)));
-
-    const desttop: [*]u8 = screens[scrn] + y * doomdef.SCREENWIDTH + x;
-
-    const patchAsBytes = @as([*]u8, @ptrCast(patch));
+pub fn V_DrawPatch(_x: u32, _y: u32, scrn: u32, patch: *Patch) void {
+    const top: u32 = @intCast(@as(i64, _y) - SHORT(patch.topoffset));
+    const left: u32 = @intCast(@as(i64, _x) - SHORT(patch.leftoffset));
+    const w: u32 = @intCast(SHORT(patch.width));
+    const screen: *[SCREENHEIGHT][SCREENWIDTH]u8 = @ptrCast(screens[scrn]);
 
     for (0..w) |col| {
-        const columnofs = @as([*]c_int, @ptrCast(&patch.columnofs[0]));
-        const colofs: usize = @intCast(LONG(columnofs[@intCast(col)]));
-        var column: *c.column_t = @ptrCast(patchAsBytes + colofs);
+        const x = left + col;
 
-        // step through the posts in a column.
-        while (column.topdelta != 0xff) {
-            const columnAsBytes = @as([*]u8, @ptrCast(column));
-
-            var source: [*]u8 = columnAsBytes + 3;
-            var dest = desttop + col + @as(usize, column.topdelta) * doomdef.SCREENWIDTH;
-            var count = column.length;
-
-            while (count != 0) : (count -= 1) {
-                dest[0] = source[0];
-                source += 1;
-                dest += doomdef.SCREENWIDTH;
+        var posts = patch.column(col).posts();
+        while (posts.next()) |post| {
+            for (post.pixels, top + post.topdelta..) |px, y| {
+                screen[y][x] = px;
             }
-
-            column = @ptrCast(columnAsBytes + column.length + 4);
         }
     }
 }
@@ -192,36 +178,20 @@ pub fn V_DrawPatch(_x: u32, _y: u32, scrn: u32, patch: *c.patch_t) void {
 // Masks a column based masked pic to the screen.
 // Flips horizontally, e.g. to mirror face.
 //
-pub fn V_DrawPatchFlipped(_x: u32, _y: u32, scrn: u32, patch: *c.patch_t) void {
-    const y: u32 = @intCast(@as(i64, _y) - SHORT(patch.topoffset));
-    const x: u32 = @intCast(@as(i64, _x) - SHORT(patch.leftoffset));
-
-    const w = @as(u32, @intCast(SHORT(patch.width)));
-
-    const desttop: [*]u8 = screens[scrn] + y * doomdef.SCREENWIDTH + x;
-
-    const patchAsBytes = @as([*]u8, @ptrCast(patch));
+pub fn V_DrawPatchFlipped(_x: u32, _y: u32, scrn: u32, patch: *Patch) void {
+    const top: u32 = @intCast(@as(i64, _y) - SHORT(patch.topoffset));
+    const left: u32 = @intCast(@as(i64, _x) - SHORT(patch.leftoffset));
+    const w: u32 = @intCast(SHORT(patch.width));
+    const screen: *[SCREENHEIGHT][SCREENWIDTH]u8 = @ptrCast(screens[scrn]);
 
     for (0..w) |col| {
-        const columnofs = @as([*]c_int, @ptrCast(&patch.columnofs[0]));
-        const colofs: usize = @intCast(LONG(columnofs[@intCast(w - 1 - col)]));
-        var column: *c.column_t = @ptrCast(patchAsBytes + colofs);
+        const x = left + col;
 
-        // step through the posts in a column.
-        while (column.topdelta != 0xff) {
-            const columnAsBytes = @as([*]u8, @ptrCast(column));
-
-            var source: [*]u8 = columnAsBytes + 3;
-            var dest = desttop + col + @as(usize, column.topdelta) * doomdef.SCREENWIDTH;
-            var count = column.length;
-
-            while (count != 0) : (count -= 1) {
-                dest[0] = source[0];
-                source += 1;
-                dest += doomdef.SCREENWIDTH;
+        var posts = patch.column(w - 1 - col).posts();
+        while (posts.next()) |post| {
+            for (post.pixels, top + post.topdelta..) |px, y| {
+                screen[y][x] = px;
             }
-
-            column = @ptrCast(columnAsBytes + column.length + 4);
         }
     }
 }

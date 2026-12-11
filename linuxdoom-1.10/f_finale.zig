@@ -1,9 +1,9 @@
-const c = @import("c");
-
 const std = @import("std");
 
 const am_map = @import("am_map.zig");
 const doomdef = @import("doomdef.zig");
+const SCREENHEIGHT = doomdef.SCREENHEIGHT;
+const SCREENWIDTH = doomdef.SCREENWIDTH;
 const doomstat = @import("doomstat.zig");
 const d_info = @import("d_info.zig");
 const MObjType = d_info.MObjType;
@@ -20,6 +20,8 @@ const SHORT = m_swap.SHORT;
 const p_pspr = @import("p_pspr.zig");
 const FF_FRAMEMASK = p_pspr.FF_FRAMEMASK;
 const r_data = @import("r_data.zig");
+const r_patch = @import("r_patch.zig");
+const Patch = r_patch.Patch;
 const r_things = @import("r_things.zig");
 const sounds = @import("sounds.zig");
 const Sfx = sounds.Sfx;
@@ -191,15 +193,15 @@ fn F_TextWrite() void {
     const src = W_CacheLumpName([*]const u8, finaleflat, .Cache);
     var dest = v_video.screens[0];
 
-    for (0..doomdef.SCREENHEIGHT) |y| {
-        for (0..@divTrunc(doomdef.SCREENWIDTH, 64)) |x| {
+    for (0..SCREENHEIGHT) |y| {
+        for (0..@divTrunc(SCREENWIDTH, 64)) |x| {
             _ = x;
             @memcpy(dest[0..64], src + ((y & 63) << 6));
             dest += 64;
         }
 
-        if (doomdef.SCREENWIDTH & 63 != 0) {
-            const w = doomdef.SCREENWIDTH & 63;
+        if (SCREENWIDTH & 63 != 0) {
+            const w = SCREENWIDTH & 63;
             @memcpy(dest[0..w], src + ((y & 63) << 6));
             dest += w;
         }
@@ -225,7 +227,7 @@ fn F_TextWrite() void {
         const chidx = chup - hu_stuff.HU_FONTSTART;
 
         const w: u16 = @intCast(SHORT(hu_stuff.hu_font[chidx].width));
-        if (cx + w > doomdef.SCREENWIDTH) {
+        if (cx + w > SCREENWIDTH) {
             break;
         }
 
@@ -475,7 +477,7 @@ fn F_CastPrint(text: []const u8) void {
 // F_CastDrawer
 //
 fn F_CastDrawer() void {
-    V_DrawPatch(0, 0, 0, W_CacheLumpName(*c.patch_t, "BOSSBACK", .Cache));
+    V_DrawPatch(0, 0, 0, W_CacheLumpName(*Patch, "BOSSBACK", .Cache));
 
     F_CastPrint(castorder[castnum].name());
 
@@ -485,7 +487,7 @@ fn F_CastDrawer() void {
     const lump = sprframe.lump[0];
     const flip = sprframe.flip[0];
 
-    const patch = W_CacheLumpNum(*c.patch_t, lump + r_data.firstspritelump, .Cache);
+    const patch = W_CacheLumpNum(*Patch, lump + r_data.firstspritelump, .Cache);
 
     if (flip) {
         V_DrawPatchFlipped(160, 170, 0, patch);
@@ -498,29 +500,14 @@ fn F_CastDrawer() void {
 //
 // F_DrawPatchCol
 //
-fn F_DrawPatchCol(x: c_int, patch: *c.patch_t, col: c_int) void {
-    const patchAsBytes = @as([*]u8, @ptrCast(patch));
-    const columnofs = @as([*]c_int, @ptrCast(&patch.columnofs[0]));
-    const colofs: usize = @intCast(LONG(columnofs[@intCast(col)]));
+fn F_DrawPatchCol(x: usize, patch: *Patch, col: usize) void {
+    const screen: *[SCREENHEIGHT][SCREENWIDTH]u8 = @ptrCast(v_video.screens[0]);
 
-    var column: *c.column_t = @ptrCast(patchAsBytes + colofs);
-    const desttop = v_video.screens[0] + @as(usize, @intCast(x));
-
-    // step through the posts in a column
-    while (column.topdelta != 0xff) {
-        const columnAsBytes = @as([*]u8, @ptrCast(column));
-
-        var source: [*]u8 = columnAsBytes + 3;
-        var dest = desttop + @as(usize, column.topdelta) * doomdef.SCREENWIDTH;
-        var count = column.length;
-
-        while (count != 0) : (count -= 1) {
-            dest[0] = source[0];
-            source += 1;
-            dest += doomdef.SCREENWIDTH;
+    var posts = patch.column(col).posts();
+    while (posts.next()) |post| {
+        for (post.pixels, post.topdelta..) |px, y| {
+            screen[y][x] = px;
         }
-
-        column = @ptrCast(columnAsBytes + column.length + 4);
     }
 }
 
@@ -533,19 +520,12 @@ fn F_BunnyScroll() void {
         var laststage: c_int = 0;
     };
 
-    const p1 = W_CacheLumpName(*c.patch_t, "PFUB2", .Level);
-    const p2 = W_CacheLumpName(*c.patch_t, "PFUB1", .Level);
+    const p1 = W_CacheLumpName(*Patch, "PFUB2", .Level);
+    const p2 = W_CacheLumpName(*Patch, "PFUB1", .Level);
 
-    var scrolled = 320 - @divTrunc(finalecount - 230, 2);
-    if (scrolled > 320) {
-        scrolled = 320;
-    }
-    if (scrolled < 0) {
-        scrolled = 0;
-    }
+    const scrolled: usize = @intCast(std.math.clamp(320 - @divTrunc(finalecount - 230, 2), 0, 320));
 
-    for (0..doomdef.SCREENWIDTH) |i| {
-        const x: c_int = @intCast(i);
+    for (0..SCREENWIDTH) |x| {
         if (x + scrolled < 320) {
             F_DrawPatchCol(x, p1, x + scrolled);
         } else {
@@ -559,10 +539,10 @@ fn F_BunnyScroll() void {
 
     if (finalecount < 1180) {
         V_DrawPatch(
-            @divTrunc(doomdef.SCREENWIDTH - 13 * 8, 2),
-            @divTrunc(doomdef.SCREENHEIGHT - 8 * 8, 2),
+            @divTrunc(SCREENWIDTH - 13 * 8, 2),
+            @divTrunc(SCREENHEIGHT - 8 * 8, 2),
             0,
-            W_CacheLumpName(*c.patch_t, "END0", .Cache)
+            W_CacheLumpName(*Patch, "END0", .Cache)
         );
         S.laststage = 0;
         return;
@@ -578,10 +558,10 @@ fn F_BunnyScroll() void {
     }
 
     V_DrawPatch(
-        @divTrunc(doomdef.SCREENWIDTH - 13 * 8, 2),
-        @divTrunc(doomdef.SCREENHEIGHT - 8 * 8, 2),
+        @divTrunc(SCREENWIDTH - 13 * 8, 2),
+        @divTrunc(SCREENHEIGHT - 8 * 8, 2),
         0,
-        W_CacheLumpNameFmt(*c.patch_t, "END{d}", .{stage}, .Cache),
+        W_CacheLumpNameFmt(*Patch, "END{d}", .{stage}, .Cache),
     );
 }
 
@@ -603,12 +583,12 @@ pub fn F_Drawer() void {
     switch (g_game.gameepisode) {
         1 =>
             if (doomstat.gamemode == .Retail)
-                V_DrawPatch(0, 0, 0, W_CacheLumpName(*c.patch_t, "CREDIT", .Cache))
+                V_DrawPatch(0, 0, 0, W_CacheLumpName(*Patch, "CREDIT", .Cache))
             else
-                V_DrawPatch(0, 0, 0, W_CacheLumpName(*c.patch_t, "HELP2", .Cache)),
-        2 => V_DrawPatch(0, 0, 0, W_CacheLumpName(*c.patch_t, "VICTORY2", .Cache)),
+                V_DrawPatch(0, 0, 0, W_CacheLumpName(*Patch, "HELP2", .Cache)),
+        2 => V_DrawPatch(0, 0, 0, W_CacheLumpName(*Patch, "VICTORY2", .Cache)),
         3 => F_BunnyScroll(),
-        4 => V_DrawPatch(0, 0, 0, W_CacheLumpName(*c.patch_t, "ENDPIC", .Cache)),
+        4 => V_DrawPatch(0, 0, 0, W_CacheLumpName(*Patch, "ENDPIC", .Cache)),
         else => unreachable,
     }
 }

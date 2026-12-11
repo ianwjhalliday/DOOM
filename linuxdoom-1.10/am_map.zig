@@ -1,5 +1,3 @@
-const c = @import("c");
-
 const std = @import("std");
 
 const doomdata = @import("doomdata.zig");
@@ -25,6 +23,8 @@ const FRACBITS = m_fixed.FRACBITS;
 const FRACUNIT = m_fixed.FRACUNIT;
 const p_setup = @import("p_setup.zig");
 const MAPBLOCKSIZE = p_setup.MAPBLOCKSIZE;
+const r_patch = @import("r_patch.zig");
+const Patch = r_patch.Patch;
 const st_stuff = @import("st_stuff.zig");
 const ST_Responder = st_stuff.ST_Responder;
 const v_video = @import("v_video.zig");
@@ -283,7 +283,7 @@ var scale_ftom: fixed_t = undefined;
 
 var plr: *Player = undefined;
 
-var marknums: [10]*v_video.c.patch_t = undefined; // numbers used for marking by the automap
+var marknums: [10]*Patch = undefined; // numbers used for marking by the automap
 var markpoints: [AM_NUMMARKPOINTS]mpoint_t = undefined; // where the points are
 var markpointnum: usize = 0;    // next point to be assigned
 
@@ -491,7 +491,7 @@ fn AM_initVariables() void {
 //
 fn AM_loadPics() void {
     for (0..10) |i| {
-        marknums[i] = W_CacheLumpNameFmt(*v_video.c.patch_t, "AMMNUM{d}", .{i}, .Static);
+        marknums[i] = W_CacheLumpNameFmt(*Patch, "AMMNUM{d}", .{i}, .Static);
     }
 }
 

@@ -60,10 +60,12 @@ const P_GivePower = p_inter.P_GivePower;
 
 const r_main = @import("r_main.zig");
 
+const r_patch = @import("r_patch.zig");
+const Patch = r_patch.Patch;
+
 const v_video = @import("v_video.zig");
 const V_CopyRect = v_video.V_CopyRect;
 const V_DrawPatch = v_video.V_DrawPatch;
-const patch_t = v_video.c.patch_t;
 
 const w_wad = @import("w_wad.zig");
 const W_CacheLumpName = w_wad.W_CacheLumpName;
@@ -237,31 +239,31 @@ var st_armson = false;
 var st_fragson = false;
 
 // main bar left
-var sbar: *patch_t = undefined;
+var sbar: *Patch = undefined;
 
 // 0-9, tall numbers
-var tallnum: [10]*patch_t = undefined;
+var tallnum: [10]*Patch = undefined;
 
 // tall % sign
-var tallpercent: *patch_t = undefined;
+var tallpercent: *Patch = undefined;
 
 // 0-9, short, yellow (,different!) numbers
-var shortnum: [10]*patch_t = undefined;
+var shortnum: [10]*Patch = undefined;
 
 // 3 key-cards, 3 skulls
-var keys: [Card.count]*patch_t = undefined;
+var keys: [Card.count]*Patch = undefined;
 
 // face status patches
-var faces: [ST_NUMFACES]*patch_t = undefined;
+var faces: [ST_NUMFACES]*Patch = undefined;
 
 // face background
-var faceback: *patch_t = undefined;
+var faceback: *Patch = undefined;
 
 // main bar right
-var armsbg: *patch_t = undefined;
+var armsbg: *Patch = undefined;
 
 // weapon ownership patches
-var arms: [6][2]*patch_t = undefined;
+var arms: [6][2]*Patch = undefined;
 
 // ready-weapon widget
 var w_ready: StNumber = undefined;
@@ -943,53 +945,53 @@ pub fn ST_Drawer(fullscreen: bool, refresh: bool) void {
 fn ST_loadGraphics() void {
     // Load the numbers, tall and short
     for (0..10) |i| {
-        tallnum[i] = W_CacheLumpNameFmt(*patch_t, "STTNUM{d}", .{ i }, .Static);
-        shortnum[i] = W_CacheLumpNameFmt(*patch_t, "STYSNUM{d}", .{ i }, .Static);
+        tallnum[i] = W_CacheLumpNameFmt(*Patch, "STTNUM{d}", .{ i }, .Static);
+        shortnum[i] = W_CacheLumpNameFmt(*Patch, "STYSNUM{d}", .{ i }, .Static);
     }
 
     // Load percent key.
     //Note: why not load STMINUS here, too?
-    tallpercent = W_CacheLumpName(*patch_t, "STTPRCNT", .Static);
+    tallpercent = W_CacheLumpName(*Patch, "STTPRCNT", .Static);
 
     // key cards
     for (0..Card.count) |i| {
-        keys[i] = W_CacheLumpNameFmt(*patch_t, "STKEYS{d}", .{ i }, .Static);
+        keys[i] = W_CacheLumpNameFmt(*Patch, "STKEYS{d}", .{ i }, .Static);
     }
 
     // arms background
-    armsbg = W_CacheLumpName(*patch_t, "STARMS", .Static);
+    armsbg = W_CacheLumpName(*Patch, "STARMS", .Static);
 
     // arms ownership widgets
     for (0..6) |i| {
         // gray #
-        arms[i][0] = W_CacheLumpNameFmt(*patch_t, "STGNUM{d}", .{ i+2 }, .Static);
+        arms[i][0] = W_CacheLumpNameFmt(*Patch, "STGNUM{d}", .{ i+2 }, .Static);
 
         // yellow #
         arms[i][1] = shortnum[i+2];
     }
 
     // face backgrounds for different color players
-    faceback = W_CacheLumpNameFmt(*patch_t, "STFB{d}", .{ g_game.consoleplayer }, .Static);
+    faceback = W_CacheLumpNameFmt(*Patch, "STFB{d}", .{ g_game.consoleplayer }, .Static);
 
     // status bar background bits
-    sbar = W_CacheLumpName(*patch_t, "STBAR", .Static);
+    sbar = W_CacheLumpName(*Patch, "STBAR", .Static);
 
     // face states
     var facenum: usize = 0;
     for (0..ST_NUMPAINFACES) |i| {
         for (0..ST_NUMSTRAIGHTFACES) |j| {
-            faces[facenum] = W_CacheLumpNameFmt(*patch_t, "STFST{d}{d}", .{ i, j }, .Static);
+            faces[facenum] = W_CacheLumpNameFmt(*Patch, "STFST{d}{d}", .{ i, j }, .Static);
             facenum += 1;
         }
-        faces[facenum+0] = W_CacheLumpNameFmt(*patch_t, "STFTR{d}0", .{ i }, .Static);        // turn right
-        faces[facenum+1] = W_CacheLumpNameFmt(*patch_t, "STFTL{d}0", .{ i }, .Static);        // turn left
-        faces[facenum+2] = W_CacheLumpNameFmt(*patch_t, "STFOUCH{d}", .{ i }, .Static);       // ouch!
-        faces[facenum+3] = W_CacheLumpNameFmt(*patch_t, "STFEVL{d}", .{ i }, .Static);        // evil grin ;)
-        faces[facenum+4] = W_CacheLumpNameFmt(*patch_t, "STFKILL{d}", .{ i }, .Static);       // pissed off
+        faces[facenum+0] = W_CacheLumpNameFmt(*Patch, "STFTR{d}0", .{ i }, .Static);        // turn right
+        faces[facenum+1] = W_CacheLumpNameFmt(*Patch, "STFTL{d}0", .{ i }, .Static);        // turn left
+        faces[facenum+2] = W_CacheLumpNameFmt(*Patch, "STFOUCH{d}", .{ i }, .Static);       // ouch!
+        faces[facenum+3] = W_CacheLumpNameFmt(*Patch, "STFEVL{d}", .{ i }, .Static);        // evil grin ;)
+        faces[facenum+4] = W_CacheLumpNameFmt(*Patch, "STFKILL{d}", .{ i }, .Static);       // pissed off
         facenum += 5;
     }
-    faces[facenum+0] = W_CacheLumpName(*patch_t, "STFGOD0", .Static);
-    faces[facenum+1] = W_CacheLumpName(*patch_t, "STFDEAD0", .Static);
+    faces[facenum+0] = W_CacheLumpName(*Patch, "STFGOD0", .Static);
+    faces[facenum+1] = W_CacheLumpName(*Patch, "STFDEAD0", .Static);
     facenum += 2;
 }
 

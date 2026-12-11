@@ -3,8 +3,10 @@ const mem = @import("std").mem;
 const I_Error = @import("i_system.zig").I_Error;
 const W_CacheLumpName = @import("w_wad.zig").W_CacheLumpName;
 
+const r_patch = @import("r_patch.zig");
+const Patch = r_patch.Patch;
+
 const st_stuff = @import("st_stuff.zig");
-const c = st_stuff.c;
 const ST_Y = st_stuff.ST_Y;
 
 const v_video = @import("v_video.zig");
@@ -44,7 +46,7 @@ pub const StNumber = struct {
     on: *bool,
 
     // list of patches for 0-9
-    p: [*]*v_video.c.patch_t,
+    p: [*]*Patch,
 
     // user data
     data: c_int,
@@ -57,7 +59,7 @@ pub const StPercent = struct {
     n: StNumber,
 
     // percent sign graphic
-    p: *v_video.c.patch_t,
+    p: *Patch,
 };
 
 // Multiple Icon widget
@@ -78,7 +80,7 @@ pub const StMultIcon = struct {
     on: *bool,
 
     // list of icons
-    p: [*]*v_video.c.patch_t,
+    p: [*]*Patch,
 
     // user data
     data: c_int,
@@ -102,7 +104,7 @@ pub const StBinIcon = struct {
     //  stating whether to update icon
     on: *bool,
 
-    p: *v_video.c.patch_t, // icon
+    p: *Patch, // icon
     data: c_int, // user data
 };
 
@@ -110,15 +112,15 @@ pub const StBinIcon = struct {
 // Hack display negative frags.
 //  Loads and store the stminus lump.
 //
-var sttminus: *v_video.c.patch_t = undefined;
+var sttminus: *Patch = undefined;
 
 pub fn STlib_init() void {
-    sttminus = W_CacheLumpName(*v_video.c.patch_t, "STTMINUS", .Static);
+    sttminus = W_CacheLumpName(*Patch, "STTMINUS", .Static);
 }
 
 // TODO: Replace with Zig struct initializer at each callsite, and move these
 // functions into the structs themselves.
-pub fn STlib_initNum(n: *StNumber, x: c_int, y: c_int, pl: [*]*v_video.c.patch_t, num: *c_int, on: *bool, width: c_int) void {
+pub fn STlib_initNum(n: *StNumber, x: c_int, y: c_int, pl: [*]*Patch, num: *c_int, on: *bool, width: c_int) void {
     n.x = x;
     n.y = y;
     n.oldnum = 0;
@@ -196,7 +198,7 @@ pub fn STlib_updateNum(n: *StNumber, refresh: bool) void {
     }
 }
 
-pub fn STlib_initPercent(p: *StPercent, x: c_int, y: c_int, pl: [*]*v_video.c.patch_t, num: *c_int, on: *bool, percent: *v_video.c.patch_t) void {
+pub fn STlib_initPercent(p: *StPercent, x: c_int, y: c_int, pl: [*]*Patch, num: *c_int, on: *bool, percent: *Patch) void {
     STlib_initNum(&p.n, x, y, pl, num, on, 3);
     p.p = percent;
 }
@@ -209,7 +211,7 @@ pub fn STlib_updatePercent(per: *StPercent, refresh: bool) void {
     STlib_updateNum(&per.n, refresh);
 }
 
-pub fn STlib_initMultIcon(i: *StMultIcon, x: c_int, y: c_int, il: [*]*v_video.c.patch_t, inum: *c_int, on: *bool) void {
+pub fn STlib_initMultIcon(i: *StMultIcon, x: c_int, y: c_int, il: [*]*Patch, inum: *c_int, on: *bool) void {
     i.x = x;
     i.y = y;
     i.oldinum = -1;
@@ -239,7 +241,7 @@ pub fn STlib_updateMultIcon(mi: *StMultIcon, refresh: bool) void {
     }
 }
 
-pub fn STlib_initBinIcon(b: *StBinIcon, x: c_int, y: c_int, i: *v_video.c.patch_t, val: *bool, on: *bool) void {
+pub fn STlib_initBinIcon(b: *StBinIcon, x: c_int, y: c_int, i: *Patch, val: *bool, on: *bool) void {
     b.x = x;
     b.y = y;
     b.oldval = false;

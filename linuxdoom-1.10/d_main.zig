@@ -1,5 +1,3 @@
-const c = @import("c");
-
 const ST_Drawer = @import("st_stuff.zig").ST_Drawer;
 
 const std = @import("std");
@@ -64,6 +62,9 @@ const P_Init = p_setup.P_Init;
 const r_draw = @import("r_draw.zig");
 
 const r_main = @import("r_main.zig");
+
+const r_patch = @import("r_patch.zig");
+const Patch = r_patch.Patch;
 
 const s_sound = @import("s_sound.zig");
 const S_Init = s_sound.S_Init;
@@ -282,7 +283,7 @@ fn D_Display() void {
     // draw pause pic
     if (g_game.paused) {
         const y = if (am_map.automapactive) 4 else r_draw.viewwindowy + 4;
-        v_video.V_DrawPatchSigned(r_draw.viewwindowx + @divTrunc(r_draw.scaledviewwidth - 68, 2), y, 0, W_CacheLumpName(*c.patch_t, "M_PAUSE", .Cache));
+        v_video.V_DrawPatchSigned(r_draw.viewwindowx + @divTrunc(r_draw.scaledviewwidth - 68, 2), y, 0, W_CacheLumpName(*Patch, "M_PAUSE", .Cache));
     }
 
     // menus go directly to the screen
@@ -391,7 +392,7 @@ pub fn D_PageTicker() void {
 // D_PageDrawer
 //
 fn D_PageDrawer() void {
-    v_video.V_DrawPatch(0, 0, 0, W_CacheLumpName(*c.patch_t, pagename, .Cache));
+    v_video.V_DrawPatch(0, 0, 0, W_CacheLumpName(*Patch, pagename, .Cache));
 }
 
 //
@@ -823,7 +824,10 @@ pub fn D_DoomMain() noreturn {
             "        You will not receive technical support for modified games.\n" ++
             "                      press enter to continue\n" ++
             "===========================================================================\n", .{}) catch unreachable;
-        _ = c.getchar();
+        // Wait for a key press
+        var buf: [1]u8 = undefined;
+        var stdin = std.Io.File.stdin().readerStreaming(i_system.io, &buf);
+        _ = stdin.interface.takeByte() catch {};
     }
 
     // Check and print which version is executed.
