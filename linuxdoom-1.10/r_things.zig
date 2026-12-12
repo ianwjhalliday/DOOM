@@ -280,7 +280,7 @@ fn R_DrawVisSprite(
     if (vis.colormap) |cm| {
         r_draw.dc_colormap = cm;
         if (vis.mobjflags & MF_TRANSLATION != 0) {
-            r_main.colfunc = r_draw.R_DrawTranslatedColumn;
+            r_main.colfunc = r_main.transcolfunc;
             // The translation bits pick a table: 1 gray, 2 brown, 3 red.
             const table: usize = @intCast((vis.mobjflags & MF_TRANSLATION) >> MF_TRANSSHIFT);
             r_draw.dc_translation = &r_draw.translation_tables[table - 1];

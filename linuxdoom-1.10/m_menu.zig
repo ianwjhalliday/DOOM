@@ -999,8 +999,6 @@ fn M_ChangeDetail(choice: c_int) void {
     _ = choice;
     detailLevel = 1 - detailLevel;
 
-    // BUG: FIXME - does not work. Remove anyway? Low detail mode is bugged in
-    // linuxdoom and needs repair.
     r_main.R_SetViewSize(screenblocks, detailLevel);
 
     if (detailLevel == 0) {

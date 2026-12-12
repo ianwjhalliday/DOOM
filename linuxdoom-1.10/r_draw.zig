@@ -108,11 +108,9 @@ pub fn R_DrawColumnLow() void {
     // Zero length.
     if (dc_yh - dc_yl < 0) return;
 
-    // Blocky mode, need to multiply by 2.
-    dc_x <<= 1;
-
     const screen = &v_video.screens[0];
-    const x: usize = @intCast(viewwindowx + dc_x);
+    // Blocky mode, need to multiply by 2.
+    const x: usize = @intCast(viewwindowx + 2 * dc_x);
     const top: usize = @intCast(viewwindowy + dc_yl);
     const bottom: usize = @intCast(viewwindowy + dc_yh);
 
@@ -140,7 +138,6 @@ pub fn R_DrawFuzzColumn() void {
     // Zero length.
     if (dc_yh - dc_yl < 0) return;
 
-    // Does not work with blocky mode.
     const screen = &v_video.screens[0];
     const x: usize = @intCast(viewwindowx + dc_x);
     const top: usize = @intCast(viewwindowy + dc_yl);
@@ -150,6 +147,31 @@ pub fn R_DrawFuzzColumn() void {
         // Copy the pixel one row above or below, darkened through colormap 6.
         const neighbor = if (fuzzoffset[fuzzpos] > 0) y + 1 else y - 1;
         screen[y][x] = r_data.colormaps[6][screen[neighbor][x]];
+
+        fuzzpos = (fuzzpos + 1) % FUZZTABLE;
+    }
+}
+
+pub fn R_DrawFuzzColumnLow() void {
+    // Adjust borders. Low and high.
+    if (dc_yl == 0) dc_yl = 1;
+    if (dc_yh == viewheight - 1) dc_yh = viewheight - 2;
+
+    // Zero length.
+    if (dc_yh - dc_yl < 0) return;
+
+    const screen = &v_video.screens[0];
+    // Multiply by 2 for blocky mode
+    const x: usize = @intCast(viewwindowx + 2 * dc_x);
+    const top: usize = @intCast(viewwindowy + dc_yl);
+    const bottom: usize = @intCast(viewwindowy + dc_yh);
+
+    for (top .. bottom + 1) |y| {
+        // Copy the pixel one row above or below, darkened through colormap 6.
+        const neighbor = if (fuzzoffset[fuzzpos] > 0) y + 1 else y - 1;
+        const color = r_data.colormaps[6][screen[neighbor][x]];
+        screen[y][x] = color;
+        screen[y][x + 1] = color;
 
         fuzzpos = (fuzzpos + 1) % FUZZTABLE;
     }
@@ -178,6 +200,32 @@ pub fn R_DrawTranslatedColumn() void {
         const texrow = frac >> FRACBITS;
         const texel = if (texrow >= 0) dc_source[@intCast(texrow)] else (dc_source - @as(usize, @intCast(-texrow)))[0];
         row[x] = dc_colormap[dc_translation[texel]];
+        frac +%= fracstep;
+    }
+}
+
+pub fn R_DrawTranslatedColumnLow() void {
+    if (dc_yh - dc_yl < 0) return;
+
+    const screen = &v_video.screens[0];
+    // Multiply by 2 for blocky mode
+    const x: usize = @intCast(viewwindowx + 2 * dc_x);
+    const top: usize = @intCast(viewwindowy + dc_yl);
+    const bottom: usize = @intCast(viewwindowy + dc_yh);
+
+    const fracstep = dc_iscale;
+    var frac = dc_texturemid +% (dc_yl - r_main.centery) *% fracstep;
+
+    // Here we do an additional index remapping.
+    for (screen[top .. bottom + 1]) |*row| {
+        // The row can be -1 at the top of a post. The C reads the byte before
+        // the post's pixels then, its padding byte, which matches the first
+        // pixel.
+        const texrow = frac >> FRACBITS;
+        const texel = if (texrow >= 0) dc_source[@intCast(texrow)] else (dc_source - @as(usize, @intCast(-texrow)))[0];
+        const color = dc_colormap[dc_translation[texel]];
+        row[x] = color;
+        row[x + 1] = color;
         frac +%= fracstep;
     }
 }
@@ -240,13 +288,10 @@ pub fn R_DrawSpanLow() void {
     var xfrac = ds_xfrac;
     var yfrac = ds_yfrac;
 
-    // Blocky mode, need to multiply by 2.
-    ds_x1 <<= 1;
-    ds_x2 <<= 1;
-
     const row = &v_video.screens[0][@intCast(viewwindowy + ds_y)];
-    const left: usize = @intCast(viewwindowx + ds_x1);
-    const right: usize = @intCast(viewwindowx + ds_x2);
+    // Blocky mode, need to multiply by 2.
+    const left: usize = @intCast(viewwindowx + 2 * ds_x1);
+    const right: usize = @intCast(viewwindowx + 2 * ds_x2);
 
     // Vanilla counted steps in the doubled coordinates, drawing each span
     // twice as long and past the view's right edge. Step through the span's

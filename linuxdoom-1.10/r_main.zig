@@ -103,6 +103,7 @@ pub var extralight: c_int = 0;
 pub var colfunc: *const fn () void = undefined;
 pub var basecolfunc: *const fn () void = undefined;
 pub var fuzzcolfunc: *const fn () void = undefined;
+pub var transcolfunc: *const fn () void = undefined;
 pub var spanfunc: *const fn () void = undefined;
 
 /// The colormap a light row fades to at a great distance, 0 being full
@@ -216,12 +217,14 @@ pub fn R_ExecuteSetViewSize() void {
         colfunc = r_draw.R_DrawColumn;
         basecolfunc = r_draw.R_DrawColumn;
         fuzzcolfunc = r_draw.R_DrawFuzzColumn;
+        transcolfunc = r_draw.R_DrawTranslatedColumn;
         spanfunc = r_draw.R_DrawSpan;
     } else {
         // Low detail
         colfunc = r_draw.R_DrawColumnLow;
         basecolfunc = r_draw.R_DrawColumnLow;
-        fuzzcolfunc = r_draw.R_DrawFuzzColumn;
+        fuzzcolfunc = r_draw.R_DrawFuzzColumnLow;
+        transcolfunc = r_draw.R_DrawTranslatedColumnLow;
         spanfunc = r_draw.R_DrawSpanLow;
     }
 
