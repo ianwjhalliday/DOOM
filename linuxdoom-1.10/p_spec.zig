@@ -116,10 +116,10 @@ pub fn P_InitPicAnims() void {
         const numpics = picnum - basepic + 1;
         if (numpics < 2) {
             I_Error(
-                "P_InitPicAnims: bad cycle from %s to %s",
-                animdef.startname.ptr,
-                animdef.endname.ptr,
-            );
+                "P_InitPicAnims: bad cycle from {s} to {s}", .{
+                animdef.startname,
+                animdef.endname,
+            });
         }
 
         anims_buf[index] = .{
@@ -456,7 +456,7 @@ pub fn P_PlayerInSpecialSector(player: *Player) void {
             }
         },
 
-        else => I_Error("P_PlayerInSpecialSector: unknown special %i", sector.special),
+        else => I_Error("P_PlayerInSpecialSector: unknown special {d}", .{ sector.special }),
     }
 }
 

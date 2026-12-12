@@ -141,7 +141,7 @@ fn P_StartButton(line: *mapdefs.Line, w: ButtonWhere, texture: c_int, time: c_in
         }
     }
 
-    I_Error("P_StartButton: no button slots left!");
+    I_Error("P_StartButton: no button slots left!", .{});
 }
 
 /// Function that changes wall texture.

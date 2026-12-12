@@ -229,7 +229,7 @@ pub fn P_AddActivePlat(plat: *Plat) void {
             return;
         }
     }
-    I_Error("P_AddActivePlat: no more plats!");
+    I_Error("P_AddActivePlat: no more plats!", .{});
 }
 
 fn P_RemoveActivePlat(plat: *Plat) void {
@@ -241,5 +241,5 @@ fn P_RemoveActivePlat(plat: *Plat) void {
             return;
         }
     }
-    I_Error("P_RemoveActivePlat: can't find plat!");
+    I_Error("P_RemoveActivePlat: can't find plat!", .{});
 }

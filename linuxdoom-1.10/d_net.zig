@@ -214,7 +214,7 @@ fn ExpandTics(low: c_int) c_int {
         return (maketic & ~lowbytemask) + 256 + low;
     }
 
-    I_Error("ExpandTics: strange value %i at maketic %i", low, maketic);
+    I_Error("ExpandTics: strange value {d} at maketic {d}", .{ low, maketic });
     return 0;
 }
 
@@ -235,7 +235,7 @@ fn HSendPacket(node: usize, flags: c_uint) void {
     }
 
     if (!g_game.netgame) {
-        I_Error("Tried to transmit to another node");
+        I_Error("Tried to transmit to another node", .{});
     }
 
     doomcom.command = CMD_SEND;
@@ -383,7 +383,7 @@ fn GetPackets() void {
 
         // check for a remote game kill
         if (netbuffer.checksum & NCMD_KILL != 0) {
-            I_Error("Killed by network driver");
+            I_Error("Killed by network driver", .{});
         }
 
         nodeforplayer[netconsole] = netnode;
@@ -505,7 +505,7 @@ pub fn NetUpdate() void {
             netbuffer.starttic = @truncate(@as(usize, @intCast(realstart)));
             netbuffer.numtics = @intCast(maketic - realstart);
             if (netbuffer.numtics > BACKUPTICS) {
-                I_Error("NetUpdate: netbuffer.numtics > BACKUPTICS");
+                I_Error("NetUpdate: netbuffer.numtics > BACKUPTICS", .{});
             }
 
             resendto[i] = maketic - doomcom.extratics;
@@ -545,7 +545,7 @@ fn CheckAbort() void {
         : (d_main.eventtail = (1 + d_main.eventtail) & (MAXEVENTS - 1)) {
         const ev = &d_main.events[d_main.eventtail];
         if (ev.type == .KeyDown and ev.data1 == KEY_ESCAPE) {
-            I_Error("Network game synchronization aborted.");
+            I_Error("Network game synchronization aborted.", .{});
         }
     }
 }
@@ -570,7 +570,7 @@ fn D_ArbitrateNetStart() void {
 
             if (netbuffer.checksum & NCMD_SETUP != 0) {
                 if (netbuffer.player != VERSION) {
-                    I_Error("Different DOOM versions cannot play a net game!");
+                    I_Error("Different DOOM versions cannot play a net game!", .{});
                 }
                 d_main.startskill = @fromBackingInt(netbuffer.retransmitfrom & 15);
                 g_game.setDeathmatchMode((netbuffer.retransmitfrom & 0xc0) >> 6);
@@ -644,7 +644,7 @@ pub fn D_CheckNetGame() void {
     // I_InitNetwork sets doomcom and netgame
     I_InitNetwork();
     if (doomcom.id != DOOMCOM_ID) {
-        I_Error("Doomcom buffer invalid!");
+        I_Error("Doomcom buffer invalid!", .{});
     }
 
     netbuffer = &doomcom.data;
@@ -810,7 +810,7 @@ pub fn TryRunTics() void {
         }
 
         if (lowtic < @divTrunc(g_game.gametic, ticdup)) {
-            I_Error("TryRunTics: lowtic < gametic");
+            I_Error("TryRunTics: lowtic < gametic", .{});
         }
 
         // don't stay in here forever -- give the menu a chance to work
@@ -824,7 +824,7 @@ pub fn TryRunTics() void {
     while (counts > 0) : (counts -= 1) {
         for (0..@intCast(ticdup)) |i| {
             if (@divTrunc(g_game.gametic, ticdup) > lowtic) {
-                I_Error("gametic>lowtic");
+                I_Error("gametic>lowtic", .{});
             }
 
             if (d_main.advancedemo) {

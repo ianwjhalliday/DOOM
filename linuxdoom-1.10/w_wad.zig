@@ -36,7 +36,7 @@ var reloadname: ?[]const u8 = null;
 
 fn filelength(file: std.Io.File) c_int {
     const length = file.length(i_system.io) catch {
-        I_Error("Error fstating");
+        I_Error("Error fstating", .{});
     };
 
     return @intCast(length);
@@ -58,7 +58,7 @@ fn ExtractFileBase(path: []const u8, dest: []u8) void {
         length += 1;
         if (length == 9) {
             const pathZ = std.heap.c_allocator.dupeSentinel(u8, path, 0) catch unreachable;
-            I_Error("Filename base of %s >8 chars", pathZ.ptr);
+            I_Error("Filename base of {s} >8 chars", .{ pathZ });
         }
 
         dest[length - 1] = std.ascii.toUpper(path[i]);
@@ -118,14 +118,14 @@ pub fn W_AddFile(_filename: []const u8) void {
         // WAD file
         var header_bytes: [@sizeOf(WadInfo)]u8 = undefined;
         _ = file.readPositionalAll(i_system.io, &header_bytes, 0) catch {
-            I_Error("Failed to read WAD header");
+            I_Error("Failed to read WAD header", .{});
         };
         var header = std.mem.bytesAsValue(WadInfo, &header_bytes);
         if (!std.mem.eql(u8, &header.identification, "IWAD")) {
             // Homebrew levels?
             if (!std.mem.eql(u8, &header.identification, "PWAD")) {
                 const filenameZ = std.heap.c_allocator.dupeSentinel(u8, filename, 0) catch unreachable;
-                I_Error("Wad file %s doesn't have IWAD or PWAD id", filenameZ.ptr);
+                I_Error("Wad file {s} doesn't have IWAD or PWAD id", .{ filenameZ });
             }
 
             // ???modifiedgame = true;
@@ -134,18 +134,18 @@ pub fn W_AddFile(_filename: []const u8) void {
         header.numlumps = LONG(header.numlumps);
         header.infotableofs = LONG(header.infotableofs);
         fileinfo = allocator.alloc(FileLump, @intCast(header.numlumps)) catch {
-            I_Error("W_AddFile: Alloc lumps failed. numlumps = %d", header.numlumps);
+            I_Error("W_AddFile: Alloc lumps failed. numlumps = {d}", .{ header.numlumps });
         };
 
         _ = file.readPositionalAll(i_system.io, std.mem.sliceAsBytes(fileinfo), @intCast(header.infotableofs)) catch {
-            I_Error("Failed to read WAD lump infos");
+            I_Error("Failed to read WAD lump infos", .{});
         };
     }
 
     // Fill in lumpinfo
     const new_len = lumpinfo.len + fileinfo.len;
     lumpinfo = std.heap.c_allocator.realloc(lumpinfo, new_len) catch {
-        I_Error("Couldn't realloc lumpinfo");
+        I_Error("Couldn't realloc lumpinfo", .{});
     };
 
     const storehandle = if (reloadname != null) -1 else file.handle;
@@ -174,12 +174,12 @@ pub fn W_Reload() void {
 
     const file = std.Io.Dir.cwd().openFile(i_system.io, reloadname.?, .{}) catch {
         const reloadnameZ = std.heap.c_allocator.dupeSentinel(u8, reloadname.?, 0) catch unreachable;
-        I_Error("W_Reload: couldn't open %s", reloadnameZ.ptr);
+        I_Error("W_Reload: couldn't open {s}", .{ reloadnameZ });
     };
 
     var header_bytes: [@sizeOf(WadInfo)]u8 = undefined;
     _ = file.readPositionalAll(i_system.io, &header_bytes, 0) catch {
-        I_Error("W_Reload: Failed to read WAD header");
+        I_Error("W_Reload: Failed to read WAD header", .{});
     };
     var header = std.mem.bytesAsValue(WadInfo, &header_bytes);
     header.numlumps = LONG(header.numlumps);
@@ -190,11 +190,11 @@ pub fn W_Reload() void {
     const allocator = arena.allocator();
 
     const fileinfo = allocator.alloc(FileLump, @intCast(header.numlumps)) catch {
-        I_Error("W_Reload: Alloc lumps failed. numlumps = %d", header.numlumps);
+        I_Error("W_Reload: Alloc lumps failed. numlumps = {d}", .{ header.numlumps });
     };
 
     _ = file.readPositionalAll(i_system.io, std.mem.sliceAsBytes(fileinfo), @intCast(header.infotableofs)) catch {
-        I_Error("W_Reload: Failed to read WAD lump infos");
+        I_Error("W_Reload: Failed to read WAD lump infos", .{});
     };
 
     for (reloadlump..reloadlump + @as(usize, @intCast(header.numlumps))) |i| {
@@ -229,7 +229,7 @@ pub fn W_InitMultipleFiles(filenames: [][]const u8) void {
 
     // will be reallocated as lumps are added
     lumpinfo = std.heap.c_allocator.alloc(LumpInfo, 0) catch {
-        I_Error("W_InitFiles: failed to allocate initial lumpinfo_slice");
+        I_Error("W_InitFiles: failed to allocate initial lumpinfo_slice", .{});
     };
 
     for (filenames) |filename| {
@@ -237,12 +237,12 @@ pub fn W_InitMultipleFiles(filenames: [][]const u8) void {
     }
 
     if (lumpinfo.len == 0) {
-        I_Error("W_InitFiles: no files found");
+        I_Error("W_InitFiles: no files found", .{});
     }
 
     // set up caching
     lumpcache = std.heap.c_allocator.alloc(?*anyopaque, lumpinfo.len) catch {
-        I_Error("Couldn't allocate lumpcache");
+        I_Error("Couldn't allocate lumpcache", .{});
     };
 
     @memset(lumpcache, null);
@@ -287,7 +287,7 @@ pub fn W_GetNumForName(name: []const u8) c_int {
     const i = W_CheckNumForName(name);
 
     if (i == -1) {
-        I_Error("W_GetNumForName: %.*s not found!", @as(c_int, @intCast(name.len)), name.ptr);
+        I_Error("W_GetNumForName: {s} not found!", .{ std.mem.sliceTo(name, 0) });
     }
 
     return i;
@@ -299,7 +299,7 @@ pub fn W_GetNumForName(name: []const u8) c_int {
 //
 pub fn W_LumpLength(lump: c_int) usize {
     if (lump >= lumpinfo.len) {
-        I_Error("W_LumpLength: %i >= numlumps", lump);
+        I_Error("W_LumpLength: {d} >= numlumps", .{ lump });
     }
 
     return @intCast(lumpinfo[@intCast(lump)].size);
@@ -312,7 +312,7 @@ pub fn W_LumpLength(lump: c_int) usize {
 //
 pub fn W_ReadLump(lump: c_int, dest: *anyopaque) void {
     if (lump >= lumpinfo.len) {
-        I_Error("W_ReadLump: %i >= numlumps", lump);
+        I_Error("W_ReadLump: {d} >= numlumps", .{ lump });
     }
 
     const l = lumpinfo[@intCast(lump)];
@@ -321,7 +321,7 @@ pub fn W_ReadLump(lump: c_int, dest: *anyopaque) void {
         // reloadable file, so use open / read / close
         break :blk std.Io.Dir.cwd().openFile(i_system.io, reloadname.?, .{}) catch {
             const reloadnameZ = std.heap.c_allocator.dupeSentinel(u8, reloadname.?, 0) catch unreachable;
-            I_Error("W_ReadLump: couldn't open %s", reloadnameZ.ptr);
+            I_Error("W_ReadLump: couldn't open {s}", .{ reloadnameZ });
         };
     } else .{ .handle = l.handle, .flags = .{ .nonblocking = false } };
     defer if (l.handle == -1) file.close(i_system.io);
@@ -331,7 +331,7 @@ pub fn W_ReadLump(lump: c_int, dest: *anyopaque) void {
     const count = file.readPositionalAll(i_system.io, buffer, @intCast(l.position)) catch 0;
 
     if (count < l.size) {
-        I_Error("W_ReadLump: only read %i of %i bytes of lump %i", @as(c_int, @intCast(count)), l.size, lump);
+        I_Error("W_ReadLump: only read {d} of {d} bytes of lump {d}", .{ count, l.size, lump });
     }
 }
 
@@ -341,7 +341,7 @@ pub fn W_ReadLump(lump: c_int, dest: *anyopaque) void {
 //
 pub fn W_CacheLumpNum(comptime T: type, lump: c_int, tag: Z_Tag) T {
     if (lump >= lumpinfo.len) {
-        I_Error("W_CacheLumpNum: %i >= numlumps", lump);
+        I_Error("W_CacheLumpNum: {d} >= numlumps", .{ lump });
     }
 
     if (lumpcache[@intCast(lump)] == null) {

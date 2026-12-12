@@ -101,7 +101,7 @@ pub fn I_ZoneBase(size: *c_int) [*]u8 {
     if (std.heap.c_allocator.alloc(u8, @intCast(size.*))) |p| {
         return p.ptr;
     } else |_| {
-        I_Error("I_ZoneBase: Failed to allocate zone memory\n");
+        I_Error("I_ZoneBase: Failed to allocate zone memory", .{});
     }
 }
 
@@ -135,15 +135,11 @@ pub fn I_WaitVBL(count: c_int) void {
     _ = c.usleep(@intCast(count * (1000000/70)));
 }
 
-// TODO: Switch to slice for variadic args and remove `callconv(.c)`
-pub fn I_Error(errormsg: [*:0]const u8, ...) callconv(.c) noreturn {
-    // Flush pending stdout first so the error comes after it.
+pub fn I_Error(comptime fmt: []const u8, args: anytype) noreturn {
     _ = c.fflush(c.stdout());
-    var argptr = @cVaStart();
-    _ = c.fprintf(c.stderr(), "Error: ");
-    _ = c.vfprintf(c.stderr(), errormsg, argptr);
-    _ = c.fprintf(c.stderr(), "\n");
-    @cVaEnd(&argptr);
+    stderr().print("Error: " ++ fmt ++ "\n", args) catch {};
+
+    if (@import("builtin").optimize.runtimeSafety()) std.debug.dumpCurrentStackTrace(.{ .first_address = @returnAddress() });
 
     // Shutdown. Here might be other errors.
     if (g_game.demorecording) {

@@ -538,7 +538,7 @@ fn P_HitSlideLine(ld: *const mapdefs.Line) void {
 fn PTR_SlideTraverse(in: *Intercept) bool {
     const li = switch(in.d) {
         .line => |line| line,
-        else => I_Error("PTR_SlideTraverse: not a line?"),
+        else => I_Error("PTR_SlideTraverse: not a line?", .{}),
     };
 
     if (li.flags & ML_TWOSIDED == 0) {

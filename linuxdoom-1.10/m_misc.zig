@@ -34,20 +34,20 @@ pub fn M_WriteFile(name: []const u8, source: []const u8) bool {
 //
 pub fn M_ReadFile(name: []const u8) []u8 {
     const file = std.Io.Dir.cwd().openFile(i_system.io, name, .{}) catch {
-        I_Error("Couldn't read file %s", name.ptr);
+        I_Error("Couldn't read file {s}", .{ name });
     };
     defer file.close(i_system.io);
 
     const length = file.length(i_system.io) catch {
-        I_Error("Couldn't read file %s", name.ptr);
+        I_Error("Couldn't read file {s}", .{ name });
     };
     const buf = zone.alloc(u8, @intCast(length), .Static, null);
 
     const count = file.readPositionalAll(i_system.io, buf, 0) catch {
-        I_Error("Couldn't read file %s", name.ptr);
+        I_Error("Couldn't read file {s}", .{ name });
     };
     if (count < length) {
-        I_Error("Couldn't read file %s", name.ptr);
+        I_Error("Couldn't read file {s}", .{ name });
     }
 
     return buf;
@@ -336,7 +336,7 @@ pub fn M_ScreenShot() void {
             break;  // file doesn't exist
         };
     } else {
-        I_Error("M_ScreenShot: Couldn't create a PCX");
+        I_Error("M_ScreenShot: Couldn't create a PCX", .{});
     }
 
     WritePCXfile(name, linear, SCREENWIDTH, SCREENHEIGHT, W_CacheLumpName([*]u8, "PLAYPAL", .Cache));

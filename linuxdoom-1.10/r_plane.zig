@@ -141,7 +141,7 @@ pub fn R_FindPlane(height: fixed_t, picnum: c_int, lightlevel: c_int) *VisPlane 
     }
 
     if (visplane_count == visplanes.len) {
-        I_Error("R_FindPlane: no more visplanes");
+        I_Error("R_FindPlane: no more visplanes", .{});
     }
 
     const pl = &visplanes[visplane_count];
@@ -173,7 +173,7 @@ pub fn R_CheckPlane(pl: *VisPlane, start: c_int, stop: c_int) *VisPlane {
     }
 
     if (visplane_count == visplanes.len) {
-        I_Error("R_CheckPlane: no more visplanes");
+        I_Error("R_CheckPlane: no more visplanes", .{});
     }
 
     // make a new visplane

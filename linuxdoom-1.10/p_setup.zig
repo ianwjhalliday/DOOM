@@ -462,7 +462,7 @@ fn P_GroupLines() void {
             }
         }
         if (j != sector.linecount) {
-            I_Error("P_GroupLines: miscounted");
+            I_Error("P_GroupLines: miscounted", .{});
         }
         linebuffer += j;
 

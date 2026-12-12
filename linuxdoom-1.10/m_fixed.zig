@@ -32,7 +32,7 @@ fn FixedDiv2(a : fixed_t, b: fixed_t) fixed_t {
     const c = @as(f64, @floatFromInt(a)) / @as(f64, @floatFromInt(b)) * FRACUNIT;
 
     if (c >= 2147483648.0 or c < -2147483648.0) {
-        I_Error("FixedDiv: divide by zero");
+        I_Error("FixedDiv: divide by zero", .{});
     }
 
     return @trunc(c);

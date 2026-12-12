@@ -37,7 +37,7 @@ fn UDPsocket() std.c.fd_t {
     // allocate a socket
     const s = std.c.socket(std.c.AF.INET, std.c.SOCK.DGRAM, std.c.IPPROTO.UDP);
     if (s < 0) {
-        I_Error("can't create socket: %s", @tagName(std.posix.errno(s)).ptr);
+        I_Error("can't create socket: {s}", .{ @tagName(std.posix.errno(s)) });
     }
     return s;
 }
@@ -54,7 +54,7 @@ fn BindToLocalPort(s: std.c.fd_t, port: u16) void {
 
     const rc = std.c.bind(s, @ptrCast(&address), @sizeOf(std.c.sockaddr.in));
     if (rc < 0) {
-        I_Error("BindToPort: bind: %s", @tagName(std.posix.errno(rc)).ptr);
+        I_Error("BindToPort: bind: {s}", .{ @tagName(std.posix.errno(rc)) });
     }
 }
 
@@ -90,7 +90,7 @@ fn PacketSend() void {
         @sizeOf(std.c.sockaddr.in)
     );
     // Send errors are ignored, as they were in the original:
-    // I_Error("SendPacket error: %s", strerror(errno));
+    // I_Error("SendPacket error: {s}", .{ strerror(errno) });
 }
 
 
@@ -113,7 +113,7 @@ fn PacketGet() void {
     if (rc < 0) {
         const err = std.posix.errno(rc);
         if (err != .AGAIN) {
-            I_Error("GetPacket: %s", @tagName(err).ptr);
+            I_Error("GetPacket: {s}", .{ @tagName(err) });
         }
         d_net.doomcom.remotenode = -1;               // no packet
         return;
@@ -178,7 +178,7 @@ pub fn I_InitNetwork() void {
     i = M_CheckParm("-port");
     if (i != 0 and i < m_argv.myargs.len - 1) {
         DOOMPORT = std.fmt.parseInt(u16, m_argv.myargs[i + 1], 0) catch {
-            I_Error("Couldn't parse value for -port: '%s'\n", m_argv.myargs[i + 1].ptr);
+            I_Error("Couldn't parse value for -port: '{s}'", .{ m_argv.myargs[i + 1] });
         };
         i_system.stdout().print("using alternate port {}\n", .{DOOMPORT}) catch unreachable;
     }
@@ -215,7 +215,7 @@ pub fn I_InitNetwork() void {
             sendaddress[numnodes].addr = c.inet_addr(arg[1..]);
         } else {
             const hostentry = c.gethostbyname(arg) orelse
-                I_Error("gethostbyname: couldn't find %s", arg.ptr);
+                I_Error("gethostbyname: couldn't find {s}", .{ arg });
             sendaddress[numnodes].addr
                 = mem.bytesAsValue(u32, hostentry[0].h_addr_list[0][0..4]).*;
         }
@@ -242,6 +242,6 @@ pub fn I_NetCmd() void {
     } else if (d_net.doomcom.command == d_net.CMD_GET) {
         PacketGet();
     } else {
-        I_Error("Bad net cmd: %i\n", d_net.doomcom.command);
+        I_Error("Bad net cmd: {d}", .{ d_net.doomcom.command });
     }
 }

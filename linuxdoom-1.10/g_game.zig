@@ -680,8 +680,8 @@ pub fn G_Ticker() void {
             if (netgame and !netdemo and @mod(gametic, d_net.ticdup) == 0) {
                 if (gametic > d_net.BACKUPTICS
                     and consistancy[i][buf] != cmd.consistancy) {
-                    I_Error("consistency failure (%i should be %i)",
-                            cmd.consistancy, consistancy[i][buf]);
+                    I_Error("consistency failure ({d} should be {d})",
+                            .{ cmd.consistancy, consistancy[i][buf] });
                 }
                 if (players[i].mo != null) {
                     consistancy[i][buf] = @truncate(players[i].mo.?.x);
@@ -853,7 +853,7 @@ fn G_CheckSpot(playernum: usize, mthing: *MapThing) bool {
 pub fn G_DeathMatchSpawnPlayer(playernum: usize) void {
     const selections = p_setup.deathmatch_p - &p_setup.deathmatchstarts[0];
     if (selections < 4) {
-        I_Error("Only %i deathmatch spots, 4 required", selections);
+        I_Error("Only {d} deathmatch spots, 4 required", .{ selections });
     }
 
     for (0..20) |_| {
@@ -1163,7 +1163,7 @@ fn G_DoLoadGame() void {
         // BUG: A save from another version is skipped without telling the
         // player. A message like GGSAVED would fit; an I_Error would not.
         error.WrongVersion => return,
-        else => I_Error("Bad savegame"),
+        else => I_Error("Bad savegame", .{}),
     };
 
     if (r_main.setsizeneeded) {
@@ -1204,7 +1204,7 @@ fn G_DoSaveGame() void {
     var aw: std.Io.Writer.Allocating = .init(std.heap.c_allocator);
     defer aw.deinit();
 
-    writeSaveGame(&aw.writer) catch I_Error("Out of memory writing savegame");
+    writeSaveGame(&aw.writer) catch I_Error("Out of memory writing savegame", .{});
     _ = M_WriteFile(name, aw.written());
 
     gameaction = .Nothing;
@@ -1539,7 +1539,7 @@ pub fn G_TimeDemo(name: []const u8) void {
 pub fn G_CheckDemoStatus() bool {
     if (timingdemo) {
         const endtime = I_GetTime();
-        I_Error("timed %i gametics in %i realtics", gametic, endtime-starttime);
+        I_Error("timed {d} gametics in {d} realtics", .{ gametic, endtime - starttime });
     }
 
     if (demoplayback) {
@@ -1570,7 +1570,7 @@ pub fn G_CheckDemoStatus() bool {
         _ = M_WriteFile(demoname, demobuffer[0..len]);
         z_zone.free(demobufferslice);
         demorecording = false;
-        I_Error("Demo %s recorded", &demonamebuf);
+        I_Error("Demo {s} recorded", .{ demoname });
     }
 
     return false;

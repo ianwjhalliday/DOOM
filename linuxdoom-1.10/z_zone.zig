@@ -143,7 +143,7 @@ fn Z_Malloc(requested_size: i32, tag: Z_Tag, user: ?*?*anyopaque) *anyopaque {
     while (true) {
         if (rover == start) {
             // scanned all the way around the list
-            I_Error("Z_Malloc: failed on allocation of %i bytes", size);
+            I_Error("Z_Malloc: failed on allocation of {d} bytes", .{ size });
         }
 
         if (rover.user != null) {
@@ -193,7 +193,7 @@ fn Z_Malloc(requested_size: i32, tag: Z_Tag, user: ?*?*anyopaque) *anyopaque {
         @as(*[*]u8, @ptrCast(user)).* = @as([*]u8, @ptrCast(base)) + @sizeOf(MemBlock);
     } else {
         if (@backingInt(tag) >= @backingInt(Z_Tag.PurgeLevel)) {
-            I_Error("Z_Malloc: an owner is required for purgable blocks");
+            I_Error("Z_Malloc: an owner is required for purgable blocks", .{});
         }
 
         // mark as in-use, but unowned
@@ -215,7 +215,7 @@ pub fn Z_Free(ptr: *anyopaque) void {
     var block = MemBlock.fromPtr(ptr);
 
     if (block.id != ZONEID) {
-        I_Error("Z_Free: freed a pointer without ZONEID");
+        I_Error("Z_Free: freed a pointer without ZONEID", .{});
     }
 
     if (@intFromPtr(block.user) > 0x100) {
@@ -266,12 +266,11 @@ pub fn Z_ChangeTag(ptr: *anyopaque, tag: Z_Tag) void {
     const block = MemBlock.fromPtr(ptr);
 
     if (block.id != ZONEID) {
-        // TODO: Restore line number display on this I_Error() call (consider stack trace in all I_Error() calls)
-        I_Error("Z_ChangeTag: freed a pointer without ZONEID");
+        I_Error("Z_ChangeTag: freed a pointer without ZONEID", .{});
     }
 
     if (@backingInt(tag) >= @backingInt(Z_Tag.PurgeLevel) and @intFromPtr(block.user) < 0x100) {
-        I_Error("Z_ChangeTag: an owner is required for purgable blocks");
+        I_Error("Z_ChangeTag: an owner is required for purgable blocks", .{});
     }
 
     block.tag = tag;
@@ -374,15 +373,15 @@ pub fn Z_CheckHeap() void {
         }
 
         if (@intFromPtr(block) + @as(usize, @intCast(block.size)) != @intFromPtr(block.next)) {
-            I_Error("Z_CheckHeap: block size does not touch the next block\n");
+            I_Error("Z_CheckHeap: block size does not touch the next block", .{});
         }
 
         if (block.next.prev != block) {
-            I_Error("Z_CheckHeap: next block doesn't have proper back link\n");
+            I_Error("Z_CheckHeap: next block doesn't have proper back link", .{});
         }
 
         if (block.user == null and block.next.user == null) {
-            I_Error("Z_CheckHeap: two consecutive free blocks\n");
+            I_Error("Z_CheckHeap: two consecutive free blocks", .{});
         }
     }
 }

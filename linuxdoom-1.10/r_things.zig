@@ -78,20 +78,20 @@ const SpriteBuilder = struct {
     frames: [29]BuilderFrame = @splat(.{}),
     max_frame: i32 = -1, // the highest frame installed, -1 if none
 
-    fn install(self: *SpriteBuilder, lump: c_int, frame: usize, rotation: u8, flipped: bool) void {
+    fn install(self: *SpriteBuilder, lump: c_int, frame: u8, rotation: u8, flipped: bool) void {
         if (frame >= 29 or rotation > 8) {
-            I_Error("R_InitSprites: Bad frame characters in lump %i", lump);
+            I_Error("R_InitSprites: Bad frame characters in lump {d}", .{ lump });
         }
 
-        self.max_frame = @max(self.max_frame, @as(i32, @intCast(frame)));
+        self.max_frame = @max(self.max_frame, frame);
 
         if (rotation == 0) {
             // the lump should be used for all rotations
             if (self.frames[frame].rotate) |rotate|
                 if (rotate) {
-                    I_Error("R_InitSprites: Sprite %s frame %c has rotations and a rot=0 lump", self.name.ptr, @as(c_int, @intCast('A' + frame)));
+                    I_Error("R_InitSprites: Sprite {s} frame {c} has rotations and a rot=0 lump", .{ self.name, 'A' + frame });
                 } else {
-                    I_Error("R_InitSprites: Sprite %s frame %c has multiple rot=0 lump", self.name.ptr, @as(c_int, @intCast('A' + frame)));
+                    I_Error("R_InitSprites: Sprite {s} frame {c} has multiple rot=0 lump", .{ self.name, 'A' + frame });
                 };
 
             self.frames[frame].rotate = false;
@@ -105,7 +105,7 @@ const SpriteBuilder = struct {
 
         // the lump is only used for one rotation
         if (self.frames[frame].rotate == false) {
-            I_Error("R_InitSprites: Sprite %s frame %c has rotations and a rot=0 lump", self.name.ptr, @as(c_int, @intCast('A' + frame)));
+            I_Error("R_InitSprites: Sprite {s} frame {c} has rotations and a rot=0 lump", .{ self.name, 'A' + frame });
         }
 
         self.frames[frame].rotate = true;
@@ -113,7 +113,7 @@ const SpriteBuilder = struct {
         // make zero based; lump names count rotations from 1
         const r = rotation - 1;
         if (self.frames[frame].lump[r] != -1) {
-            I_Error("R_InitSprites: Sprite %s : %c : %c has two lumps mapped to it", self.name.ptr, @as(c_int, @intCast('A' + frame)), '1' + r);
+            I_Error("R_InitSprites: Sprite {s} : {c} : {c} has two lumps mapped to it", .{ self.name, 'A' + frame, '1' + r });
         }
 
         self.frames[frame].lump[r] = @intCast(lump - r_data.firstspritelump);
@@ -174,11 +174,11 @@ fn R_InitSpriteDefs(namelist: []const [:0]const u8) void {
         const num_frames: usize = @intCast(builder.max_frame + 1);
         for (builder.frames[0..num_frames], 0..) |*frame, frame_num| {
             const rotate = frame.rotate orelse
-                I_Error("R_InitSprites: No patches found for %s frame %c", name.ptr, @as(c_int, @intCast('A' + frame_num)));
+                I_Error("R_InitSprites: No patches found for {s} frame {c}", .{ name, @as(u8, @intCast('A' + frame_num)) });
 
             // must have all 8 frames
             if (rotate) for (0..8) |r| if (frame.lump[r] == -1)
-                I_Error("R_InitSprites: Sprite %s frame %c is missing rotations", name.ptr, @as(c_int, @intCast('A' + frame_num)));
+                I_Error("R_InitSprites: Sprite {s} frame {c} is missing rotations", .{ name, @as(u8, @intCast('A' + frame_num)) });
         }
 
         // allocate the frames present and copy them in

@@ -102,7 +102,7 @@ fn loadPatchLookup(allocator: std.mem.Allocator) []const c_int {
     const names = std.mem.bytesAsSlice([8]u8, pnames[4..][0 .. count * 8]);
 
     const lookup = allocator.alloc(c_int, count) catch
-        I_Error("R_InitTextures: can't allocate the patch lookup\n");
+        I_Error("R_InitTextures: can't allocate the patch lookup", .{});
 
     for (lookup, names) |*lump, *name| {
         lump.* = w_wad.W_CheckNumForName(name);
@@ -126,7 +126,7 @@ fn parseTexture(entry: []const u8, patch_lookup: []const c_int) Texture {
             .lump = patch_lookup[pnames_index],
         };
         if (patch.lump == -1) {
-            I_Error("R_InitTextures: Missing patch in texture %.8s", &name);
+            I_Error("R_InitTextures: Missing patch in texture {s}", .{ std.mem.sliceTo(&name, 0) });
         }
     }
 
@@ -217,7 +217,7 @@ fn R_InitTextures() void {
 
 fn R_GenerateLookup(texture: *Texture, texnum: usize) void {
     const patchcount = std.heap.c_allocator.alloc(u8, @intCast(texture.width)) catch {
-        I_Error("R_GenerateLookup: can't allocate the patchcount\n");
+        I_Error("R_GenerateLookup: can't allocate the patchcount", .{});
     };
     defer std.heap.c_allocator.free(patchcount);
     @memset(patchcount, 0);
@@ -247,7 +247,7 @@ fn R_GenerateLookup(texture: *Texture, texnum: usize) void {
             col.* = .{ .composite = @intCast(texture.composite_size) };
 
             if (texture.composite_size > 0x10000 - texture.height) {
-                I_Error("R_GenerateLookup: texture %zu is >64k", texnum);
+                I_Error("R_GenerateLookup: texture {d} is >64k", .{ texnum });
             }
 
             texture.composite_size += @intCast(texture.height);
@@ -389,7 +389,7 @@ fn R_DrawColumnInCache(column: [*]const u8, cache: []u8, originy: c_int) void {
 pub fn R_FlatNumForName(name: []const u8) c_int {
     const i = w_wad.W_CheckNumForName(name);
     if (i == -1) {
-        I_Error("R_FlatNumForName: %.*s not found", @as(c_int, @intCast(name.len)), name.ptr);
+        I_Error("R_FlatNumForName: {s} not found", .{ std.mem.sliceTo(name, 0) });
     }
     return i - firstflat;
 }
@@ -409,7 +409,7 @@ pub fn R_CheckTextureNumForName(name: []const u8) ?c_int {
 
 pub fn R_TextureNumForName(name: []const u8) c_int {
     return R_CheckTextureNumForName(name) orelse {
-        I_Error("R_TextureNumForName: %.*s not found", @as(c_int, @intCast(name.len)), name.ptr);
+        I_Error("R_TextureNumForName: {s} not found", .{ std.mem.sliceTo(name, 0) });
     };
 }
 
@@ -419,7 +419,7 @@ pub fn R_PrecacheLevel() void {
 
     // Precache flats
     const flatpresent = std.heap.c_allocator.alloc(bool, numflats) catch {
-        I_Error("R_PrecacheLevel: can't allocate the flatpresent list\n");
+        I_Error("R_PrecacheLevel: can't allocate the flatpresent list", .{});
     };
     defer std.heap.c_allocator.free(flatpresent);
     @memset(flatpresent, false);
@@ -436,7 +436,7 @@ pub fn R_PrecacheLevel() void {
 
     // Precache textures.
     const texturepresent = std.heap.c_allocator.alloc(bool, textures.len) catch {
-        I_Error("R_PrecacheLevel: can't allocate the texturepresent list\n");
+        I_Error("R_PrecacheLevel: can't allocate the texturepresent list", .{});
     };
     defer std.heap.c_allocator.free(texturepresent);
     @memset(texturepresent, false);
@@ -460,7 +460,7 @@ pub fn R_PrecacheLevel() void {
 
     // Precache sprites.
     const spritepresent = std.heap.c_allocator.alloc(bool, r_things.sprites.len) catch {
-        I_Error("R_PrecacheLevel: can't allocate the spritepresent list\n");
+        I_Error("R_PrecacheLevel: can't allocate the spritepresent list", .{});
     };
     defer std.heap.c_allocator.free(spritepresent);
     @memset(spritepresent, false);

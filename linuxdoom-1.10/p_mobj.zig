@@ -952,9 +952,9 @@ pub fn P_SpawnMapThing(mthing: *MapThing) void {
 
     // find which type to spawn
     const mt = MObjType.fromDoomEdNum(mthing.type) orelse
-        I_Error("P_SpawnMapThing: Unknown type %d at (%d, %d)",
+        I_Error("P_SpawnMapThing: Unknown type {d} at ({d}, {d})", .{
             mthing.type,
-            mthing.x, mthing.y);
+            mthing.x, mthing.y});
     const info = mt.info();
 
     // don't spawn keycards and players in deathmatch

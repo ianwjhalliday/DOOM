@@ -467,7 +467,7 @@ fn D_AddFile(file: []const u8) void {
     numwadfiles += 1;
 
     if (numwadfiles == wadfiles.len) {
-        I_Error("Too many wadfiles\n");
+        I_Error("Too many wadfiles", .{});
     }
 
     const newfile = std.heap.c_allocator.dupe(u8, file) catch unreachable;
@@ -507,7 +507,7 @@ fn IdentifyVersion() void {
     const doom2fwad = fmt.allocPrint(allocator, "{s}/doom2f.wad", .{doomwaddir}) catch unreachable;
 
     const home = i_system.environ_map.get("HOME") orelse {
-        I_Error("Please set $HOME to your home directory");
+        I_Error("Please set $HOME to your home directory", .{});
     };
     basedefault = fmt.bufPrint(&basedefault_buf, "{s}/.doomrc", .{home}) catch unreachable;
 
@@ -596,7 +596,7 @@ fn IdentifyVersion() void {
 
     // We don't abort. Let's see what the PWAD contains.
     //exit(1);
-    //I_Error ("Game mode indeterminate\n");
+    //I_Error ("Game mode indeterminate", .{});
 }
 
 //
@@ -606,9 +606,9 @@ fn IdentifyVersion() void {
 fn FindResponseFile() void {
     const stdout = i_system.stdout();
     const name = m_argv.M_ExpandResponseFile(std.heap.c_allocator, i_system.io) catch |err| switch (err) {
-        error.OutOfMemory => I_Error("\nOut of memory reading the response file!"),
-        error.FileNotFound => I_Error("\nNo such response file!"),
-        else => I_Error("\nCouldn't read the response file: %s", @errorName(err).ptr),
+        error.OutOfMemory => I_Error("Out of memory reading the response file!", .{}),
+        error.FileNotFound => I_Error("No such response file!", .{}),
+        else => I_Error("Couldn't read the response file: {s}", .{ @errorName(err) }),
     } orelse return;
 
     stdout.print("Found response file {s}!\n", .{name}) catch unreachable;
@@ -793,7 +793,7 @@ pub fn D_DoomMain() noreturn {
         const names = [_][:0]const u8{ "e2m1", "e2m2", "e2m3", "e2m4", "e2m5", "e2m6", "e2m7", "e2m8", "e2m9", "e3m1", "e3m3", "e3m3", "e3m4", "e3m5", "e3m6", "e3m7", "e3m8", "e3m9", "dphoof", "bfgga0", "heada1", "cybra1", "spida1d1" };
 
         if (doomstat.gamemode == .Shareware) {
-            I_Error("\nYou cannot -file with the shareware version. Register!");
+            I_Error("You cannot -file with the shareware version. Register!", .{});
         }
 
         // Check for fake IWAD with right name,
@@ -801,7 +801,7 @@ pub fn D_DoomMain() noreturn {
         if (doomstat.gamemode == .Registered) {
             for (names) |name| {
                 if (w_wad.W_CheckNumForName(name) < 0) {
-                    I_Error("\nThis is not the registered version.");
+                    I_Error("This is not the registered version.", .{});
                 }
             }
         }

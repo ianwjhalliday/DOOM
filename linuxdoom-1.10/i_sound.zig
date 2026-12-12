@@ -154,7 +154,7 @@ pub fn I_InitSound() void {
 
     output_rate = SND_OpenDevice(&I_AudioCallback);
     if (output_rate == 0) {
-        I_Error("I_InitSound: Failed to open playback device.\n");
+        I_Error("I_InitSound: Failed to open playback device.", .{});
     }
 
     gain_smoothing = 1.0 - @exp(-1000.0 / @as(f32, @floatFromInt(GAIN_SMOOTHING_MS * output_rate)));
@@ -172,7 +172,7 @@ pub fn I_InitSound() void {
 
     if (SND_StartDevice() == 0) {
         SND_CloseDevice();
-        I_Error("I_InitSound: Failed to start playback device.\n");
+        I_Error("I_InitSound: Failed to start playback device.", .{});
     }
 }
 
@@ -770,7 +770,7 @@ fn I_SoundDebugInit() void {
 
         const cap = @as(usize, output_rate) * 60 * 10; // ten minutes
         wav_record = std.heap.c_allocator.alloc(i16, cap * 2) catch
-            I_Error("-wavdump: can't allocate the recording buffer\n");
+            I_Error("-wavdump: can't allocate the recording buffer", .{});
 
         i_system.stderr().print(
             "-wavdump: recording up to ten minutes at {d} Hz in {d} frame callbacks to {s}\n",
@@ -790,7 +790,7 @@ fn I_ParmValue(parm: [:0]const u8) ?[:0]const u8 {
 fn I_ParmNumber(parm: [:0]const u8) ?c_int {
     const value = I_ParmValue(parm) orelse return null;
     return std.fmt.parseInt(c_int, value, 10) catch
-        I_Error("%s expects a number, not %s\n", parm.ptr, value.ptr);
+        I_Error("{s} expects a number, not {s}", .{ parm, value });
 }
 
 const SND_NUMVOICES = 8;
@@ -813,7 +813,7 @@ fn Snd_Play(voice: usize, sfx: Sfx, vol: c_int, sep: c_int) void {
     var namebuf: [9]u8 = undefined;
     const lumpname = std.fmt.bufPrintSentinel(&namebuf, "ds{s}", .{named.name}, 0) catch unreachable;
     if (w_wad.W_CheckNumForName(lumpname) == -1)
-        I_Error("-sndtest: this WAD has no %s lump\n", lumpname.ptr);
+        I_Error("-sndtest: this WAD has no {s} lump", .{ lumpname });
 
     if (info.data == null)
         info.data = w_wad.W_CacheLumpNum([*]const u8, I_GetSfxLumpNum(info), .Static);
@@ -917,10 +917,10 @@ const scenarios = [_]SndScenario{
 fn I_StartTestMusic() void {
     const name: [:0]const u8 = I_ParmValue("-song") orelse for ([_][:0]const u8{ "D_E1M1", "D_RUNNIN" }) |n| {
         if (w_wad.W_CheckNumForName(n) != -1) break n;
-    } else I_Error("-sndtest: no song D_E1M1 or D_RUNNIN in this WAD\n");
+    } else I_Error("-sndtest: no song D_E1M1 or D_RUNNIN in this WAD", .{});
 
     if (w_wad.W_CheckNumForName(name) == -1)
-        I_Error("-sndtest: no song %s in this WAD\n", name.ptr);
+        I_Error("-sndtest: no song {s} in this WAD", .{ name });
 
     i_system.stderr().print("-sndtest: playing {s}\n", .{name}) catch {};
     I_SetMusicVolume(s_sound.snd_MusicVolume);
@@ -948,7 +948,7 @@ fn I_RunSoundTest(name: ?[]const u8) noreturn {
     const chunk = SND_CallbackFrames();
     const frames: u32 = @intCast(@as(u64, sc.tics) * rate / TICRATE);
     const out = std.heap.c_allocator.alloc(i16, @as(usize, frames) * 2) catch
-        I_Error("-sndtest: can't allocate the render buffer\n");
+        I_Error("-sndtest: can't allocate the render buffer", .{});
     @memset(out, 0);
 
     stderr.print("-sndtest {s}: sfx volume {d}, music volume {d}, rendering at {d} Hz in {d} frame chunks\n", .{
@@ -976,7 +976,7 @@ fn I_RunSoundTest(name: ?[]const u8) noreturn {
     } else {
         test_playback = out;
         if (SND_StartDevice() == 0)
-            I_Error("-sndtest: failed to start playback device\n");
+            I_Error("-sndtest: failed to start playback device", .{});
         const play_us = @as(u64, frames) * 1_000_000 / rate + 250_000;
         i_system.io.sleep(.fromMicroseconds(@intCast(play_us)), .awake) catch {};
     }
@@ -1056,13 +1056,13 @@ fn I_WriteWav(path: [:0]const u8, samples: []const i16, frames: u32, rate: u32) 
     };
 
     const file = std.Io.Dir.cwd().createFile(i_system.io, path, .{}) catch
-        I_Error("I_WriteWav: can't create or open %s\n", path.ptr);
+        I_Error("I_WriteWav: can't create or open {s}", .{ path });
     defer file.close(i_system.io);
 
     file.writeStreamingAll(i_system.io, std.mem.asBytes(&header)) catch
-        I_Error("I_WriteWav: can't write %s\n", path.ptr);
+        I_Error("I_WriteWav: can't write {s}", .{ path });
     file.writeStreamingAll(i_system.io, std.mem.sliceAsBytes(samples[0 .. frames * 2])) catch
-        I_Error("I_WriteWav: can't write %s\n", path.ptr);
+        I_Error("I_WriteWav: can't write {s}", .{ path });
 
     i_system.stderr().print("Wrote {s}\n", .{path}) catch {};
 }

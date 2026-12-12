@@ -161,7 +161,7 @@ pub fn STlib_drawNum(n: *StNumber, refresh: bool) void {
     var x = n.x - numdigits * w;
 
     if (n.y - ST_Y < 0) {
-        I_Error("drawNum: n.y - ST_Y < 0");
+        I_Error("drawNum: n.y - ST_Y < 0", .{});
     }
 
     V_CopyRect(x, n.y - ST_Y, BG, w * numdigits, h, x, n.y, FG);
@@ -230,7 +230,7 @@ pub fn STlib_updateMultIcon(mi: *StMultIcon, refresh: bool) void {
             const h = mem.nativeToLittle(c_short, patch.height);
 
             if (y - ST_Y < 0) {
-                I_Error("updateMultIcon: y - ST_Y < 0");
+                I_Error("updateMultIcon: y - ST_Y < 0", .{});
             }
 
             V_CopyRect(x, y - ST_Y, BG, w, h, x, y, FG);
@@ -258,7 +258,7 @@ pub fn STlib_updateBinIcon(bi: *StBinIcon, refresh: bool) void {
         const h = mem.nativeToLittle(c_short, bi.p.height);
 
         if (y - ST_Y < 0) {
-            I_Error("updateBinIcon: y - ST_Y < 0");
+            I_Error("updateBinIcon: y - ST_Y < 0", .{});
         }
 
         if (bi.val.*) {

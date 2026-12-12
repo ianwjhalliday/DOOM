@@ -638,7 +638,7 @@ pub fn P_TouchSpecialThing(special: *MObj, toucher: *MObj) void {
         },
 
         else => {
-            I_Error("P_SpecialThing: Unknown gettable thing");
+            I_Error("P_SpecialThing: Unknown gettable thing", .{});
         }
     }
 

@@ -177,7 +177,7 @@ pub fn S_Start() void {
 
 pub fn S_StartSound(opt_origin: ?Origin, sfx: Sfx) void {
     if (sfx == .None or sfx == .NUMSFX) {
-        I_Error("Bad sfx #: %d", @as(c_int, @backingInt(sfx)));
+        I_Error("Bad sfx #: {d}", .{ @backingInt(sfx) });
     }
 
     const sfx_info = sfx.info();
@@ -306,7 +306,7 @@ pub fn S_UpdateSounds(listener: ?*MObj) void {
 
 pub fn S_SetMusicVolume(volume: c_int) void {
     if (volume < 0 or volume > 127) {
-        I_Error("Attempt to set music volume at %d", volume);
+        I_Error("Attempt to set music volume at {d}", .{ volume });
     }
 
     i_sound.I_SetMusicVolume(volume);
@@ -317,7 +317,7 @@ pub fn S_SetMusicVolume(volume: c_int) void {
 
 pub fn S_SetSfxVolume(volume: c_int) void {
     if (volume < 0 or volume > 127) {
-        I_Error("Attempt to set sfx volume at %d", volume);
+        I_Error("Attempt to set sfx volume at {d}", .{ volume });
     }
 
     snd_SfxVolume = volume;

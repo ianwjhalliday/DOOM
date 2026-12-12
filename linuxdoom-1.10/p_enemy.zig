@@ -216,7 +216,7 @@ fn P_Move(actor: *MObj) bool {
     }
 
     if (@as(c_uint, @bitCast(@backingInt(actor.movedir))) >= 8) {
-        I_Error("Weird actor.movedir!");
+        I_Error("Weird actor.movedir!", .{});
     }
 
     const tryx = actor.x +% actor.info.speed *% xspeed[@intCast(@backingInt(actor.movedir))];
@@ -287,7 +287,7 @@ fn P_TryDir(actor: *MObj, dir: DirType, excludedir: ?DirType) bool {
 
 fn P_NewChaseDir(actor: *MObj) void {
     if (actor.target == null) {
-        I_Error("P_NewChaseDir: called with no target");
+        I_Error("P_NewChaseDir: called with no target", .{});
     }
 
     const olddir = actor.movedir;
