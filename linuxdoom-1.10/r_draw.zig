@@ -24,8 +24,6 @@ pub var scaledviewwidth: c_int = 0;
 pub var viewheight: c_int = 0;
 pub var viewwindowx: c_int = 0;
 pub var viewwindowy: c_int = 0;
-pub var ylookup: [MAXHEIGHT][*]u8 = undefined;
-pub var columnofs: [MAXWIDTH]usize = @splat(0);
 
 pub var translation_tables: [3][256]u8 = undefined;
 pub var dc_translation: *const [256]u8 = undefined;
@@ -58,19 +56,17 @@ pub var ds_source: [*]u8 = undefined;
 
 // Spectre/Invisibility
 const FUZZTABLE = 50;
-const FUZZOFF = SCREENWIDTH;
-
 const fuzzoffset = [FUZZTABLE]c_int{
-    FUZZOFF,  -FUZZOFF, FUZZOFF,  -FUZZOFF, FUZZOFF,
-    FUZZOFF,  -FUZZOFF, FUZZOFF,  FUZZOFF,  -FUZZOFF,
-    FUZZOFF,  FUZZOFF,  FUZZOFF,  -FUZZOFF, FUZZOFF,
-    FUZZOFF,  FUZZOFF,  -FUZZOFF, -FUZZOFF, -FUZZOFF,
-    -FUZZOFF, FUZZOFF,  -FUZZOFF, -FUZZOFF, FUZZOFF,
-    FUZZOFF,  FUZZOFF,  FUZZOFF,  -FUZZOFF, FUZZOFF,
-    -FUZZOFF, FUZZOFF,  FUZZOFF,  -FUZZOFF, -FUZZOFF,
-    FUZZOFF,  FUZZOFF,  -FUZZOFF, -FUZZOFF, -FUZZOFF,
-    -FUZZOFF, FUZZOFF,  FUZZOFF,  FUZZOFF,  FUZZOFF,
-    -FUZZOFF, FUZZOFF,  FUZZOFF,  -FUZZOFF, FUZZOFF,
+    1,  -1, 1,  -1, 1,
+    1,  -1, 1,  1,  -1,
+    1,  1,  1,  -1, 1,
+    1,  1,  -1, -1, -1,
+    -1, 1,  -1, -1, 1,
+    1,  1,  1,  -1, 1,
+    -1, 1,  1,  -1, -1,
+    1,  1,  -1, -1, -1,
+    -1, 1,  1,  1,  1,
+    -1, 1,  1,  -1, 1,
 };
 
 var fuzzpos: usize = 0;
@@ -88,18 +84,20 @@ pub fn R_DrawColumn() void {
     // Zero length, column does not exceed a pixel.
     if (dc_yh - dc_yl < 0) return;
 
-    var dest = ylookup[@intCast(dc_yl)] + columnofs[@intCast(dc_x)];
+    const screen = &v_video.screens[0];
+    const x: usize = @intCast(viewwindowx + dc_x);
+    const top: usize = @intCast(viewwindowy + dc_yl);
+    const bottom: usize = @intCast(viewwindowy + dc_yh);
 
     const fracstep = dc_iscale;
     var frac = dc_texturemid +% (dc_yl - r_main.centery) *% fracstep;
 
-    for (0..@intCast(dc_yh - dc_yl + 1)) |_| {
+    for (screen[top .. bottom + 1]) |*row| {
         // The texture row, wrapping every 128 rows: textures repeat vertically at
         // 128, so taller ones tile wrongly (vanilla's tall texture limit).
-        const row: usize = @intCast((frac >> FRACBITS) & 127);
-        dest[0] = dc_colormap[dc_source[row]];
+        const texrow: usize = @intCast((frac >> FRACBITS) & 127);
+        row[x] = dc_colormap[dc_source[texrow]];
 
-        dest += SCREENWIDTH;
         frac +%= fracstep;
     }
 }
@@ -113,21 +111,21 @@ pub fn R_DrawColumnLow() void {
     // Blocky mode, need to multiply by 2.
     dc_x <<= 1;
 
-    var dest = ylookup[@intCast(dc_yl)] + columnofs[@intCast(dc_x)];
-    var dest2 = ylookup[@intCast(dc_yl)] + columnofs[@intCast(dc_x + 1)];
+    const screen = &v_video.screens[0];
+    const x: usize = @intCast(viewwindowx + dc_x);
+    const top: usize = @intCast(viewwindowy + dc_yl);
+    const bottom: usize = @intCast(viewwindowy + dc_yh);
 
     const fracstep = dc_iscale;
     var frac = dc_texturemid +% (dc_yl - r_main.centery) *% fracstep;
 
-    for (0..@intCast(dc_yh - dc_yl + 1)) |_| {
+    for (screen[top .. bottom + 1]) |*row| {
         // Hack. Does not work correctly.
-        const row: usize = @intCast((frac >> FRACBITS) & 127);
-        const color = dc_colormap[dc_source[row]];
-        dest[0] = color;
-        dest2[0] = color;
+        const texrow: usize = @intCast((frac >> FRACBITS) & 127);
+        const color = dc_colormap[dc_source[texrow]];
+        row[x] = color;
+        row[x + 1] = color;
 
-        dest += SCREENWIDTH;
-        dest2 += SCREENWIDTH;
         frac +%= fracstep;
     }
 }
@@ -143,15 +141,17 @@ pub fn R_DrawFuzzColumn() void {
     if (dc_yh - dc_yl < 0) return;
 
     // Does not work with blocky mode.
-    var dest = ylookup[@intCast(dc_yl)] + columnofs[@intCast(dc_x)];
+    const screen = &v_video.screens[0];
+    const x: usize = @intCast(viewwindowx + dc_x);
+    const top: usize = @intCast(viewwindowy + dc_yl);
+    const bottom: usize = @intCast(viewwindowy + dc_yh);
 
-    for (0..@intCast(dc_yh - dc_yl + 1)) |_| {
+    for (top .. bottom + 1) |y| {
         // Copy the pixel one row above or below, darkened through colormap 6.
-        const neighbor = if (fuzzoffset[fuzzpos] > 0) dest + FUZZOFF else dest - FUZZOFF;
-        dest[0] = r_data.colormaps[6][neighbor[0]];
+        const neighbor = if (fuzzoffset[fuzzpos] > 0) y + 1 else y - 1;
+        screen[y][x] = r_data.colormaps[6][screen[neighbor][x]];
 
         fuzzpos = (fuzzpos + 1) % FUZZTABLE;
-        dest += SCREENWIDTH;
     }
 }
 
@@ -162,19 +162,22 @@ pub fn R_DrawFuzzColumn() void {
 pub fn R_DrawTranslatedColumn() void {
     if (dc_yh - dc_yl < 0) return;
 
-    var dest = ylookup[@intCast(dc_yl)] + columnofs[@intCast(dc_x)];
+    const screen = &v_video.screens[0];
+    const x: usize = @intCast(viewwindowx + dc_x);
+    const top: usize = @intCast(viewwindowy + dc_yl);
+    const bottom: usize = @intCast(viewwindowy + dc_yh);
+
     const fracstep = dc_iscale;
     var frac = dc_texturemid +% (dc_yl - r_main.centery) *% fracstep;
 
     // Here we do an additional index remapping.
-    for (0..@intCast(dc_yh - dc_yl + 1)) |_| {
+    for (screen[top .. bottom + 1]) |*row| {
         // The row can be -1 at the top of a post. The C reads the byte before
         // the post's pixels then, its padding byte, which matches the first
         // pixel.
-        const row = frac >> FRACBITS;
-        const texel = if (row >= 0) dc_source[@intCast(row)] else (dc_source - @as(usize, @intCast(-row)))[0];
-        dest[0] = dc_colormap[dc_translation[texel]];
-        dest += SCREENWIDTH;
+        const texrow = frac >> FRACBITS;
+        const texel = if (texrow >= 0) dc_source[@intCast(texrow)] else (dc_source - @as(usize, @intCast(-texrow)))[0];
+        row[x] = dc_colormap[dc_translation[texel]];
         frac +%= fracstep;
     }
 }
@@ -215,14 +218,16 @@ pub fn R_DrawSpan() void {
     var xfrac = ds_xfrac;
     var yfrac = ds_yfrac;
 
-    var dest = ylookup[@intCast(ds_y)] + columnofs[@intCast(ds_x1)];
-    for (0..@intCast(ds_x2 - ds_x1 + 1)) |_| {
+    const row = &v_video.screens[0][@intCast(viewwindowy + ds_y)];
+    const left: usize = @intCast(viewwindowx + ds_x1);
+    const right: usize = @intCast(viewwindowx + ds_x2);
+
+    for (row[left .. right + 1]) |*px| {
         // Current texture index in u,v.
         const spot: usize = @intCast(((yfrac >> (16 - 6)) & (63 * 64)) + ((xfrac >> 16) & 63));
 
         // Lookup pixel from flat texture tile, re-index using light/colormap.
-        dest[0] = ds_colormap[ds_source[spot]];
-        dest += 1;
+        px.* = ds_colormap[ds_source[spot]];
 
         // Next step in u,v.
         xfrac +%= ds_xstep;
@@ -239,13 +244,19 @@ pub fn R_DrawSpanLow() void {
     ds_x1 <<= 1;
     ds_x2 <<= 1;
 
-    var dest = ylookup[@intCast(ds_y)] + columnofs[@intCast(ds_x1)];
-    for (0..@intCast(ds_x2 - ds_x1 + 1)) |_| {
+    const row = &v_video.screens[0][@intCast(viewwindowy + ds_y)];
+    const left: usize = @intCast(viewwindowx + ds_x1);
+    const right: usize = @intCast(viewwindowx + ds_x2);
+
+    // Vanilla counted steps in the doubled coordinates, drawing each span
+    // twice as long and past the view's right edge. Step through the span's
+    // half-width columns instead.
+    var x = left;
+    while (x < right + 1) : (x += 2) {
         const spot: usize = @intCast(((yfrac >> (16 - 6)) & (63 * 64)) + ((xfrac >> 16) & 63));
         // Lowres/blocky mode does it twice, while scale is adjusted appropriately.
-        dest[0] = ds_colormap[ds_source[spot]];
-        dest[1] = ds_colormap[ds_source[spot]];
-        dest += 2;
+        row[x] = ds_colormap[ds_source[spot]];
+        row[x + 1] = ds_colormap[ds_source[spot]];
 
         xfrac +%= ds_xstep;
         yfrac +%= ds_ystep;
@@ -256,20 +267,9 @@ pub fn R_DrawSpanLow() void {
 /// the framebuffer address of a pixel to draw.
 pub fn R_InitBuffer(width: c_int, height: c_int) void {
     // Handle resize, e.g. smaller view windows with border and/or status bar.
+    // Same with base row offset.
     viewwindowx = (SCREENWIDTH - width) >> 1;
-
-    // Column offset. For windows.
-    for (columnofs[0..@intCast(width)], 0..) |*ofs, i| {
-        ofs.* = @as(usize, @intCast(viewwindowx)) + i;
-    }
-
-    // Same with base row offset
     viewwindowy = if (width == SCREENWIDTH) 0 else (SCREENHEIGHT - SBARHEIGHT - height) >> 1;
-
-    // Precalculate all row offsets.
-    for (ylookup[0..@intCast(height)], 0..) |*row, i| {
-        row.* = &v_video.screens[0][@as(usize, @intCast(viewwindowy)) + i];
-    }
 }
 
 /// Fills the back screen with a pattern for variable screen sizes.
