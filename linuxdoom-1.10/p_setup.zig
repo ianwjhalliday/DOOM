@@ -225,7 +225,7 @@ fn P_LoadSectors(lump: c_int) void {
             .tag = SHORT(ms[i].tag),
             .soundtraversed = 0,
             .soundtarget = null,
-            .blockbox = @splat(undefined),
+            .blockbox = undefined,
             .soundorg = .{ .x = undefined, .y = undefined },
             .validcount = 0,
             .thinglist = null,
@@ -256,16 +256,16 @@ fn P_LoadNodes(lump: c_int) void {
             .dy = @as(fixed_t, SHORT(mn[i].dy)) << FRACBITS,
             .bbox = .{
                 .{
-                    @as(fixed_t, SHORT(mn[i].bbox[0][0])) << FRACBITS,
-                    @as(fixed_t, SHORT(mn[i].bbox[0][1])) << FRACBITS,
-                    @as(fixed_t, SHORT(mn[i].bbox[0][2])) << FRACBITS,
-                    @as(fixed_t, SHORT(mn[i].bbox[0][3])) << FRACBITS,
+                    .top = @as(fixed_t, SHORT(mn[i].bbox[0][0])) << FRACBITS,
+                    .bottom = @as(fixed_t, SHORT(mn[i].bbox[0][1])) << FRACBITS,
+                    .left = @as(fixed_t, SHORT(mn[i].bbox[0][2])) << FRACBITS,
+                    .right = @as(fixed_t, SHORT(mn[i].bbox[0][3])) << FRACBITS,
                 },
                 .{
-                    @as(fixed_t, SHORT(mn[i].bbox[1][0])) << FRACBITS,
-                    @as(fixed_t, SHORT(mn[i].bbox[1][1])) << FRACBITS,
-                    @as(fixed_t, SHORT(mn[i].bbox[1][2])) << FRACBITS,
-                    @as(fixed_t, SHORT(mn[i].bbox[1][3])) << FRACBITS,
+                    .top = @as(fixed_t, SHORT(mn[i].bbox[1][0])) << FRACBITS,
+                    .bottom = @as(fixed_t, SHORT(mn[i].bbox[1][1])) << FRACBITS,
+                    .left = @as(fixed_t, SHORT(mn[i].bbox[1][2])) << FRACBITS,
+                    .right = @as(fixed_t, SHORT(mn[i].bbox[1][3])) << FRACBITS,
                 },
             },
             .children = .{
@@ -349,12 +349,12 @@ fn P_LoadLineDefs(lump: c_int) void {
             .special = SHORT(mld[i].special),
             .tag = SHORT(mld[i].tag),
             .sidenum = sidenum,
-            .bbox = (BBox{
+            .bbox = .{
                 .left = @min(v1.x, v2.x),
                 .right = @max(v1.x, v2.x),
                 .bottom = @min(v1.y, v2.y),
                 .top = @max(v1.y, v2.y),
-            }).toArray(),
+            },
             .slopetype =
                 if (dx == 0)
                     .vertical
@@ -482,12 +482,12 @@ fn P_GroupLines() void {
         const blockbottom = (bbox.bottom -% bmaporgy -% MAXRADIUS) >> MAPBLOCKSHIFT;
         const blockleft = (bbox.left -% bmaporgx -% MAXRADIUS) >> MAPBLOCKSHIFT;
         const blockright = (bbox.right -% bmaporgx +% MAXRADIUS) >> MAPBLOCKSHIFT;
-        sector.blockbox = (BBox{
+        sector.blockbox = .{
             .top = @min(blocktop, bmapheight - 1),
             .bottom = @max(blockbottom, 0),
             .left = @max(blockleft, 0),
             .right = @min(blockright, bmapwidth - 1),
-        }).toArray();
+        };
     }
 }
 

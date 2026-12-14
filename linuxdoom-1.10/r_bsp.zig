@@ -168,7 +168,7 @@ const silhouette_corners = [3][3]?[2]Corner{
     .{ .{ .top_left, .bottom_right }, .{ .bottom_left, .bottom_right }, .{ .bottom_left, .top_right } },
 };
 
-fn cornerPoint(box: *const BBox, corner: Corner) struct { fixed_t, fixed_t } {
+fn cornerPoint(box: BBox, corner: Corner) struct { fixed_t, fixed_t } {
     return switch (corner) {
         .top_left => .{ box.left, box.top },
         .top_right => .{ box.right, box.top },
@@ -179,8 +179,7 @@ fn cornerPoint(box: *const BBox, corner: Corner) struct { fixed_t, fixed_t } {
 
 /// Whether any part of a BSP child's bounding box might be visible: false
 /// when it's outside the view or behind solid walls already drawn.
-fn R_CheckBBox(bspcoord: *const [4]fixed_t) bool {
-    const box = BBox.fromArray(bspcoord);
+fn R_CheckBBox(box: BBox) bool {
     const row: usize = if (r_main.viewy >= box.top) 0 else if (r_main.viewy > box.bottom) 1 else 2;
     const column: usize = if (r_main.viewx <= box.left) 0 else if (r_main.viewx < box.right) 1 else 2;
 
@@ -243,5 +242,5 @@ pub fn R_RenderBSPNode(bspnum: u16) void {
     const far = near ^ 1;
 
     R_RenderBSPNode(node.children[near]);
-    if (R_CheckBBox(&node.bbox[far])) R_RenderBSPNode(node.children[far]);
+    if (R_CheckBBox(node.bbox[far])) R_RenderBSPNode(node.children[far]);
 }

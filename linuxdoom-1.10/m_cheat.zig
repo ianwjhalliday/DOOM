@@ -2,7 +2,7 @@
 // CHEAT SEQUENCe PACKAGE
 //
 
-pub const CheatSeq = extern struct {
+pub const CheatSeq = struct {
     // TODO: Convert to slice and index
     sequence: [*]u8,
     p: ?[*]u8,

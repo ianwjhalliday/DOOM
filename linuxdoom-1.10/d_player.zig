@@ -49,7 +49,7 @@ pub const PSprNum = enum {
 //
 // Extended player object info: player_t
 //
-pub const Player = extern struct {
+pub const Player = struct {
     mo: ?*MObj,
     playerstate: PlayerState,
     cmd: TicCmd,

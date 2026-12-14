@@ -47,7 +47,7 @@ const WEAPONTOP = 32 * FRACUNIT;
 // plasma cells for a bfg attack
 const BFGCELLS = 40;
 
-pub const PspDef = extern struct {
+pub const PspDef = struct {
     state: ?*State, // a null state means not active
     tics: c_int,
     sx: fixed_t,

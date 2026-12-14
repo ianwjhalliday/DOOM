@@ -163,7 +163,7 @@ pub fn P_TeleportMove(thing: *MObj, x: fixed_t, y: fixed_t) bool {
 }
 
 fn PIT_CheckLine(ld: *mapdefs.Line) bool {
-    if (!tmbbox.overlaps(BBox.fromArray(&ld.bbox).*)) {
+    if (!tmbbox.overlaps(ld.bbox)) {
         return true;
     }
 
@@ -1058,7 +1058,7 @@ pub fn P_ChangeSector(sector: *mapdefs.Sector, crunch: bool) bool {
     crushchange = crunch;
 
     // re-check heights for all things near the moving sector
-    const sectorbbox = BBox.fromArray(&sector.blockbox);
+    const sectorbbox = sector.blockbox;
     var x = sectorbbox.left;
     while (x <= sectorbbox.right) : (x += 1) {
         var y = sectorbbox.bottom;

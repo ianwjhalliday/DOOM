@@ -4,7 +4,7 @@ const WeaponType = doomdef.WeaponType;
 const d_info = @import("d_info.zig");
 const StateNum = d_info.StateNum;
 
-pub const WeaponInfo = extern struct {
+pub const WeaponInfo = struct {
     ammo: AmmoType,
     upstate: StateNum,
     downstate: StateNum,

@@ -137,7 +137,7 @@ pub const EventType = enum(c_int) {
     Joystick,
 };
 
-pub const Event = extern struct {
+pub const Event = struct {
     type: EventType,
     data1: c_int,   // keys / mouse/joystick buttons
     data2: c_int,   // mouse/joystick x move
