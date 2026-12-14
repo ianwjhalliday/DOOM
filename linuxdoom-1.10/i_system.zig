@@ -1,16 +1,18 @@
-const c = @import("c");
 const std = @import("std");
 
+const d_net = @import("d_net.zig");
+const d_ticcmd = @import("d_ticcmd.zig");
+const doomdef = @import("doomdef.zig");
+const g_game = @import("g_game.zig");
 const i_sound = @import("i_sound.zig");
 const i_video = @import("i_video.zig");
-const D_QuitNetGame = @import("d_net.zig").D_QuitNetGame;
-const M_SaveDefaults = @import("m_misc.zig").M_SaveDefaults;
-const g_game = @import("g_game.zig");
+const m_misc = @import("m_misc.zig");
+
+const D_QuitNetGame = d_net.D_QuitNetGame;
 const G_CheckDemoStatus = g_game.G_CheckDemoStatus;
-
-const TicCmd = @import("d_ticcmd.zig").TicCmd;
-
-const TICRATE = @import("doomdef.zig").TICRATE;
+const M_SaveDefaults = m_misc.M_SaveDefaults;
+const TicCmd = d_ticcmd.TicCmd;
+const TICRATE = doomdef.TICRATE;
 
 // The std.Io implementation that all file and console I/O goes through.
 // Set by main() before anything else runs.
@@ -19,49 +21,14 @@ pub var io: std.Io = undefined;
 // The process environment variables. Set by main().
 pub var environ_map: *const std.process.Environ.Map = undefined;
 
-// std.io.cWriter was removed in Zig 0.15. This is a minimal unbuffered
-// std.Io.Writer over a C FILE, used for the console and the -debugfile
-// output. The FILE does the buffering.
-pub const CFileWriter = struct {
-    file: *std.c.FILE,
-    interface: std.Io.Writer,
-
-    pub fn init(file: *std.c.FILE) CFileWriter {
-        return .{
-            .file = file,
-            .interface = .{ .vtable = &.{ .drain = drain }, .buffer = &.{} },
-        };
-    }
-
-    fn drain(w: *std.Io.Writer, data: []const []const u8, splat: usize) std.Io.Writer.Error!usize {
-        const self: *CFileWriter = @alignCast(@fieldParentPtr("interface", w));
-        var n: usize = 0;
-        for (data[0 .. data.len - 1]) |bytes| {
-            try self.writeAll(bytes);
-            n += bytes.len;
-        }
-        const pattern = data[data.len - 1];
-        for (0..splat) |_| try self.writeAll(pattern);
-        return n + pattern.len * splat;
-    }
-
-    fn writeAll(self: *CFileWriter, bytes: []const u8) std.Io.Writer.Error!void {
-        if (std.c.fwrite(bytes.ptr, 1, bytes.len, self.file) != bytes.len) return error.WriteFailed;
-    }
-};
-
-// Console output. Writes go through C's stdout and stderr streams, which the
-// C files print to as well, so output from both languages shares one buffer
-// and comes out in order. Set up by initConsole() at startup.
-var stdout_writer: CFileWriter = undefined;
-var stderr_writer: CFileWriter = undefined;
+// Console output, unbuffered, so stdout and stderr stay in order when both
+// are redirected to one file.
+var stdout_writer: std.Io.File.Writer = undefined;
+var stderr_writer: std.Io.File.Writer = undefined;
 
 pub fn initConsole() void {
-    // Line buffer stdout even when it isn't a terminal, so a redirected log
-    // interleaves it in order with the unbuffered stderr.
-    _ = c.setvbuf(c.stdout(), null, c._IOLBF, 0);
-    stdout_writer = .init(@ptrCast(c.stdout()));
-    stderr_writer = .init(@ptrCast(c.stderr()));
+    stdout_writer = std.Io.File.stdout().writerStreaming(io, &.{});
+    stderr_writer = std.Io.File.stderr().writerStreaming(io, &.{});
 }
 
 pub fn stdout() *std.Io.Writer {
@@ -105,16 +72,28 @@ pub fn I_ZoneBase(size: *c_int) [*]u8 {
     }
 }
 
-var basetime: c_long = 0;
+var basetime: ?std.Io.Timestamp = null;
+
 pub fn I_GetTime() c_int {
-    var tp: c.struct_timeval = undefined;
-    var tzp: c.struct_timezone = undefined;
-    _ = c.gettimeofday(&tp, &tzp);
-    if (basetime == 0) {
-        basetime = tp.tv_sec;
-    }
-    const newtics: c_int = @truncate((tp.tv_sec-basetime)*TICRATE + @divTrunc(tp.tv_usec*TICRATE, 1000000));
-    return newtics;
+    const now = std.Io.Timestamp.now(io, .awake);
+    const start = basetime orelse blk: {
+        basetime = now;
+        break :blk now;
+    };
+    const ns = start.durationTo(now).nanoseconds;
+    return @intCast(@divTrunc(ns * TICRATE, std.time.ns_per_s));
+}
+
+fn sigint_handler(_: std.posix.SIG) callconv(.c) void {
+    I_Quit();
+}
+
+pub fn I_InstallSigint() void {
+    std.posix.sigaction(.INT, &.{
+        .handler = .{ .handler = sigint_handler },
+        .mask = std.posix.sigemptyset(),
+        .flags = 0,
+    }, null);
 }
 
 pub fn I_Init() void {
@@ -132,11 +111,10 @@ pub fn I_Quit() void {
 
 /// Wait for vertical retrace or pause a bit.
 pub fn I_WaitVBL(count: c_int) void {
-    _ = c.usleep(@intCast(count * (1000000/70)));
+    io.sleep(.fromMicroseconds(count * (1_000_000 / 70)), .awake) catch {};
 }
 
 pub fn I_Error(comptime fmt: []const u8, args: anytype) noreturn {
-    _ = c.fflush(c.stdout());
     stderr().print("Error: " ++ fmt ++ "\n", args) catch {};
 
     if (@import("builtin").optimize.runtimeSafety()) std.debug.dumpCurrentStackTrace(.{ .first_address = @returnAddress() });

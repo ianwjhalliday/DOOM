@@ -130,16 +130,9 @@ const GLFWCallback = struct {
     }
 };
 
-fn sigint_handler(_: c_int) callconv(.c) void {
-    I_Quit();
-}
-
 pub fn I_InitGraphics() void {
     const stderr = i_system.stderr();
     stderr.print("I_InitGraphics\n", .{}) catch {};
-
-    // TODO: SIGINT handler should be somewhere else since not specific to graphics.
-    _ = c.signal(c.SIGINT, &sigint_handler);
 
     if (c.glfwInit() == c.GLFW_FALSE) {
         stderr.print("I_InitGraphics: Could not initialize GLFW\n", .{}) catch {};

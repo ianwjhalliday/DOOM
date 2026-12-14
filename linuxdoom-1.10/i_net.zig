@@ -1,21 +1,18 @@
 // NOTE: This file hasn't been tested. The original code hadn't been tested either.
 // It has only been translated more or less 1:1 and made to compile.
 
-const c = @import("c");
-
 const std = @import("std");
-const i_system = @import("i_system.zig");
 const mem = std.mem;
 
 const d_net = @import("d_net.zig");
+const i_system = @import("i_system.zig");
+const g_game = @import("g_game.zig");
+const m_argv = @import("m_argv.zig");
+
 const DoomCom = d_net.DoomCom;
 const DoomData = d_net.DoomData;
-
-const g_game = @import("g_game.zig");
-
-const I_Error = @import("i_system.zig").I_Error;
-const m_argv = @import("m_argv.zig");
-const M_CheckParm = @import("m_argv.zig").M_CheckParm;
+const I_Error = i_system.I_Error;
+const M_CheckParm = m_argv.M_CheckParm;
 
 //
 // NETWORKING
@@ -212,12 +209,28 @@ pub fn I_InitNetwork() void {
         sendaddress[numnodes].family = std.c.AF.INET;
         sendaddress[numnodes].port = mem.nativeToBig(u16, DOOMPORT);
         if (arg[0] == '.') {
-            sendaddress[numnodes].addr = c.inet_addr(arg[1..]);
+            const ip = std.Io.net.Ip4Address.parse(arg[1..], 0) catch |err|
+                I_Error("-net: bad address {s}: {s}", .{ arg[1..], @errorName(err) });
+            sendaddress[numnodes].addr = @bitCast(ip.bytes);
         } else {
-            const hostentry = c.gethostbyname(arg) orelse
-                I_Error("gethostbyname: couldn't find {s}", .{ arg });
-            sendaddress[numnodes].addr
-                = mem.bytesAsValue(u32, hostentry[0].h_addr_list[0][0..4]).*;
+            const hints: std.c.addrinfo = .{
+                .flags = .{},
+                .family = std.c.AF.INET,
+                .socktype = std.c.SOCK.DGRAM,
+                .protocol = 0,
+                .addrlen = 0,
+                .canonname = null,
+                .addr = null,
+                .next = null,
+            };
+            var res: ?*std.c.addrinfo = null;
+            const rc = std.c.getaddrinfo(arg.ptr, null, &hints, &res);
+            if (@backingInt(rc) != 0)
+                I_Error("-net: couldn't find {s}: {s}", .{ arg, std.mem.span(std.c.gai_strerror(rc)) });
+            defer std.c.freeaddrinfo(res.?);
+
+            const sin: *const std.c.sockaddr.in = @ptrCast(@alignCast(res.?.addr.?));
+            sendaddress[numnodes].addr = sin.addr; // what now about taking this as a sockaddr.in?
         }
 
         d_net.doomcom.numnodes += 1;

@@ -8,7 +8,6 @@ const I_InitNetwork = i_net.I_InitNetwork;
 
 const i_system = @import("i_system.zig");
 const I_Error = i_system.I_Error;
-const CFileWriter = i_system.CFileWriter;
 const I_GetTime = i_system.I_GetTime;
 const I_WaitVBL = i_system.I_WaitVBL;
 
@@ -242,16 +241,14 @@ fn HSendPacket(node: usize, flags: c_uint) void {
     doomcom.remotenode = @intCast(node);
     doomcom.datalength = @intCast(NetbufferSize());
 
-    if (d_main.debugfile != null) {
+    if (d_main.debugfile) |*dw| {
         const realretrans =
             if (netbuffer.checksum & NCMD_RETRANSMIT != 0)
-            ExpandTics(netbuffer.retransmitfrom)
-        else
-            -1;
+                ExpandTics(netbuffer.retransmitfrom)
+            else
+                -1;
 
-        var debug_writer = CFileWriter.init(d_main.debugfile.?);
-
-        const w = &debug_writer.interface;
+        const w = &dw.interface;
         w.print("send ({} + {}, R {}) [{}] ", .{
             ExpandTics(netbuffer.starttic),
             netbuffer.numtics,
@@ -298,26 +295,23 @@ fn HGetPacket() bool {
     }
 
     if (doomcom.datalength != @as(c_short, @intCast(NetbufferSize()))) {
-        if (d_main.debugfile != null) {
-            var debug_writer = CFileWriter.init(d_main.debugfile.?);
-            const w = &debug_writer.interface;
+        if (d_main.debugfile) |*dw| {
+            const w = &dw.interface;
             w.print("bad packet length {}\n", .{doomcom.datalength}) catch unreachable;
         }
         return false;
     }
 
     if (NetbufferChecksum() != (netbuffer.checksum & NCMD_CHECKSUM)) {
-        if (d_main.debugfile != null) {
-            var debug_writer = CFileWriter.init(d_main.debugfile.?);
-            const w = &debug_writer.interface;
+        if (d_main.debugfile) |*dw| {
+            const w = &dw.interface;
             w.print("bad packet checksum\n", .{}) catch unreachable;
         }
         return false;
     }
 
-    if (d_main.debugfile != null) {
-        var debug_writer = CFileWriter.init(d_main.debugfile.?);
-        const w = &debug_writer.interface;
+    if (d_main.debugfile) |*dw| {
+        const w = &dw.interface;
 
         if (netbuffer.checksum & NCMD_SETUP != 0) {
             w.print("setup packet\n", .{}) catch unreachable;
@@ -392,9 +386,8 @@ fn GetPackets() void {
         if (resendcount[@intCast(netnode)] <= 0
             and netbuffer.checksum & NCMD_RETRANSMIT != 0) {
             resendto[@intCast(netnode)] = ExpandTics(netbuffer.retransmitfrom);
-            if (d_main.debugfile != null) {
-                var debug_writer = CFileWriter.init(d_main.debugfile.?);
-                const w = &debug_writer.interface;
+            if (d_main.debugfile) |*dw| {
+                const w = &dw.interface;
                 w.print("retransmit from {}\n", .{resendto[@intCast(netnode)]}) catch unreachable;
             }
             resendcount[@intCast(netnode)] = RESENDCOUNT;
@@ -408,9 +401,8 @@ fn GetPackets() void {
         }
 
         if (realend < nettics[@intCast(netnode)]) {
-            if (d_main.debugfile != null) {
-                var debug_writer = CFileWriter.init(d_main.debugfile.?);
-                const w = &debug_writer.interface;
+            if (d_main.debugfile) |*dw| {
+                const w = &dw.interface;
                 w.print("out of order packet ({} + {})\n", .{
                     realstart,
                     netbuffer.numtics,
@@ -422,9 +414,8 @@ fn GetPackets() void {
         // check for a missed packet
         if (realstart > nettics[@intCast(netnode)]) {
             // stop processing until the other system resends the missed tics
-            if (d_main.debugfile != null) {
-                var debug_writer = CFileWriter.init(d_main.debugfile.?);
-                const w = &debug_writer.interface;
+            if (d_main.debugfile) |*dw| {
+                const w = &dw.interface;
                 w.print("missed tics from {} ({} - {})\n", .{
                     netnode,
                     realstart,
@@ -692,8 +683,10 @@ pub fn D_CheckNetGame() void {
 // without hanging the other players
 //
 pub fn D_QuitNetGame() void {
-    if (d_main.debugfile != null) {
-        _ = std.c.fclose(d_main.debugfile.?);
+    if (d_main.debugfile) |*dw| {
+        dw.interface.flush() catch {};
+        dw.file.close(i_system.io);
+        d_main.debugfile = null;
     }
 
     if (!g_game.netgame
@@ -763,9 +756,8 @@ pub fn TryRunTics() void {
 
     frameon += 1;
 
-    if (d_main.debugfile != null) {
-        var debug_writer = CFileWriter.init(d_main.debugfile.?);
-        const w = &debug_writer.interface;
+    if (d_main.debugfile) |*dw| {
+        const w = &dw.interface;
         w.print("=======real: {}  avail: {}  game: {}\n", .{
             realtics, availabletics, counts
         }) catch unreachable;

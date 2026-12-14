@@ -35,6 +35,7 @@ const HU_Init = hu_stuff.HU_Init;
 
 const i_system = @import("i_system.zig");
 const I_Init = i_system.I_Init;
+const I_InstallSigint = i_system.I_InstallSigint;
 const I_GetTime = i_system.I_GetTime;
 const I_Error = i_system.I_Error;
 
@@ -110,7 +111,7 @@ pub var startepisode: c_int = 0;
 pub var startmap: c_int = 0;
 pub var autostart = false;
 
-pub var debugfile: ?*std.c.FILE = null;
+pub var debugfile: ?std.Io.File.Writer = null;
 
 pub var advancedemo = false;
 
@@ -332,10 +333,13 @@ fn D_DoomLoop() noreturn {
         const filename = fmt.bufPrintSentinel(&buffer, "debug{}.txt", .{g_game.consoleplayer}, 0) catch unreachable;
         const stdout = i_system.stdout();
         stdout.print("debug output to: {s}\n", .{filename}) catch unreachable;
-        debugfile = std.c.fopen(filename, "w");
+        if (std.Io.Dir.cwd().createFile(i_system.io, filename, .{})) |file| {
+            debugfile = file.writerStreaming(i_system.io, &.{});
+        } else |_| {}
     }
 
     I_InitGraphics();
+    I_InstallSigint();
 
     while (true) {
         // frame syncronous IO operations

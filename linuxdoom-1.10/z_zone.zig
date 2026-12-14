@@ -1,5 +1,8 @@
-const I_Error = @import("i_system.zig").I_Error;
-const I_ZoneBase = @import("i_system.zig").I_ZoneBase;
+const std = @import("std");
+
+const i_system = @import("i_system.zig");
+const I_Error = i_system.I_Error;
+const I_ZoneBase = i_system.I_ZoneBase;
 
 //
 // ZONE MEMORY ALLOCATION
@@ -332,18 +335,19 @@ fn Z_DumpHeap(lowtag: Z_Tag, hightag: Z_Tag) void {
     }
 }
 
-const FILE = @import("std").c.FILE;
-extern "c" fn fprintf(noalias stream: *FILE, format: [*:0]const u8, ...) c_int;
-
 // TODO: Zig converted Z_FileDumpHeap is untested
-// TODO: Switch from C fprintf to zig file writer
-fn Z_FileDumpHeap(f: *FILE) void {
-    _ = fprintf(f, "zone size: %i  location: %p\n", mainzone.size, mainzone);
+comptime { _ = &Z_FileDumpHeap; }
+pub fn Z_FileDumpHeap(w: *std.Io.Writer) void {
+    w.print("zone size: {d}  location: 0x{x}\n", .{ mainzone.size, @intFromPtr(mainzone) }) catch {};
 
     var block = mainzone.blocklist.next;
     while (true) : (block = block.next) {
-        _ = fprintf(f, "block:%p    size:%7i    user:%p    tag:%3i\n",
-            block, block.size, block.user, @backingInt(block.tag));
+        w.print("block:0x{x}    size:{d:>7}    user:0x{x}    tag:{d:>3}\n", .{
+            @intFromPtr(block),
+            @as(u32, @intCast(block.size)),
+            @intFromPtr(block.user),
+            @as(u32, @intCast(@backingInt(block.tag))),
+        }) catch {};
 
         if (block.next == &mainzone.blocklist) {
             // all blocks have been hit
@@ -351,15 +355,15 @@ fn Z_FileDumpHeap(f: *FILE) void {
         }
 
         if (@intFromPtr(block) + @as(usize, @intCast(block.size)) != @intFromPtr(block.next)) {
-            _ = fprintf(f, "ERROR: block size does not touch the next block\n");
+            w.print("ERROR: block size does not touch the next block\n", .{}) catch {};
         }
 
         if (block.next.prev != block) {
-            _ = fprintf(f, "ERROR: next block doesn't have proper back link\n");
+            w.print("ERROR: next block doesn't have proper back link\n", .{}) catch {};
         }
 
         if (block.user == null and block.next.user == null) {
-            _ = fprintf(f, "ERROR: two consecutive free blocks\n");
+            w.print("ERROR: two consecutive free blocks\n", .{}) catch {};
         }
     }
 }

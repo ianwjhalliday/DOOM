@@ -14,16 +14,6 @@ pub fn build(b: *std.Build) void {
     // also run them under UBSan, Zig's default for C.
     const cflags = [_][]const u8{ "-Wall" };
 
-    // C headers are translated to Zig modules by the build, which the Zig
-    // files @import. (This replaces @cImport, removed in Zig 0.17.)
-    const c_doom = b.addTranslateC(.{
-        .root_source_file = b.path("cimport/doom.h"),
-        .target = target,
-        .optimize = optimize,
-    });
-    c_doom.addIncludePath(b.path("."));
-    c_doom.defineCMacro("LINUX", null);
-
     // pkg-config supplies GLFW's include path here and its link flags below.
     const c_glfw = b.addTranslateC(.{
         .root_source_file = b.path("cimport/glfw.h"),
@@ -40,7 +30,6 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
         .link_libc = true,
         .imports = &.{
-            .{ .name = "c", .module = c_doom.createModule() },
             .{ .name = "c_glfw", .module = c_glfw.createModule() },
         },
     });

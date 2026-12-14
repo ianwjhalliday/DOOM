@@ -515,9 +515,10 @@ pub fn P_SetupLevel(episode: c_int, map: c_int) void {
     // Make sure all sounds are stopped before Z_FreeTags.
     S_Start();
 
-    if (false and d_main.debugfile != null) {
+    const dump_heap = false; // vanilla had this branch under #if 0
+    if (dump_heap and d_main.debugfile != null) {
         z_zone.Z_FreeTags(.Level, .Cache);
-        z_zone.Z_FileDumpHeap(d_main.debugfile);
+        z_zone.Z_FileDumpHeap(&d_main.debugfile.?.interface);
     } else {
         z_zone.Z_FreeTags(.Level, .PurgeLevel);
     }
