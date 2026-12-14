@@ -77,9 +77,12 @@ fn P_SetPsprite(player: *Player, position: PSprNum, initial: StateNum) void {
         }
 
         // Call action routine. Modified handling.
-        if (state.action.acp2) |acp2| {
-            acp2(player, psp);
-            if (psp.state == null) return;
+        switch (state.action) {
+            .psp => |action| {
+                action(player, psp);
+                if (psp.state == null) return;
+            },
+            else => {},
         }
 
         if (psp.tics != 0) return;

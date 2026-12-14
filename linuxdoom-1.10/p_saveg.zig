@@ -165,8 +165,8 @@ pub fn P_UnArchiveThinkers(reader: *std.Io.Reader) !void {
     // remove all the current thinkers
     var it = p_tick.thinkers();
     while (it.next()) |th| {
-        if (th.function.acp1 == p_mobj.mobj_thinker) {
-            p_mobj.P_RemoveMobj(@ptrCast(th));
+        if (th.kind == MObj.thinker_kind and th.state != .removed) {
+            p_mobj.P_RemoveMobj(@fieldParentPtr("thinker", th));
         } else {
             // BUG: Vanilla doesn't save fire flickers, so after a load their
             // sectors stay at a fixed light. Keeping the flickers level setup
@@ -176,7 +176,7 @@ pub fn P_UnArchiveThinkers(reader: *std.Io.Reader) !void {
             // future version that eliminates or gates compatibility with
             // vanilla. Fix would be to save them to a temporary list and add
             // them back with P_AddThinker after P_InitThinkers below.
-            z_zone.destroy(th);
+            th.kind.destroy(th);
         }
     }
     p_tick.P_InitThinkers();
@@ -203,7 +203,7 @@ pub fn P_UnArchiveThinkers(reader: *std.Io.Reader) !void {
                 mo.info = mo.type.info();
                 mo.floorz = mo.subsector.sector.floorheight;
                 mo.ceilingz = mo.subsector.sector.ceilingheight;
-                mo.thinker.function.acp1 = p_mobj.mobj_thinker;
+                mo.thinker.kind = MObj.thinker_kind;
                 p_tick.P_AddThinker(&mo.thinker);
             }
         }
@@ -213,7 +213,6 @@ pub fn P_UnArchiveThinkers(reader: *std.Io.Reader) !void {
 const SpecialKind = struct {
     T: type,
     Saved: type,
-    think: p_tick.actionf_p1,
     /// Sets sector.specialdata on load (floors and ceilings that move).
     owns_sector: bool,
 };
@@ -222,13 +221,13 @@ const SpecialKind = struct {
 /// BUG: Fire flickers are missing, so they are not saved and a loaded
 /// sector stays at the light level it had when saved.
 const specials = [_]SpecialKind{
-    .{ .T = p_ceilng.Ceiling, .Saved = SavedCeiling, .think = p_tick.thinkFn(p_ceilng.Ceiling, &p_ceilng.T_MoveCeiling), .owns_sector = true },
-    .{ .T = p_doors.Door, .Saved = SavedDoor, .think = p_tick.thinkFn(p_doors.Door, &p_doors.T_VerticalDoor), .owns_sector = true },
-    .{ .T = p_floor.Floor, .Saved = SavedFloor, .think = p_tick.thinkFn(p_floor.Floor, &p_floor.T_MoveFloor), .owns_sector = true },
-    .{ .T = p_plats.Plat, .Saved = SavedPlat, .think = p_tick.thinkFn(p_plats.Plat, &p_plats.T_PlatRaise), .owns_sector = true },
-    .{ .T = p_lights.LightFlash, .Saved = SavedLightFlash, .think = p_tick.thinkFn(p_lights.LightFlash, &p_lights.T_LightFlash), .owns_sector = false },
-    .{ .T = p_lights.Strobe, .Saved = SavedStrobe, .think = p_tick.thinkFn(p_lights.Strobe, &p_lights.T_StrobeFlash), .owns_sector = false },
-    .{ .T = p_lights.Glow, .Saved = SavedGlow, .think = p_tick.thinkFn(p_lights.Glow, &p_lights.T_Glow), .owns_sector = false },
+    .{ .T = p_ceilng.Ceiling, .Saved = SavedCeiling, .owns_sector = true },
+    .{ .T = p_doors.Door, .Saved = SavedDoor, .owns_sector = true },
+    .{ .T = p_floor.Floor, .Saved = SavedFloor, .owns_sector = true },
+    .{ .T = p_plats.Plat, .Saved = SavedPlat, .owns_sector = true },
+    .{ .T = p_lights.LightFlash, .Saved = SavedLightFlash, .owns_sector = false },
+    .{ .T = p_lights.Strobe, .Saved = SavedStrobe, .owns_sector = false },
+    .{ .T = p_lights.Glow, .Saved = SavedGlow, .owns_sector = false },
 };
 const tc_ceiling = 0;
 const tc_endspecials = specials.len;
@@ -238,7 +237,7 @@ fn archiveSpecial(writer: *std.Io.Writer, comptime tc: u8, th: *p_tick.Thinker) 
     try padWrite(writer);
 
     const kind = specials[tc];
-    const live = @as(*const kind.T, @ptrCast(th)).*;
+    const live: *const kind.T = @fieldParentPtr("thinker", th);
     const saved = toSaved(kind.Saved, live);
     try writeSaved(kind.Saved, writer, saved);
 }
@@ -249,33 +248,26 @@ fn unarchiveSpecial(reader: *std.Io.Reader, comptime kind: SpecialKind) !*kind.T
     const s = z_zone.create(kind.T, .Level, null);
     const saved = try readSaved(kind.Saved, reader);
     try fromSaved(kind.T, s, saved);
-
-    // A ceiling in stasis was saved with a null function.
-    s.thinker.function = if (saved.thinker.function != 0) .{ .acp1 = kind.think } else .{ .acv = null };
+    s.thinker.kind = kind.T.thinker_kind;
 
     return s;
 }
 
-/// True if a thinker with a null function is a ceiling in stasis.
-fn isActiveCeiling(th: *p_tick.Thinker) bool {
-    const ceiling: *p_ceilng.Ceiling = @ptrCast(th);
-    return std.mem.indexOfScalar(?*p_ceilng.Ceiling, &p_ceilng.activeceilings, ceiling) != null;
-}
-
 pub fn P_ArchiveSpecials(writer: *std.Io.Writer) !void {
     var it = p_tick.thinkers();
-    thinkers: while (it.next()) |th| {
-        if (th.function.acv == null) {
+    while (it.next()) |th| {
+        switch (th.state) {
+            .removed => continue,
             // In stasis. Only ceilings are recognized.
             // BUG: Plats in stasis are dropped.
-            if (isActiveCeiling(th)) try archiveSpecial(writer, tc_ceiling, th);
-            continue;
-        }
-        inline for (specials, 0..) |kind, tc| {
-            if (th.function.acp1 == kind.think) {
-                try archiveSpecial(writer, tc, th);
-                continue :thinkers;
-            }
+            .stasis => if (th.kind == p_ceilng.Ceiling.thinker_kind)
+                try archiveSpecial(writer, tc_ceiling, th),
+            .active => inline for (specials, 0..) |kind, tc| {
+                if (th.kind == kind.T.thinker_kind) {
+                    try archiveSpecial(writer, tc, th);
+                    break;
+                }
+            },
         }
     }
     try writer.writeByte(tc_endspecials);
@@ -475,17 +467,17 @@ const SavedThinker = extern struct {
     next: u32,
     function: u32,
 
-    /// Vanilla wrote the function's address. Only whether it's null survives
-    /// a load: a null function marks a ceiling in stasis.
-    pub fn save_function(live: anytype) u32 {
-        return @intFromBool(live.function.acv != null);
+    /// Vanilla wrote the thinker function's address. Only whether it's null
+    /// survives a load: a null function marks a ceiling in stasis.
+    pub fn save_function(live: Thinker) u32 {
+        return @intFromBool(live.state != .stasis);
     }
 
-    /// Clears the function. The caller of `fromSaved` sets it by thinker kind,
-    /// keeping it null where the saved value was 0 (a ceiling in stasis).
-    pub fn load_function(live: anytype, saved: anytype) !void {
-        live.function = .{ .acv = null };
-        _ = saved;
+    /// Sets the state from the saved function: 0 was a ceiling in stasis. The
+    /// caller sets the kind.
+    pub fn load_function(live: *Thinker, saved: SavedThinker) !void {
+        live.kind = undefined;
+        live.state = if (saved.function == 0) .stasis else .active;
     }
 };
 

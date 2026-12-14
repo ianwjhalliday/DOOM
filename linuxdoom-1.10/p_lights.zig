@@ -1,5 +1,3 @@
-const std = @import("std");
-
 const m_random = @import("m_random.zig");
 const P_Random = m_random.P_Random;
 const mapdefs = @import("mapdefs.zig");
@@ -20,17 +18,19 @@ pub const GlowDirection = enum(c_int) {
 
 /// extern so `thinker` stays at offset 0, since P_RunThinkers passes the
 /// thinker pointer to T_FireFlicker as a *FireFlicker.
-pub const FireFlicker = extern struct {
+pub const FireFlicker = struct {
     thinker: p_tick.Thinker,
     sector: *mapdefs.Sector,
     count: c_int,
     maxlight: c_int,
     minlight: c_int,
+
+    pub const thinker_kind = p_tick.kindOf(FireFlicker, T_FireFlicker);
 };
 
 /// extern so `thinker` stays at offset 0, since P_RunThinkers passes the
 /// thinker pointer to T_LightFlash as a *LightFlash.
-pub const LightFlash = extern struct {
+pub const LightFlash = struct {
     thinker: p_tick.Thinker,
     sector: *mapdefs.Sector,
     count: c_int,
@@ -38,11 +38,13 @@ pub const LightFlash = extern struct {
     minlight: c_int,
     maxtime: c_int,
     mintime: c_int,
+
+    pub const thinker_kind = p_tick.kindOf(LightFlash, T_LightFlash);
 };
 
 /// extern so `thinker` stays at offset 0, since P_RunThinkers passes the
 /// thinker pointer to T_StrobeFlash as a *Strobe.
-pub const Strobe = extern struct {
+pub const Strobe = struct {
     thinker: p_tick.Thinker,
     sector: *mapdefs.Sector,
     count: c_int,
@@ -50,16 +52,20 @@ pub const Strobe = extern struct {
     maxlight: c_int,
     darktime: c_int,
     brighttime: c_int,
+
+    pub const thinker_kind = p_tick.kindOf(Strobe, T_StrobeFlash);
 };
 
 /// extern so `thinker` stays at offset 0, since P_RunThinkers passes the
 /// thinker pointer to T_Glow as a *Glow.
-pub const Glow = extern struct {
+pub const Glow = struct {
     thinker: p_tick.Thinker,
     sector: *mapdefs.Sector,
     minlight: c_int,
     maxlight: c_int,
     direction: GlowDirection,
+
+    pub const thinker_kind = p_tick.kindOf(Glow, T_Glow);
 };
 
 fn T_FireFlicker(flick: *FireFlicker) void {
@@ -84,13 +90,13 @@ pub fn P_SpawnFireFlicker(sector: *mapdefs.Sector) void {
 
     const flick = z_zone.create(FireFlicker, .LevSpec, null);
 
-    p_tick.P_AddThinker(&flick.thinker);
-
-    flick.thinker.function.acp1 = p_tick.thinkFn(FireFlicker, &T_FireFlicker);
+    flick.thinker = .{ .kind = FireFlicker.thinker_kind };
     flick.sector = sector;
     flick.maxlight = sector.lightlevel;
     flick.minlight = p_spec.P_FindMinSurroundingLight(sector, sector.lightlevel) + 16;
     flick.count = 4;
+
+    p_tick.P_AddThinker(&flick.thinker);
 }
 
 pub fn T_LightFlash(flash: *LightFlash) void {
@@ -112,9 +118,7 @@ pub fn P_SpawnLightFlash(sector: *mapdefs.Sector) void {
 
     const flash = z_zone.create(LightFlash, .LevSpec, null);
 
-    p_tick.P_AddThinker(&flash.thinker);
-
-    flash.thinker.function.acp1 = p_tick.thinkFn(LightFlash, &T_LightFlash);
+    flash.thinker = .{ .kind = LightFlash.thinker_kind };
     flash.sector = sector;
     flash.maxlight = sector.lightlevel;
     flash.minlight = p_spec.P_FindMinSurroundingLight(sector, sector.lightlevel);
@@ -123,6 +127,8 @@ pub fn P_SpawnLightFlash(sector: *mapdefs.Sector) void {
     flash.maxtime = 64;
     flash.mintime = 7;
     flash.count = (P_Random() & flash.maxtime) + 1;
+
+    p_tick.P_AddThinker(&flash.thinker);
 }
 
 pub fn T_StrobeFlash(flash: *Strobe) void {
@@ -141,12 +147,10 @@ pub fn T_StrobeFlash(flash: *Strobe) void {
 pub fn P_SpawnStrobeFlash(sector: *mapdefs.Sector, fastOrSlow: c_int, inSync: bool) void {
     const flash = z_zone.create(Strobe, .LevSpec, null);
 
-    p_tick.P_AddThinker(&flash.thinker);
-
     flash.sector = sector;
     flash.darktime = fastOrSlow;
     flash.brighttime = STROBEBRIGHT;
-    flash.thinker.function.acp1 = p_tick.thinkFn(Strobe, &T_StrobeFlash);
+    flash.thinker = .{ .kind = Strobe.thinker_kind };
     flash.maxlight = sector.lightlevel;
     flash.minlight = p_spec.P_FindMinSurroundingLight(sector, sector.lightlevel);
 
@@ -156,6 +160,8 @@ pub fn P_SpawnStrobeFlash(sector: *mapdefs.Sector, fastOrSlow: c_int, inSync: bo
     sector.special = 0;
 
     flash.count = if (inSync) 1 else @mod(P_Random(), 8) + 1;
+
+    p_tick.P_AddThinker(&flash.thinker);
 }
 
 pub fn EV_StartLightStrobing(line: *mapdefs.Line) void {
@@ -222,13 +228,13 @@ pub fn T_Glow(g: *Glow) void {
 pub fn P_SpawnGlowingLight(sector: *mapdefs.Sector) void {
     const g = z_zone.create(Glow, .LevSpec, null);
 
-    p_tick.P_AddThinker(&g.thinker);
-
     g.sector = sector;
     g.minlight = p_spec.P_FindMinSurroundingLight(sector, sector.lightlevel);
     g.maxlight = sector.lightlevel;
-    g.thinker.function.acp1 = p_tick.thinkFn(Glow, &T_Glow);
+    g.thinker = .{ .kind = Glow.thinker_kind };
     g.direction = .Down;
+
+    p_tick.P_AddThinker(&g.thinker);
 
     sector.special = 0;
 }

@@ -1,5 +1,3 @@
-const std = @import("std");
-
 const i_system = @import("i_system.zig");
 const I_Error = i_system.I_Error;
 const m_fixed = @import("m_fixed.zig");
@@ -39,7 +37,7 @@ pub const PlatStatus = enum(c_uint) {
 
 /// extern so `thinker` stays at offset 0, since P_RunThinkers passes the
 /// thinker pointer to T_PlatRaise as a *Plat.
-pub const Plat = extern struct {
+pub const Plat = struct {
     thinker: p_tick.Thinker,
     sector: *mapdefs.Sector,
     speed: fixed_t,
@@ -52,6 +50,8 @@ pub const Plat = extern struct {
     crush: bool,
     tag: c_int,
     type: PlatType,
+
+    pub const thinker_kind = p_tick.kindOf(Plat, T_PlatRaise);
 };
 
 fn setPlatStatus(plat: *Plat, count: c_int, status: PlatStatus, sfx: Sfx) void {
@@ -145,14 +145,15 @@ pub fn EV_DoPlat(line: *mapdefs.Line, plattype: PlatType, amount: c_int) bool {
 
         rtn = true;
         const plat = z_zone.create(Plat, .LevSpec, null);
-        p_tick.P_AddThinker(&plat.thinker);
 
         sec.specialdata = plat;
         plat.type = plattype;
         plat.sector = sec;
-        plat.thinker.function.acp1 = p_tick.thinkFn(Plat, &T_PlatRaise);
+        plat.thinker = .{ .kind = Plat.thinker_kind };
         plat.crush = false;
         plat.tag = line.tag;
+
+        p_tick.P_AddThinker(&plat.thinker);
 
         switch (plattype) {
             .raiseAndChange,
@@ -206,7 +207,7 @@ pub fn EV_StopPlat(line: *mapdefs.Line) void {
         if (ap.tag == line.tag and ap.status != .InStasis) {
             ap.oldstatus = ap.status;
             ap.status = .InStasis;
-            ap.thinker.function.acv = null;
+            ap.thinker.state = .stasis;
         }
     };
 }
@@ -217,7 +218,7 @@ fn P_ActivateInStasis(tag: c_int) void {
     for (activeplats) |ap_slot| if (ap_slot) |ap| {
         if (ap.tag == tag and ap.status == .InStasis) {
             ap.status = ap.oldstatus;
-            ap.thinker.function.acp1 = p_tick.thinkFn(Plat, &T_PlatRaise);
+            ap.thinker.state = .active;
         }
     };
 }

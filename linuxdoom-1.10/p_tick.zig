@@ -11,43 +11,53 @@ pub var leveltime: c_int = 0;
 
 //
 // THINKERS
-// All thinkers should be allocated by Z_Malloc
-// so they can be operated on uniformly.
-// The actual structures will vary in size,
-// but the first element must be Thinker.
+// Thinkers are allocated with z_zone.create so their kind's destroy can free
+// them. Each type embeds a thinker: Thinker field and declares a thinker_kind
+// with kindOf.
 //
 
 
-pub const actionf_v = *const fn ([]*anyopaque) void;
-pub const actionf_p1 = *const fn (*anyopaque) void;
-pub const actionf_p2 = *const fn (*anyopaque, *anyopaque) void;
+pub const Kind = struct {
+    think: *const fn (*Thinker) void,
+    destroy: *const fn (*Thinker) void,
+};
 
-/// The think function pointer P_RunThinkers will call with the thinker
-/// pointer. Taking `f` as a C-convention `*T` function makes a wrong
-/// signature or calling convention a compile error, which @ptrCast hides.
-pub fn thinkFn(comptime T: type, f: *const fn (*T) void) actionf_p1 {
-    return @ptrCast(f);
+/// The kind for thinkers of type T: `f` runs each tic, and `destroy` frees
+/// the T once its thinker is removed. Both recover the *T from the thinker
+/// with @fieldParentPtr, so `thinker` can be any field of T. Each (T, f) is
+/// one comptime instantiation with one address, so `th.kind ==
+/// T.thinker_kind` identifies a thinker's type.
+pub fn kindOf(comptime T: type, comptime f: fn (*T) void) *const Kind {
+    return &struct {
+        const kind: Kind = .{ .think = think, .destroy = destroy };
+
+        fn think(th: *Thinker) void {
+            f(@fieldParentPtr("thinker", th));
+        }
+
+        fn destroy(th: *Thinker) void {
+            const self: *T = @fieldParentPtr("thinker", th);
+            z_zone.destroy(self);
+        }
+    }.kind;
 }
 
-pub const ActionFn = extern union {
-    acp1: ?actionf_p1,
-    acv: ?actionf_v,
-    acp2: ?actionf_p2,
-};
-
 // Doubly linked list of actors.
-pub const Thinker = extern struct {
-    prev: ?*Thinker,
-    next: ?*Thinker,
-    function: ActionFn,
+pub const Thinker = struct {
+    prev: *Thinker = undefined, // Set by P_AddThinker
+    next: *Thinker = undefined,
+    kind: *const Kind,
+    state: enum { active, stasis, removed } = .active,
 };
 
+fn dummyFn(_: *Thinker) void {}
+const dummy_kind: Kind = .{ .think = dummyFn, .destroy = dummyFn };
 
 // Both the head and tail of the thinker list.
-var thinkercap = Thinker{
-    .next = null,
-    .prev = null,
-    .function = ActionFn{.acv = null},
+var thinkercap: Thinker = .{
+    .next = &thinkercap,
+    .prev = &thinkercap,
+    .kind = &dummy_kind,
 };
 
 /// Iterates live and pending-removal thinkers. `next` is read before the
@@ -60,13 +70,13 @@ pub const ThinkerIterator = struct {
     pub fn next(it: *ThinkerIterator) ?*Thinker {
         const th = it.cur;
         if (th == &thinkercap) return null;
-        it.cur = th.next.?;
+        it.cur = th.next;
         return th;
     }
 };
 
 pub fn thinkers() ThinkerIterator {
-    return .{ .cur = thinkercap.next orelse &thinkercap };
+    return .{ .cur = thinkercap.next };
 }
 
 pub const MObjThinkerIterator = struct {
@@ -74,7 +84,8 @@ pub const MObjThinkerIterator = struct {
 
     pub fn next(it: *MObjThinkerIterator) ?*MObj {
         while (it.inner.next()) |th| {
-            if (th.function.acp1 == p_mobj.mobj_thinker) return @ptrCast(th);
+            if (th.kind == MObj.thinker_kind and th.state != .removed)
+                return @fieldParentPtr("thinker", th);
         }
         return null;
     }
@@ -99,43 +110,39 @@ pub fn P_InitThinkers() void {
 // Adds a new thinker at the end of the list.
 //
 pub fn P_AddThinker(thinker: *Thinker) void {
-    thinkercap.prev.?.next = thinker;
+    thinkercap.prev.next = thinker;
     thinker.next = &thinkercap;
     thinker.prev = thinkercap.prev;
     thinkercap.prev = thinker;
 }
 
 
-//
-// P_RemoveThinker
-// Deallocation is lazy -- it will not actually be freed
-// until its thinking turn comes up.
-//
-fn removeThinkerSentinel(_: []*anyopaque) void {}
+/// Deallocation is lazy -- it will not actually be freed
+/// until its thinking turn comes up.
 pub fn P_RemoveThinker(thinker: *Thinker) void {
-    thinker.function.acv = &removeThinkerSentinel;
+    thinker.state = .removed;
 }
 
-pub fn isRemoved(thinker: *const Thinker) bool {
-    return thinker.function.acv == &removeThinkerSentinel;
+fn unlink(th: *Thinker) void {
+    th.next.prev = th.prev;
+    th.prev.next = th.next;
 }
 
 //
 // P_RunThinkers
 //
 fn P_RunThinkers() void {
-    var currentthinker = thinkercap.next orelse &thinkercap;
-    while (currentthinker != &thinkercap) {
-        if (isRemoved(currentthinker)) {
-            // time to remove it
-            const next = currentthinker.next.?;
-            currentthinker.next.?.prev = currentthinker.prev;
-            currentthinker.prev.?.next = currentthinker.next;
-            z_zone.destroy(currentthinker);
-            currentthinker = next;
-        } else {
-            if (currentthinker.function.acp1) |think| think(currentthinker);
-            currentthinker = currentthinker.next.?;
+    var th = thinkercap.next;
+    while (th != &thinkercap) {
+        switch (th.state) {
+            .active => { th.kind.think(th); th = th.next; },
+            .stasis => { th = th.next; },
+            .removed => {
+                const next = th.next;
+                unlink(th);
+                th.kind.destroy(th);
+                th = next;
+            },
         }
     }
 }

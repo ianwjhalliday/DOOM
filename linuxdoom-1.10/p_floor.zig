@@ -51,7 +51,7 @@ pub const FloorType = enum(c_uint) {
 
 /// extern so `thinker` stays at offset 0, since P_RunThinkers passes the
 /// thinker pointer to T_MoveFloor as a *Floor.
-pub const Floor = extern struct {
+pub const Floor = struct {
     thinker: p_tick.Thinker,
     type: FloorType,
     crush: bool,
@@ -61,6 +61,8 @@ pub const Floor = extern struct {
     texture: c_short,
     floordestheight: fixed_t,
     speed: fixed_t,
+
+    pub const thinker_kind = p_tick.kindOf(Floor, T_MoveFloor);
 };
 
 pub const StairType = enum(c_uint) {
@@ -187,12 +189,13 @@ pub fn EV_DoFloor(line: *mapdefs.Line, floortype: FloorType) bool {
         // new floor thinker
         rtn = true;
         const floor = z_zone.create(Floor, .LevSpec, null);
-        p_tick.P_AddThinker(&floor.thinker);
         sec.specialdata = floor;
-        floor.thinker.function.acp1 = p_tick.thinkFn(Floor, &T_MoveFloor);
+        floor.thinker = .{ .kind = Floor.thinker_kind };
         floor.type = floortype;
         floor.sector = sec;
         floor.crush = floortype == .raiseFloorCrush;
+
+        p_tick.P_AddThinker(&floor.thinker);
 
         floor.direction = switch (floortype) {
             .lowerFloor, .lowerFloorToLowest, .turboLower, .lowerAndChange => .Down,
@@ -312,9 +315,8 @@ pub fn EV_BuildStairs(line: *mapdefs.Line, stairtype: StairType) bool {
 
 fn addStairStep(sec: *mapdefs.Sector, speed: fixed_t, destheight: fixed_t) void {
     const floor = z_zone.create(Floor, .LevSpec, null);
-    p_tick.P_AddThinker(&floor.thinker);
     sec.specialdata = floor;
-    floor.thinker.function.acp1 = p_tick.thinkFn(Floor, &T_MoveFloor);
+    floor.thinker = .{ .kind = Floor.thinker_kind };
     // Vanilla leaves type and crush uninitialized for stairs. Zone garbage
     // can't match vanilla's anyway, so give them the intended values.
     floor.type = .lowerFloor;
@@ -323,4 +325,5 @@ fn addStairStep(sec: *mapdefs.Sector, speed: fixed_t, destheight: fixed_t) void 
     floor.sector = sec;
     floor.speed = speed;
     floor.floordestheight = destheight;
+    p_tick.P_AddThinker(&floor.thinker);
 }

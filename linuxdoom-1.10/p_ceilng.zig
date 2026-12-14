@@ -1,5 +1,3 @@
-const std = @import("std");
-
 const m_fixed = @import("m_fixed.zig");
 const fixed_t = m_fixed.fixed_t;
 const FRACUNIT = m_fixed.FRACUNIT;
@@ -12,7 +10,6 @@ const s_sound = @import("s_sound.zig");
 const z_zone = @import("z_zone.zig");
 
 const CEILSPEED = FRACUNIT;
-const CEILWAIT = 150;
 const MAXCEILINGS = 30;
 
 pub const CeilingType = enum(c_uint) {
@@ -32,7 +29,7 @@ pub const CeilingDirection = enum(c_int) {
 
 /// extern so `thinker` stays at offset 0, since P_RunThinkers passes the
 /// thinker pointer to T_MoveCeiling as a *Ceiling.
-pub const Ceiling = extern struct {
+pub const Ceiling = struct {
     thinker: p_tick.Thinker,
     type: CeilingType,
     sector: *mapdefs.Sector,
@@ -43,6 +40,8 @@ pub const Ceiling = extern struct {
     direction: CeilingDirection,
     tag: c_int,
     olddirection: CeilingDirection,
+
+    pub const thinker_kind = p_tick.kindOf(Ceiling, T_MoveCeiling);
 };
 
 pub fn T_MoveCeiling(ceil: *Ceiling) void {
@@ -115,7 +114,7 @@ pub fn EV_DoCeiling(line: *mapdefs.Line, ceiltype: CeilingType) bool {
         p_tick.P_AddThinker(&ceil.thinker);
         sec.specialdata = ceil;
         ceil.type = ceiltype;
-        ceil.thinker.function.acp1 = p_tick.thinkFn(Ceiling, &T_MoveCeiling);
+        ceil.thinker = .{ .kind = Ceiling.thinker_kind };
         ceil.sector = sec;
         ceil.crush = false;
         ceil.tag = sec.tag;
@@ -160,7 +159,7 @@ pub fn EV_CeilingCrushStop(line: *mapdefs.Line) bool {
     for (activeceilings) |ac_slot| if (ac_slot) |ac| {
         if (ac.tag == line.tag and ac.direction != .InStasis) {
             ac.olddirection = ac.direction;
-            ac.thinker.function.acv = null;
+            ac.thinker.state = .stasis;
             ac.direction = .InStasis;
             rtn = true;
         }
@@ -195,7 +194,7 @@ fn P_ActivateInStasisCeiling(line: *mapdefs.Line) void {
     for (activeceilings) |ac_slot| if (ac_slot) |ac| {
         if (ac.tag == line.tag and ac.direction == .InStasis) {
             ac.direction = ac.olddirection;
-            ac.thinker.function.acp1 = p_tick.thinkFn(Ceiling, &T_MoveCeiling);
+            ac.thinker.state = .active;
         }
     };
 }

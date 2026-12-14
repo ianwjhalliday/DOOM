@@ -1,5 +1,3 @@
-const std = @import("std");
-
 const d_player = @import("d_player.zig");
 const Player = d_player.Player;
 const d_strings = @import("d_strings.zig");
@@ -44,7 +42,7 @@ pub const DoorType = enum(c_uint) {
 
 /// extern so `thinker` stays at offset 0, since P_RunThinkers passes the
 /// thinker pointer to T_VerticalDoor as a *Door.
-pub const Door = extern struct {
+pub const Door = struct {
     thinker: p_tick.Thinker,
     type: DoorType,
     sector: *mapdefs.Sector,
@@ -53,6 +51,8 @@ pub const Door = extern struct {
     direction: DoorDirection,
     topwait: c_int,
     topcountdown: c_int,
+
+    pub const thinker_kind = p_tick.kindOf(Door, T_VerticalDoor);
 };
 
 const Lock = struct {
@@ -162,10 +162,9 @@ pub fn EV_DoDoor(line: *mapdefs.Line, doortype: DoorType) bool {
         // new door thinker
         rtn = true;
         const door = z_zone.create(Door, .LevSpec, null);
-        p_tick.P_AddThinker(&door.thinker);
         sec.specialdata = door;
 
-        door.thinker.function.acp1 = p_tick.thinkFn(Door, &T_VerticalDoor);
+        door.thinker = .{ .kind = Door.thinker_kind };
         door.sector = sec;
         door.type = doortype;
         door.topwait = VDOORWAIT;
@@ -184,6 +183,8 @@ pub fn EV_DoDoor(line: *mapdefs.Line, doortype: DoorType) bool {
         if (direction != .Up or door.topheight != sec.ceilingheight) {
             s_sound.S_StartSound(.ofSector(sec), sfx);
         }
+
+        p_tick.P_AddThinker(&door.thinker);
     }
 
     return rtn;
@@ -243,9 +244,8 @@ pub fn EV_VerticalDoor(line: *mapdefs.Line, thing: *MObj) void {
     s_sound.S_StartSound(.ofSector(sec), if (blaze) .bdopn else .doropn);
 
     const door = z_zone.create(Door, .LevSpec, null);
-    p_tick.P_AddThinker(&door.thinker);
     sec.specialdata = door;
-    door.thinker.function.acp1 = p_tick.thinkFn(Door, &T_VerticalDoor);
+    door.thinker = .{ .kind = Door.thinker_kind };
     door.sector = sec;
     door.type = doortype;
     door.direction = .Up;
@@ -255,17 +255,17 @@ pub fn EV_VerticalDoor(line: *mapdefs.Line, thing: *MObj) void {
 
     // Open doors only work once
     if (doortype == .open or doortype == .blazeOpen) line.special = 0;
+
+    p_tick.P_AddThinker(&door.thinker);
 }
 
 pub fn P_SpawnDoorCloseIn30(sec: *mapdefs.Sector) void {
     const door = z_zone.create(Door, .LevSpec, null);
 
-    p_tick.P_AddThinker(&door.thinker);
-
     sec.specialdata = door;
     sec.special = 0;
 
-    door.thinker.function.acp1 = p_tick.thinkFn(Door, &T_VerticalDoor);
+    door.thinker = .{ .kind = Door.thinker_kind };
     door.sector = sec;
     door.direction = .Waiting;
     door.type = .normal;
@@ -276,17 +276,17 @@ pub fn P_SpawnDoorCloseIn30(sec: *mapdefs.Sector) void {
     door.topheight = sec.ceilingheight;
     door.topwait = VDOORWAIT;
     door.topcountdown = 30 * 35;
+
+    p_tick.P_AddThinker(&door.thinker);
 }
 
 pub fn P_SpawnDoorRaiseIn5Mins(sec: *mapdefs.Sector) void {
     const door = z_zone.create(Door, .LevSpec, null);
 
-    p_tick.P_AddThinker(&door.thinker);
-
     sec.specialdata = door;
     sec.special = 0;
 
-    door.thinker.function.acp1 = p_tick.thinkFn(Door, &T_VerticalDoor);
+    door.thinker = .{ .kind = Door.thinker_kind };
     door.sector = sec;
     door.direction = .InitialWait;
     door.type = .raiseIn5Mins;
@@ -294,4 +294,6 @@ pub fn P_SpawnDoorRaiseIn5Mins(sec: *mapdefs.Sector) void {
     door.topheight = doorOpenHeight(sec);
     door.topwait = VDOORWAIT;
     door.topcountdown = 5 * 60 * 35;
+
+    p_tick.P_AddThinker(&door.thinker);
 }

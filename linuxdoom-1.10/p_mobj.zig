@@ -51,7 +51,6 @@ const r_sky = @import("r_sky.zig");
 const s_sound = @import("s_sound.zig");
 const S_StartSound = s_sound.S_StartSound;
 const S_StopSound = s_sound.S_StopSound;
-const sounds = @import("sounds.zig");
 const st_stuff = @import("st_stuff.zig");
 const ST_Start = st_stuff.ST_Start;
 const z_zone = @import("z_zone.zig");
@@ -233,7 +232,7 @@ pub const DirType = enum(c_int) {
 // WARNING: MObj must be an `extern` struct and must have `thinker: Thinker`
 // as its first field to ensure that code that uses thinker pointers can
 // cast back to *MObj and Z_Free.
-pub const MObj = extern struct {
+pub const MObj = struct {
     // List: thinker links.
     thinker: Thinker,
 
@@ -310,6 +309,8 @@ pub const MObj = extern struct {
 
     // Thing being chased/attacked for tracers.
     tracer: ?*MObj,
+
+    pub const thinker_kind = p_tick.kindOf(MObj, P_MobjThinker);
 };
 
 
@@ -335,8 +336,9 @@ pub fn P_SetMobjState(mobj: *MObj, _state: StateNum) bool {
 
         // Modified handling.
         // Call action functions when the state is set
-        if (st.action.acp1 != null) {
-            st.action.acp1.?(mobj);
+        switch (st.action) {
+            .mobj => |action| action(mobj),
+            else => {},
         }
 
         state = st.nextstate;
@@ -651,9 +653,6 @@ fn P_NightmareRespawn(mobj: *MObj) void {
 }
 
 
-/// simplify currentthinker pointer comparisons against P_MobjThinker
-pub const mobj_thinker = p_tick.thinkFn(MObj, &P_MobjThinker);
-
 //
 // P_MobjThinker
 //
@@ -662,13 +661,13 @@ pub fn P_MobjThinker(mobj: *MObj) void {
     if (mobj.momx != 0 or mobj.momy != 0 or mobj.flags & MF_SKULLFLY != 0) {
         P_XYMovement(mobj);
 
-        if (p_tick.isRemoved(&mobj.thinker)) return; // mobj was removed
+        if (mobj.thinker.state == .removed) return; // mobj was removed
     }
 
     if (mobj.z != mobj.floorz or mobj.momz != 0) {
         P_ZMovement(mobj);
 
-        if (p_tick.isRemoved(&mobj.thinker)) return; // mobj was removed
+        if (mobj.thinker.state == .removed) return; // mobj was removed
     }
 
     // cycle through states,
@@ -716,31 +715,49 @@ pub fn P_MobjThinker(mobj: *MObj) void {
 //
 pub fn P_SpawnMobj(x: fixed_t, y: fixed_t, z: fixed_t, motype: MObjType) *MObj {
     const mobj = z_zone.create(MObj, .Level, null);
-    mobj.* = std.mem.zeroes(MObj);
+
     const info = motype.info();
-
-    mobj.type = motype;
-    mobj.info = info;
-    mobj.x = x;
-    mobj.y = y;
-    mobj.radius = info.radius;
-    mobj.height = info.height;
-    mobj.flags = info.flags;
-    mobj.health = info.spawnhealth;
-
-    if (g_game.gameskill != .Nightmare) {
-        mobj.reactiontime = info.reactiontime;
-    }
-
-    mobj.lastlook = @mod(P_Random(), MAXPLAYERS);
     // do not set the state with P_SetMobjState,
     // because action routines can not be called yet
     const st = info.spawnstate.state();
 
-    mobj.state = st;
-    mobj.tics = @intCast(st.tics);
-    mobj.sprite = st.sprite;
-    mobj.frame = @intCast(st.frame);
+    mobj.* = .{
+        .type = motype,
+        .info = info,
+        .x = x,
+        .y = y,
+        .radius = info.radius,
+        .height = info.height,
+        .flags = info.flags,
+        .health = info.spawnhealth,
+        .reactiontime = if (g_game.gameskill != .Nightmare) info.reactiontime else 0,
+        .lastlook = @mod(P_Random(), MAXPLAYERS),
+        .state = st,
+        .tics = @intCast(st.tics),
+        .sprite = st.sprite,
+        .frame = @intCast(st.frame),
+        .thinker = .{ .kind = MObj.thinker_kind },
+        .z = undefined,
+        .player = null,
+        .ceilingz = undefined,
+        .floorz = undefined,
+        .subsector = undefined,
+        .angle = 0,
+        .bnext = null,
+        .bprev = null,
+        .momx = 0,
+        .momy = 0,
+        .momz = 0,
+        .movecount = 0,
+        .movedir = .East,
+        .snext = null,
+        .sprev = null,
+        .spawnpoint = std.mem.zeroes(MapThing),
+        .target = null,
+        .threshold = 0,
+        .tracer = null,
+        .validcount = 0,
+    };
 
     // set subsector and/or block links
     P_SetThingPosition(mobj);
@@ -748,15 +765,12 @@ pub fn P_SpawnMobj(x: fixed_t, y: fixed_t, z: fixed_t, motype: MObjType) *MObj {
     mobj.floorz = mobj.subsector.sector.floorheight;
     mobj.ceilingz = mobj.subsector.sector.ceilingheight;
 
-    if (z == ONFLOORZ) {
-        mobj.z = mobj.floorz;
-    } else if (z == ONCEILINGZ) {
-        mobj.z = mobj.ceilingz -% mobj.info.height;
-    } else {
-        mobj.z = z;
-    }
-
-    mobj.thinker.function.acp1 = mobj_thinker;
+    mobj.z = if (z == ONFLOORZ)
+        mobj.floorz
+    else if (z == ONCEILINGZ)
+        mobj.ceilingz -% mobj.info.height
+    else
+        z;
 
     P_AddThinker(&mobj.thinker);
 
