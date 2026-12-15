@@ -663,10 +663,10 @@ pub fn G_Ticker() void {
             if (cmd.forwardmove > TURBOTHRESHOLD
                 and (gametic&31) == 0 and ((gametic>>5)&3) == i) {
                 const S = struct {
-                    var turbomessage: [79:0]u8 = undefined;
+                    var turbomessage: [79]u8 = undefined;
                 };
-                _ = fmt.bufPrintSentinel(&S.turbomessage, "{s} is turbo!", .{d_strings.text.player_names[i]}, 0) catch unreachable;
-                players[consoleplayer].message = &S.turbomessage;
+                players[consoleplayer].message =
+                    fmt.bufPrint(&S.turbomessage, "{s} is turbo!", .{d_strings.text.player_names[i]}) catch unreachable;
             }
 
             if (netgame and !netdemo and @mod(gametic, d_net.ticdup) == 0) {

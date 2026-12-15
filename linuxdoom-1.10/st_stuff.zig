@@ -480,14 +480,13 @@ pub fn ST_Responder(ev: Event) bool {
       else if (cheat_mypos.check(key))
       {
         const S = struct {
-            var buf: [ST_MSGWIDTH-1:0]u8 = undefined;
+            var buf: [ST_MSGWIDTH-1]u8 = undefined;
         };
-        _ = std.fmt.bufPrintSentinel(&S.buf, "ang=0x{x};x,y=(0x{x},0x{x})", .{
+        plyr.message = std.fmt.bufPrint(&S.buf, "ang=0x{x};x,y=(0x{x},0x{x})", .{
             @as(c_uint, @bitCast(g_game.players[g_game.consoleplayer].mo.?.angle)),
             @as(c_uint, @bitCast(g_game.players[g_game.consoleplayer].mo.?.x)),
             @as(c_uint, @bitCast(g_game.players[g_game.consoleplayer].mo.?.y)),
-        }, 0) catch unreachable;
-        plyr.message = &S.buf;
+        }) catch unreachable;
       }
     }
 

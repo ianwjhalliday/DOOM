@@ -105,7 +105,7 @@ pub const Player = struct {
     secretcount: c_int,
 
     // Hint messages.
-    message: ?[*:0]const u8,
+    message: ?[]const u8,
 
     // For screen flashing (red or bright).
     damagecount: c_int,

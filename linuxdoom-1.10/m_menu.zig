@@ -854,7 +854,7 @@ fn M_ChangeMessages(choice: c_int) void {
         g_game.players[g_game.consoleplayer].message = d_strings.text.MSGON;
     }
 
-    hu_stuff.message_dontfuckwithme = true;
+    hu_stuff.force_message = true;
 }
 
 

@@ -364,10 +364,10 @@ fn GetPackets() void {
             g_game.playeringame[netconsole] = false;
 
             const S = struct {
-                var exitmsg: [79:0]u8 = undefined;
+                var exitmsg: [79]u8 = undefined;
             };
-            _ = std.fmt.bufPrintSentinel(&S.exitmsg, "Player {} left the game", .{1 + netconsole}, 0) catch unreachable;
-            g_game.players[g_game.consoleplayer].message = &S.exitmsg;
+            g_game.players[g_game.consoleplayer].message =
+                std.fmt.bufPrint(&S.exitmsg, "Player {} left the game", .{1 + netconsole}) catch unreachable;
 
             if (g_game.demorecording) {
                 _ = G_CheckDemoStatus();

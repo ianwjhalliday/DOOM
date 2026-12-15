@@ -585,7 +585,7 @@ fn AM_maxOutWindowScale() void {
 pub fn AM_Responder(ev: Event) bool {
     const S = struct {
         var bigstate = false;
-        var buffer: [19:0]u8 = undefined;
+        var buffer: [19]u8 = undefined;
     };
 
     var rc = false;
@@ -670,8 +670,7 @@ pub fn AM_Responder(ev: Event) bool {
             },
 
             AM_MARKKEY => {
-                _ = std.fmt.bufPrintSentinel(&S.buffer, "{s} {d}", .{d_strings.text.AMSTR_MARKEDSPOT, markpointnum}, 0) catch unreachable;
-                plr.message = &S.buffer;
+                plr.message = std.fmt.bufPrint(&S.buffer, "{s} {d}", .{d_strings.text.AMSTR_MARKEDSPOT, markpointnum}) catch unreachable;
                 AM_addMark();
             },
 

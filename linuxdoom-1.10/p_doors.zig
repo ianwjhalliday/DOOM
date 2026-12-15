@@ -58,7 +58,7 @@ pub const Door = struct {
 const Lock = struct {
     card: Card,
     skull: Card,
-    message: [*:0]const u8,
+    message: []const u8,
 };
 
 fn setDoorDirection(door: *Door, dir: DoorDirection, sfx: Sfx) void {

@@ -69,8 +69,8 @@ var chat_dest: [doomdef.MAXPLAYERS]u8 = @splat(0);
 var w_inputbuffer: [doomdef.MAXPLAYERS]hu_lib.HudIText = undefined;
 
 var message_on = false;
-pub var message_dontfuckwithme = false;
-var message_nottobefuckedwith = false;
+pub var force_message = false;
+var message_protected = false;
 
 var w_message: hu_lib.HudSText = undefined;
 var message_counter: c_int = 0;
@@ -201,8 +201,8 @@ pub fn HU_Start() void {
 
     plr = &g_game.players[g_game.consoleplayer];
     message_on = false;
-    message_dontfuckwithme = false;
-    message_nottobefuckedwith = false;
+    force_message = false;
+    message_protected = false;
     chat_on = false;
 
     // create the message widget
@@ -276,20 +276,19 @@ pub fn HU_Ticker() void {
         message_counter -= 1;
         if (message_counter == 0) {
             message_on = false;
-            message_nottobefuckedwith = false;
+            message_protected = false;
         }
     }
 
-    if (m_menu.showMessages != 0 or message_dontfuckwithme) {
+    if (m_menu.showMessages != 0 or force_message) {
         // display message if necessary
-        if ((plr.message != null and !message_nottobefuckedwith) or
-            (plr.message != null and message_dontfuckwithme)) {
-            hu_lib.HUlib_addMessageToSText(&w_message, "", std.mem.span(plr.message.?));
+        if (plr.message != null and (!message_protected or force_message)) {
+            hu_lib.HUlib_addMessageToSText(&w_message, "", plr.message.?);
             plr.message = null;
             message_on = true;
             message_counter = HU_MSGTIMEOUT;
-            message_nottobefuckedwith = message_dontfuckwithme;
-            message_dontfuckwithme = false;
+            message_protected = force_message;
+            force_message = false;
         }
     }
 
@@ -314,8 +313,8 @@ pub fn HU_Ticker() void {
                         if (w_inputbuffer[i].l.len != 0
                             and (chat_dest[i] == g_game.consoleplayer + 1
                                 or chat_dest[i] == HU_BROADCAST)) {
-                            hu_lib.HUlib_addMessageToSText(&w_message, d_strings.text.player_names[i], w_inputbuffer[i].l.l[0..w_inputbuffer[i].l.len:0]);
-                            message_nottobefuckedwith = true;
+                            hu_lib.HUlib_addMessageToSText(&w_message, d_strings.text.player_names[i], w_inputbuffer[i].l.l[0..w_inputbuffer[i].l.len]);
+                            message_protected = true;
                             message_on = true;
                             message_counter = HU_MSGTIMEOUT;
                             if (doomstat.gamemode == .Commercial) {
@@ -362,7 +361,7 @@ pub fn HU_dequeueChatChar() u8 {
 
 pub fn HU_Responder(ev: Event) bool {
     const S = struct {
-        var lastmessage: [hu_lib.HU_MAXLINELENGTH:0]u8 = undefined;
+        var lastmessage: [hu_lib.HU_MAXLINELENGTH]u8 = undefined;
         var shiftdown = false;
         var altdown = false;
         var num_nobrainers: c_int = 0;
@@ -453,8 +452,7 @@ pub fn HU_Responder(ev: Event) bool {
 
             // leave chat mode and notify that it was sent
             chat_on = false;
-            _ = std.fmt.bufPrintSentinel(&S.lastmessage, "{s}", .{macromessage}, 0) catch unreachable;
-            plr.message = &S.lastmessage;
+            plr.message = std.fmt.bufPrint(&S.lastmessage, "{s}", .{macromessage}) catch unreachable;
             eatkey = true;
         } else {
             if (doomstat.language == .French) {
@@ -473,9 +471,8 @@ pub fn HU_Responder(ev: Event) bool {
             if (ch == doomdef.KEY_ENTER) {
                 chat_on = false;
                 if (w_chat.l.len != 0) {
-                    const msg = w_chat.l.l[0..w_chat.l.len:0];
-                    _ = std.fmt.bufPrintSentinel(&S.lastmessage, "{s}", .{msg}, 0) catch unreachable;
-                    plr.message = &S.lastmessage;
+                    const msg = w_chat.l.l[0..w_chat.l.len];
+                    plr.message = std.fmt.bufPrint(&S.lastmessage, "{s}", .{msg}) catch unreachable;
                 }
             } else if (ch == doomdef.KEY_ESCAPE) {
                 chat_on = false;

@@ -341,6 +341,5 @@ pub fn M_ScreenShot() void {
 
     WritePCXfile(name, linear, SCREENWIDTH, SCREENHEIGHT, W_CacheLumpName([*]u8, "PLAYPAL", .Cache));
 
-    // TODO: message field should be []const u8, remove @constCast here
-    g_game.players[g_game.consoleplayer].message = @constCast("screen shot");
+    g_game.players[g_game.consoleplayer].message = "screen shot";
 }
