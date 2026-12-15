@@ -134,7 +134,7 @@ pub fn F_StartFinale() void {
 }
 
 
-pub fn F_Responder(event: *Event) bool {
+pub fn F_Responder(event: Event) bool {
     if (finalestage == 2) {
         return F_CastResponder(event);
     }
@@ -398,11 +398,13 @@ fn F_CastTicker() void {
 //
 // F_CastResponder
 //
-fn F_CastResponder(ev: *Event) bool {
-    if (ev.type != .KeyDown) {
+fn F_CastResponder(ev: Event) bool {
+    if (ev != .key_down) {
         return false;
     }
 
+    // TODO: Consider extending this to support rotating the cast member with
+    // the arrow keys.
     if (castdeath) {
         return true;                    // already in dying frames
     }

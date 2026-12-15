@@ -352,11 +352,11 @@ fn ST_refreshBackground() void {
 
 // Respond to keyboard input events,
 //  intercept cheats.
-pub fn ST_Responder(ev: *const Event) bool {
+pub fn ST_Responder(ev: Event) bool {
   // Filter automap on/off.
-  if (ev.type == .KeyUp
-      and (@as(c_uint, @bitCast(ev.data1)) & 0xffff0000) == am_map.AM_MSGHEADER) {
-    switch (ev.data1) {
+  if (ev == .key_up and
+      (@as(c_uint, @bitCast(ev.key_up)) & 0xffff0000) == am_map.AM_MSGHEADER) {
+    switch (ev.key_up) {
       am_map.AM_MSGENTERED => {
         st_firsttime = true;
       },
@@ -368,8 +368,8 @@ pub fn ST_Responder(ev: *const Event) bool {
   }
 
   // if a user keypress...
-  else if (ev.type == .KeyDown) {
-    const key: u8 = @intCast(ev.data1);
+  else if (ev == .key_down) {
+    const key: u8 = @intCast(ev.key_down);
 
     if (!g_game.netgame) {
       // b. - enabled for more debug fun.

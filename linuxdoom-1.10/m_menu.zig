@@ -1161,7 +1161,7 @@ fn M_WriteText(x: u16, y: u16, string: [*:0]const u8) void {
 //
 // M_Responder
 //
-pub fn M_Responder(ev: *Event) bool {
+pub fn M_Responder(ev: Event) bool {
     const S = struct {
         var joywait: c_int = 0;
         var mousewait: c_int = 0;
@@ -1173,34 +1173,34 @@ pub fn M_Responder(ev: *Event) bool {
 
     var ch: c_int = -1;
 
-    if (ev.type == .Joystick and S.joywait < I_GetTime()) {
-        if (ev.data3 == -1) {
+    if (ev == .joystick and S.joywait < I_GetTime()) {
+        if (ev.joystick.dy == -1) {
             ch = doomdef.KEY_UPARROW;
             S.joywait = I_GetTime() + 5;
-        } else if (ev.data3 == 1) {
+        } else if (ev.joystick.dy == 1) {
             ch = doomdef.KEY_DOWNARROW;
             S.joywait = I_GetTime() + 5;
         }
 
-        if (ev.data2 == -1) {
+        if (ev.joystick.dx == -1) {
             ch = doomdef.KEY_LEFTARROW;
             S.joywait = I_GetTime() + 2;
-        } else if (ev.data2 == 1) {
+        } else if (ev.joystick.dx == 1) {
             ch = doomdef.KEY_RIGHTARROW;
             S.joywait = I_GetTime() + 2;
         }
 
-        if (ev.data1 & 1 != 0) {
+        if (ev.joystick.buttons & 1 != 0) {
             ch = doomdef.KEY_ENTER;
             S.joywait = I_GetTime() + 5;
         }
 
-        if (ev.data1 & 2 != 0) {
+        if (ev.joystick.buttons & 2 != 0) {
             ch = doomdef.KEY_BACKSPACE;
             S.joywait = I_GetTime() + 5;
         }
-    } else if (ev.type == .Mouse and S.mousewait < I_GetTime()) {
-        S.mousey += ev.data3;
+    } else if (ev == .mouse and S.mousewait < I_GetTime()) {
+        S.mousey += ev.mouse.dy;
         if (S.mousey < S.lasty-30) {
             ch = doomdef.KEY_DOWNARROW;
             S.mousewait = I_GetTime() + 5;
@@ -1213,7 +1213,7 @@ pub fn M_Responder(ev: *Event) bool {
             S.mousey = S.lasty;
         }
 
-        S.mousex += ev.data2;
+        S.mousex += ev.mouse.dx;
         if (S.mousex < S.lastx-30) {
             ch = doomdef.KEY_LEFTARROW;
             S.mousewait = I_GetTime() + 5;
@@ -1226,17 +1226,17 @@ pub fn M_Responder(ev: *Event) bool {
             S.mousex = S.lastx;
         }
 
-        if (ev.data1 & 1 != 0) {
+        if (ev.mouse.buttons & 1 != 0) {
             ch = doomdef.KEY_ENTER;
             S.mousewait = I_GetTime() + 15;
         }
 
-        if (ev.data1 & 2 != 0) {
+        if (ev.mouse.buttons & 2 != 0) {
             ch = doomdef.KEY_BACKSPACE;
             S.mousewait = I_GetTime() + 15;
         }
-    } else if (ev.type == .KeyDown) {
-        ch = ev.data1;
+    } else if (ev == .key_down) {
+        ch = ev.key_down;
     }
 
     if (ch == -1) {

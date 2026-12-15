@@ -534,8 +534,8 @@ fn CheckAbort() void {
     I_StartTic();
     while (d_main.eventtail != d_main.eventhead)
         : (d_main.eventtail = (1 + d_main.eventtail) & (MAXEVENTS - 1)) {
-        const ev = &d_main.events[d_main.eventtail];
-        if (ev.type == .KeyDown and ev.data1 == KEY_ESCAPE) {
+        const ev = d_main.events[d_main.eventtail];
+        if (ev == .key_down and ev.key_down == KEY_ESCAPE) {
             I_Error("Network game synchronization aborted.", .{});
         }
     }

@@ -480,8 +480,7 @@ fn AM_initVariables() void {
     old_m_h = m_h;
 
     // inform the status bar of the change
-    const st_notify = Event{.type = .KeyUp, .data1 = AM_MSGENTERED, .data2 = undefined, .data3 = undefined };
-    _ = ST_Responder(&st_notify);
+    _ = ST_Responder(.{ .key_up = AM_MSGENTERED });
 }
 
 //
@@ -532,11 +531,9 @@ fn AM_LevelInit() void {
 //
 //
 pub fn AM_Stop() void {
-    const st_notify = Event{.type = .KeyUp, .data1 = AM_MSGEXITED, .data2 = undefined, .data3 = undefined };
-
     AM_unloadPics();
     automapactive = false;
-    _ = ST_Responder(&st_notify);
+    _ = ST_Responder(.{ .key_up = AM_MSGEXITED });
     stopped = true;
 }
 
@@ -585,7 +582,7 @@ fn AM_maxOutWindowScale() void {
 //
 // Handle events (user inputs) in automap mode
 //
-pub fn AM_Responder(ev: *Event) bool {
+pub fn AM_Responder(ev: Event) bool {
     const S = struct {
         var bigstate = false;
         var buffer: [19:0]u8 = undefined;
@@ -594,15 +591,15 @@ pub fn AM_Responder(ev: *Event) bool {
     var rc = false;
 
     if (!automapactive) {
-        if (ev.type == .KeyDown and ev.data1 == AM_STARTKEY) {
+        if (ev == .key_down and ev.key_down == AM_STARTKEY) {
             AM_Start();
             g_game.viewactive = false;
             rc = false;
         }
     }
-    else if (ev.type == .KeyDown) {
+    else if (ev == .key_down) {
         rc = true;
-        switch (ev.data1) {
+        switch (ev.key_down) {
             AM_PANRIGHTKEY => {
                 if (!followplayer) {
                     m_paninc.x = FTOM(F_PANINC);
@@ -688,14 +685,14 @@ pub fn AM_Responder(ev: *Event) bool {
             }
         }
 
-        if (!g_game.deathmatch and cheat_amap.check(@intCast(ev.data1))) {
+        if (!g_game.deathmatch and cheat_amap.check(@intCast(ev.key_down))) {
             rc = false;
             cheating = @mod(cheating + 1, 3);
         }
     }
-    else if (ev.type == .KeyUp) {
+    else if (ev == .key_up) {
         rc = false;
-        switch (ev.data1) {
+        switch (ev.key_up) {
             AM_PANLEFTKEY,
             AM_PANRIGHTKEY => {
                 if (!followplayer) {

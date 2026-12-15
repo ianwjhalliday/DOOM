@@ -62,21 +62,18 @@ const GLFWCallback = struct {
         stderr.print("I_GLFWErrorCallback: {} {s}\n", .{err, description}) catch {};
     }
 
-    pub fn Key(window: ?*c.GLFWwindow, key: c_int, scancode: c_int, action: c_int, mods: c_int) callconv(.c) void {
+    pub fn Key(window: ?*c.GLFWwindow, glfw_key: c_int, scancode: c_int, action: c_int, mods: c_int) callconv(.c) void {
         _ = mods;
         _ = scancode;
         _ = window;
-        const doom_event = Event{
-            .type = switch (action) {
-                c.GLFW_PRESS, c.GLFW_REPEAT => .KeyDown,
-                else => .KeyUp,
-            },
-            .data1 = translateKey(key),
-            .data2 = 0,
-            .data3 = 0,
-        };
 
-        D_PostEvent(&doom_event);
+        const key = translateKey(glfw_key);
+        D_PostEvent(switch (action) {
+            c.GLFW_PRESS,
+            c.GLFW_REPEAT,
+            => .{ .key_down = key },
+            else => .{ .key_up = key },
+        });
     }
 
     pub fn MouseButton(window: ?*c.GLFWwindow, button: c_int, action: c_int, mods: c_int) callconv(.c) void {
@@ -87,14 +84,11 @@ const GLFWCallback = struct {
         const mb_right: c_int = if (c.glfwGetMouseButton(window, c.GLFW_MOUSE_BUTTON_RIGHT) == c.GLFW_PRESS) 2 else 0;
         const mb_middle: c_int = if (c.glfwGetMouseButton(window, c.GLFW_MOUSE_BUTTON_MIDDLE) == c.GLFW_PRESS) 4 else 0;
 
-        const doom_event = Event{
-            .type = .Mouse,
-            .data1 = mb_left | mb_right | mb_middle,
-            .data2 = 0,
-            .data3 = 0,
-        };
-
-        D_PostEvent(&doom_event);
+        D_PostEvent(.{ .mouse = .{
+            .buttons = mb_left | mb_right | mb_middle,
+            .dx = 0,
+            .dy = 0,
+        }});
     }
 
     pub var validLastCursorPos = false;
@@ -119,14 +113,11 @@ const GLFWCallback = struct {
         const mb_right: c_int = if (c.glfwGetMouseButton(window, c.GLFW_MOUSE_BUTTON_RIGHT) == c.GLFW_PRESS) 2 else 0;
         const mb_middle: c_int = if (c.glfwGetMouseButton(window, c.GLFW_MOUSE_BUTTON_MIDDLE) == c.GLFW_PRESS) 4 else 0;
 
-        const doom_event = Event{
-            .type = .Mouse,
-            .data1 = mb_left | mb_right | mb_middle,
-            .data2 = @trunc(dx * MOUSE_SENSITIVITY_FACTOR),
-            .data3 = @trunc(-dy * MOUSE_SENSITIVITY_FACTOR),
-        };
-
-        D_PostEvent(&doom_event);
+        D_PostEvent(.{ .mouse = .{
+            .buttons = mb_left | mb_right | mb_middle,
+            .dx = @trunc(dx * MOUSE_SENSITIVITY_FACTOR),
+            .dy = @trunc(-dy * MOUSE_SENSITIVITY_FACTOR),
+        }});
     }
 };
 

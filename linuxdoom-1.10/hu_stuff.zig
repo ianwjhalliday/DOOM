@@ -360,7 +360,7 @@ pub fn HU_dequeueChatChar() u8 {
     return ch;
 }
 
-pub fn HU_Responder(ev: *Event) bool {
+pub fn HU_Responder(ev: Event) bool {
     const S = struct {
         var lastmessage: [hu_lib.HU_MAXLINELENGTH:0]u8 = undefined;
         var shiftdown = false;
@@ -375,32 +375,38 @@ pub fn HU_Responder(ev: *Event) bool {
         }
     }
 
-    if (ev.data1 == doomdef.KEY_RSHIFT) {
-        S.shiftdown = ev.type == .KeyDown;
+    const key, const down = switch (ev) {
+        .key_down => |k| .{ k, true },
+        .key_up => |k| .{ k, false },
+        .mouse, .joystick => return false,
+    };
+
+    if (key == doomdef.KEY_RSHIFT) {
+        S.shiftdown = down;
         return false;
-    } else if (ev.data1 == doomdef.KEY_RALT or ev.data1 == doomdef.KEY_LALT) {
-        S.altdown = ev.type == .KeyDown;
+    } else if (key == doomdef.KEY_RALT or key == doomdef.KEY_LALT) {
+        S.altdown = down;
         return false;
     }
 
-    if (ev.type != .KeyDown) {
+    if (!down) {
         return false;
     }
 
     var eatkey = false;
     if (!chat_on) {
-        if (ev.data1 == HU_MSGREFRESH) {
+        if (key == HU_MSGREFRESH) {
             message_on = true;
             message_counter = HU_MSGTIMEOUT;
             eatkey = true;
-        } else if (g_game.netgame and ev.data1 == HU_INPUTTOGGLE) {
+        } else if (g_game.netgame and key == HU_INPUTTOGGLE) {
             chat_on = true;
             eatkey = true;
             hu_lib.HUlib_resetIText(&w_chat);
             HU_queueChatChar(HU_BROADCAST);
         } else if (g_game.netgame and numplayers > 2) {
             for (0..doomdef.MAXPLAYERS) |i| {
-                if (ev.data1 == d_strings.text.destination_keys[i]) {
+                if (key == d_strings.text.destination_keys[i]) {
                     if (g_game.playeringame[i] and i != g_game.consoleplayer) {
                         chat_on = true;
                         eatkey = true;
@@ -425,7 +431,7 @@ pub fn HU_Responder(ev: *Event) bool {
             }
         }
     } else {
-        var ch: u8 = @intCast(ev.data1);
+        var ch: u8 = @intCast(key);
 
         // send a macro
         if (S.altdown) {

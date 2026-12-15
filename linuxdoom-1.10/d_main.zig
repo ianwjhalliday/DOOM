@@ -130,26 +130,27 @@ pub var events: [MAXEVENTS]Event = undefined;
 pub var eventhead: usize = 0;
 pub var eventtail: usize = 0;
 
-pub const EventType = enum(c_int) {
-    KeyDown,
-    KeyUp,
-    Mouse,
-    Joystick,
-};
-
-pub const Event = struct {
-    type: EventType,
-    data1: c_int,   // keys / mouse/joystick buttons
-    data2: c_int,   // mouse/joystick x move
-    data3: c_int,   // mouse/joystick y move
+pub const Event = union(enum) {
+    key_down: c_int,
+    key_up: c_int,
+    mouse: struct {
+        buttons: c_int,
+        dx: c_int,
+        dy: c_int,
+    },
+    joystick: struct {
+        buttons: c_int,
+        dx: c_int,
+        dy: c_int,
+    },
 };
 
 //
 // D_PostEvent
 // Called by the I/O functions when input is detected
 //
-pub fn D_PostEvent(ev: *const Event) void {
-    events[eventhead] = ev.*;
+pub fn D_PostEvent(ev: Event) void {
+    events[eventhead] = ev;
     eventhead = (1 + eventhead) % MAXEVENTS;
 }
 
@@ -163,7 +164,7 @@ pub fn D_ProcessEvents() void {
         return;
 
     while (eventtail != eventhead) : (eventtail = (1 + eventtail) % MAXEVENTS) {
-        const ev = &events[eventtail];
+        const ev = events[eventtail];
         if (M_Responder(ev))
             continue; // menu ate the event
         _ = G_Responder(ev);

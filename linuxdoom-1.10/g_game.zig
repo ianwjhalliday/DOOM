@@ -533,10 +533,10 @@ fn G_DoLoadLevel() void {
 // G_Responder
 // Get info needed to make ticcmd_ts for the players.
 //
-pub fn G_Responder(ev: *Event) bool {
+pub fn G_Responder(ev: Event) bool {
     // allow spy mode changes even during the demo
-    if (gamestate == .Level and ev.type == .KeyDown
-        and ev.data1 == doomdef.KEY_F12
+    if (gamestate == .Level and ev == .key_down
+        and ev.key_down == doomdef.KEY_F12
         and (singledemo or !deathmatch)) {
         // spy mode
         displayplayer = @mod(displayplayer + 1, MAXPLAYERS);
@@ -549,9 +549,9 @@ pub fn G_Responder(ev: *Event) bool {
     // any other key pops up menu if in demos
     if (gameaction == .Nothing and !singledemo and
         (demoplayback or gamestate == .DemoScreen)) {
-        if (ev.type == .KeyDown or
-            (ev.type == .Mouse and ev.data1 != 0) or
-            (ev.type == .Joystick and ev.data1 != 0)) {
+        if (ev == .key_down or
+            (ev == .mouse and ev.mouse.buttons != 0) or
+            (ev == .joystick and ev.joystick.buttons != 0)) {
             M_StartControlPanel();
             return true;
         }
@@ -559,60 +559,52 @@ pub fn G_Responder(ev: *Event) bool {
     }
 
     if (gamestate == .Level) {
-        if (HU_Responder(ev)) {
-            return true;        // chat ate the event
-        }
-        if (ST_Responder(ev)) {
-            return true;        // status window ate it
-        }
-        if (AM_Responder(ev)) {
-            return true;        // automap ate it
-        }
+        if (HU_Responder(ev)) return true; // chat ate the event
+        if (ST_Responder(ev)) return true; // status window ate it
+        if (AM_Responder(ev)) return true; // automap ate it
     }
 
     if (gamestate == .Finale) {
-        if (F_Responder(ev)) {
-            return true;        // finale ate the event
-        }
+        if (F_Responder(ev)) return true; // finale ate the event
     }
 
-    switch (ev.type) {
-      .KeyDown => {
-        if (ev.data1 == doomdef.KEY_PAUSE or ev.data1 == 'p') {
-            sendpause = true;
-            return true;
-        }
-        if (ev.data1 < NUMKEYS) {
-            gamekeydown[@intCast(ev.data1)] = true;
-        }
-        return true;    // eat key down events
-      },
+    switch (ev) {
+        .key_down => |key| {
+            if (key == doomdef.KEY_PAUSE or key == 'p') {
+                sendpause = true;
+                return true;
+            }
+            if (key < NUMKEYS) {
+                gamekeydown[@intCast(key)] = true;
+            }
+            return true; // eat key down events
+        },
 
-      .KeyUp => {
-        if (ev.data1 < NUMKEYS) {
-            gamekeydown[@intCast(ev.data1)] = false;
-        }
-        return false;   // always let key up events filter down
-      },
+        .key_up => |key| {
+            if (key < NUMKEYS) {
+                gamekeydown[@intCast(key)] = false;
+            }
+            return false; // always let key up events filter down
+        },
 
-      .Mouse => {
-        mousebuttons[0] = (ev.data1 & 1) != 0;
-        mousebuttons[1] = (ev.data1 & 2) != 0;
-        mousebuttons[2] = (ev.data1 & 4) != 0;
-        mousex = @divTrunc(ev.data2*(m_menu.mouseSensitivity+5), 10);
-        mousey = @divTrunc(ev.data3*(m_menu.mouseSensitivity+5), 10);
-        return true;    // eat events
-      },
+        .mouse => |m| {
+            mousebuttons[0] = (m.buttons & 1) != 0;
+            mousebuttons[1] = (m.buttons & 2) != 0;
+            mousebuttons[2] = (m.buttons & 4) != 0;
+            mousex = @divTrunc(m.dx * (m_menu.mouseSensitivity + 5), 10);
+            mousey = @divTrunc(m.dy * (m_menu.mouseSensitivity + 5), 10);
+            return true; // eat events
+        },
 
-      .Joystick => {
-        joybuttons[0] = (ev.data1 & 1) != 0;
-        joybuttons[1] = (ev.data1 & 2) != 0;
-        joybuttons[2] = (ev.data1 & 4) != 0;
-        joybuttons[3] = (ev.data1 & 8) != 0;
-        joyxmove = ev.data2;
-        joyymove = ev.data3;
-        return true;    // eat events
-      },
+        .joystick => |j| {
+            joybuttons[0] = (j.buttons & 1) != 0;
+            joybuttons[1] = (j.buttons & 2) != 0;
+            joybuttons[2] = (j.buttons & 4) != 0;
+            joybuttons[3] = (j.buttons & 8) != 0;
+            joyxmove = j.dx;
+            joyymove = j.dy;
+            return true; // eat events
+        },
     }
 
     return false;
