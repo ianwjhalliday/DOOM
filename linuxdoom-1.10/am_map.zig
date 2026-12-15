@@ -13,7 +13,6 @@ const angle_t = m_angle.angle_t;
 const ANGLETOFINESHIFT = m_angle.ANGLETOFINESHIFT;
 const m_cheat = @import("m_cheat.zig");
 const CheatSeq = m_cheat.CheatSeq;
-const cht_CheckCheat = m_cheat.cht_CheckCheat;
 const m_fixed = @import("m_fixed.zig");
 const fixed_t = m_fixed.fixed_t;
 const FixedDiv = m_fixed.FixedDiv;
@@ -289,8 +288,7 @@ var markpointnum: usize = 0;    // next point to be assigned
 
 var followplayer = true;        // specifies whether to follow the player
 
-var cheat_amap_seq = [_]u8{0xb2, 0x26, 0x26, 0x2e, 0xff};
-var cheat_amap = CheatSeq{ .sequence=&cheat_amap_seq, .p=null };
+var cheat_amap: CheatSeq = .{ .code="iddt" };
 
 var stopped = true;
 
@@ -690,7 +688,7 @@ pub fn AM_Responder(ev: *Event) bool {
             }
         }
 
-        if (!g_game.deathmatch and cht_CheckCheat(&cheat_amap, @intCast(ev.data1))) {
+        if (!g_game.deathmatch and cheat_amap.check(@intCast(ev.data1))) {
             rc = false;
             cheating = @mod(cheating + 1, 3);
         }

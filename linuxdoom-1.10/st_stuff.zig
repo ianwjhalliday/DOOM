@@ -19,8 +19,6 @@ const ANG180 = m_angle.ANG180;
 
 const m_cheat = @import("m_cheat.zig");
 const CheatSeq = m_cheat.CheatSeq;
-const cht_CheckCheat = m_cheat.cht_CheckCheat;
-const cht_GetParam = m_cheat.cht_GetParam;
 
 const M_Random = @import("m_random.zig").M_Random;
 
@@ -317,79 +315,25 @@ var keyboxes: [3]c_int = @splat(0);
 // a random number per tick
 var st_randomnumber: c_int = 0;
 
-// Massive bunches of cheat shit
-//  to keep it from being easy to figure them out.
-// Yeah, right...
-var cheat_mus_seq = [_]u8{ 0xb2, 0x26, 0xb6, 0xae, 0xea, 1, 0, 0, 0xff };
-
-var cheat_choppers_seq = [_]u8{
-    0xb2, 0x26, 0xe2, 0x32, 0xf6, 0x2a, 0x2a, 0xa6, 0x6a, 0xea, 0xff, // id...
-};
-
-var cheat_god_seq = [_]u8{
-    0xb2, 0x26, 0x26, 0xaa, 0x26, 0xff, // iddqd
-};
-
-var cheat_ammo_seq = [_]u8{
-    0xb2, 0x26, 0xf2, 0x66, 0xa2, 0xff, // idkfa
-};
-
-var cheat_ammonokey_seq = [_]u8{
-    0xb2, 0x26, 0x66, 0xa2, 0xff, // idfa
-};
-
+var cheat_mus: CheatSeq = .{ .code = "idmus", .param_count = 2 };
+var cheat_god: CheatSeq = .{ .code = "iddqd" };
+var cheat_ammo: CheatSeq = .{ .code = "idkfa" };
+var cheat_ammonokey: CheatSeq = .{ .code = "idfa" };
 // Smashing Pumpkins Into Samml Piles Of Putried Debris.
-var cheat_noclip_seq = [_]u8{
-    0xb2, 0x26, 0xea, 0x2a, 0xb2, // idspispopd
-    0xea, 0x2a, 0xf6, 0x2a, 0x26,
-    0xff,
-};
-
-//
-var cheat_commercial_noclip_seq = [_]u8{
-    0xb2, 0x26, 0xe2, 0x36, 0xb2, 0x2a, 0xff, // idclip
-};
-
-var cheat_powerup_seq = [7][10]u8{
-    .{ 0xb2, 0x26, 0x62, 0xa6, 0x32, 0xf6, 0x36, 0x26, 0x6e, 0xff }, // beholdv
-    .{ 0xb2, 0x26, 0x62, 0xa6, 0x32, 0xf6, 0x36, 0x26, 0xea, 0xff }, // beholds
-    .{ 0xb2, 0x26, 0x62, 0xa6, 0x32, 0xf6, 0x36, 0x26, 0xb2, 0xff }, // beholdi
-    .{ 0xb2, 0x26, 0x62, 0xa6, 0x32, 0xf6, 0x36, 0x26, 0x6a, 0xff }, // beholdr
-    .{ 0xb2, 0x26, 0x62, 0xa6, 0x32, 0xf6, 0x36, 0x26, 0xa2, 0xff }, // beholda
-    .{ 0xb2, 0x26, 0x62, 0xa6, 0x32, 0xf6, 0x36, 0x26, 0x36, 0xff }, // beholdl
-    .{ 0xb2, 0x26, 0x62, 0xa6, 0x32, 0xf6, 0x36, 0x26, 0xff, 0x00 }, // behold
-};
-
-var cheat_clev_seq = [_]u8{
-    0xb2, 0x26, 0xe2, 0x36, 0xa6, 0x6e, 1, 0, 0, 0xff, // idclev
-};
-
-// my position cheat
-var cheat_mypos_seq = [_]u8{
-    0xb2, 0x26, 0xb6, 0xba, 0x2a, 0xf6, 0xea, 0xff, // idmypos
-};
-
-// Now what?
-var cheat_mus = CheatSeq{ .sequence=&cheat_mus_seq, .p=null };
-var cheat_god = CheatSeq{ .sequence=&cheat_god_seq, .p=null };
-var cheat_ammo = CheatSeq{ .sequence=&cheat_ammo_seq, .p=null };
-var cheat_ammonokey = CheatSeq{ .sequence=&cheat_ammonokey_seq, .p=null };
-var cheat_noclip = CheatSeq{ .sequence=&cheat_noclip_seq, .p=null };
-var cheat_commercial_noclip = CheatSeq{ .sequence=&cheat_commercial_noclip_seq, .p=null };
-
+var cheat_noclip: CheatSeq = .{ .code = "idspispopd" };
+var cheat_commercial_noclip: CheatSeq = .{ .code = "idclip" };
 var cheat_powerup = [7]CheatSeq{
-    .{ .sequence=&cheat_powerup_seq[0], .p=null },
-    .{ .sequence=&cheat_powerup_seq[1], .p=null },
-    .{ .sequence=&cheat_powerup_seq[2], .p=null },
-    .{ .sequence=&cheat_powerup_seq[3], .p=null },
-    .{ .sequence=&cheat_powerup_seq[4], .p=null },
-    .{ .sequence=&cheat_powerup_seq[5], .p=null },
-    .{ .sequence=&cheat_powerup_seq[6], .p=null },
+    .{ .code = "idbeholdv" },
+    .{ .code = "idbeholds" },
+    .{ .code = "idbeholdi" },
+    .{ .code = "idbeholdr" },
+    .{ .code = "idbeholda" },
+    .{ .code = "idbeholdl" },
+    .{ .code = "idbehold" },
 };
-
-var cheat_choppers = CheatSeq{ .sequence=&cheat_choppers_seq, .p=null };
-var cheat_clev = CheatSeq{ .sequence=&cheat_clev_seq, .p=null };
-var cheat_mypos = CheatSeq{ .sequence=&cheat_mypos_seq, .p=null };
+var cheat_choppers: CheatSeq = .{ .code = "idchoppers" };
+var cheat_clev: CheatSeq = .{ .code = "idclev", .param_count = 2 };
+var cheat_mypos: CheatSeq = .{ .code = "idmypos" };
 
 //
 // STATUS BAR CODE
@@ -425,12 +369,14 @@ pub fn ST_Responder(ev: *const Event) bool {
 
   // if a user keypress...
   else if (ev.type == .KeyDown) {
+    const key: u8 = @intCast(ev.data1);
+
     if (!g_game.netgame) {
       // b. - enabled for more debug fun.
       // if (gameskill != sk_nightmare)
 
       // 'dqd' cheat for toggleable god mode
-      if (cht_CheckCheat(&cheat_god, @intCast(ev.data1))) {
+      if (cheat_god.check(key)) {
         plyr.cheats ^= CF_GODMODE;
         if (plyr.cheats & CF_GODMODE != 0)
         {
@@ -446,7 +392,7 @@ pub fn ST_Responder(ev: *const Event) bool {
         }
       }
       // 'fa' cheat for killer fucking arsenal
-      else if (cht_CheckCheat(&cheat_ammonokey, @intCast(ev.data1))) {
+      else if (cheat_ammonokey.check(key)) {
         plyr.armorpoints = 200;
         plyr.armortype = 2;
         plyr.weaponowned = @splat(true);
@@ -454,7 +400,7 @@ pub fn ST_Responder(ev: *const Event) bool {
         plyr.message = d_strings.text.STSTR_FAADDED;
       }
       // 'kfa' cheat for key full ammo
-      else if (cht_CheckCheat(&cheat_ammo, @intCast(ev.data1))) {
+      else if (cheat_ammo.check(key)) {
         plyr.armorpoints = 200;
         plyr.armortype = 2;
         plyr.weaponowned = @splat(true);
@@ -463,14 +409,11 @@ pub fn ST_Responder(ev: *const Event) bool {
         plyr.message = d_strings.text.STSTR_KFAADDED;
       }
       // 'mus' cheat for changing music
-      else if (cht_CheckCheat(&cheat_mus, @intCast(ev.data1))) {
-        var buf: [3]u8 = @splat(0);
-
+      else if (cheat_mus.check(key)) {
         plyr.message = d_strings.text.STSTR_MUS;
-        cht_GetParam(&cheat_mus, &buf);
 
-        const e = @as(c_int, buf[0]) - '0'; // episode, or tens digit for doom 2
-        const m = @as(c_int, buf[1]) - '0'; // map, or ones digit for doom 2
+        const e = @as(c_int, cheat_mus.params[0]) - '0'; // episode, or tens digit for doom 2
+        const m = @as(c_int, cheat_mus.params[1]) - '0'; // map, or ones digit for doom 2
         if (doomstat.gamemode == .Commercial)
         {
           const musnum = 10 * e + m - 1;
@@ -494,8 +437,8 @@ pub fn ST_Responder(ev: *const Event) bool {
       }
       // Simplified, accepting both "noclip" and "idspispopd".
       // no clipping mode cheat
-      else if (cht_CheckCheat(&cheat_noclip, @intCast(ev.data1))
-               or cht_CheckCheat(&cheat_commercial_noclip, @intCast(ev.data1)))
+      else if (cheat_noclip.check(key)
+               or cheat_commercial_noclip.check(key))
       {
         plyr.cheats ^= CF_NOCLIP;
 
@@ -507,9 +450,8 @@ pub fn ST_Responder(ev: *const Event) bool {
       }
       // 'behold?' power-up cheats
       for (cheat_powerup[0..6], 0..) |*cheat, i| {
-        if (cht_CheckCheat(cheat, @intCast(ev.data1)))
+        if (cheat.check(key))
         {
-          // TODO: Convert `powers` to bool
           if (plyr.powers[i] == 0) {
             _ = P_GivePower(plyr, @fromBackingInt(@intCast(i)));
           } else if (i != @backingInt(PowerType.Strength)) {
@@ -523,19 +465,19 @@ pub fn ST_Responder(ev: *const Event) bool {
       }
 
       // 'behold' power-up menu
-      if (cht_CheckCheat(&cheat_powerup[6], @intCast(ev.data1)))
+      if (cheat_powerup[6].check(key))
       {
         plyr.message = d_strings.text.STSTR_BEHOLD;
       }
       // 'choppers' invulnerability & chainsaw
-      else if (cht_CheckCheat(&cheat_choppers, @intCast(ev.data1)))
+      else if (cheat_choppers.check(key))
       {
         plyr.weaponowned[@backingInt(WeaponType.Chainsaw)] = true;
         plyr.power(PowerType.Invulnerability).* = 1;
         plyr.message = d_strings.text.STSTR_CHOPPERS;
       }
       // 'mypos' for player position
-      else if (cht_CheckCheat(&cheat_mypos, @intCast(ev.data1)))
+      else if (cheat_mypos.check(key))
       {
         const S = struct {
             var buf: [ST_MSGWIDTH-1:0]u8 = undefined;
@@ -550,23 +492,20 @@ pub fn ST_Responder(ev: *const Event) bool {
     }
 
     // 'clev' change-level cheat
-    if (cht_CheckCheat(&cheat_clev, @intCast(ev.data1)))
+    if (cheat_clev.check(key))
     {
-      var buf: [3]u8 = @splat(0);
       var epsd: c_int = undefined;
       var map: c_int = undefined;
-
-      cht_GetParam(&cheat_clev, &buf);
 
       if (doomstat.gamemode == .Commercial)
       {
         epsd = 1;
-        map = (@as(c_int, buf[0]) - '0') * 10 + @as(c_int, buf[1]) - '0';
+        map = (@as(c_int, cheat_clev.params[0]) - '0') * 10 + @as(c_int, cheat_clev.params[1]) - '0';
       }
       else
       {
-        epsd = @as(c_int, buf[0]) - '0';
-        map = @as(c_int, buf[1]) - '0';
+        epsd = @as(c_int, cheat_clev.params[0]) - '0';
+        map = @as(c_int, cheat_clev.params[1]) - '0';
       }
 
       // Catch invalid maps.
