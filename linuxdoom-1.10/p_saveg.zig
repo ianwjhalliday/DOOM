@@ -1,5 +1,7 @@
 const std = @import("std");
 
+const doomdef = @import("doomdef.zig");
+const WeaponType = doomdef.WeaponType;
 const d_info = @import("d_info.zig");
 const State = d_info.State;
 const StateNum = d_info.StateNum;
@@ -491,11 +493,12 @@ const SavedMapThing = extern struct {
 
 /// player_t as vanilla's 32-bit build laid it out, the savegame format.
 const SavedPlayer = extern struct {
-    // Vanilla's array sizes. These are part of the file format, so they don't
-    // follow the live code's enum counts.
+    // Vanilla's array sizes and enum marker values. These are part of the
+    // file format, so they don't follow the live code's enum counts.
     const NUMPOWERS = 6;
     const NUMCARDS = 6;
     const NUMWEAPONS = 9;
+    const wp_nochange = 10;
     const NUMAMMO = 4;
     const MAXPLAYERS = 4;
     const NUMPSPRITES = 2;
@@ -535,6 +538,17 @@ const SavedPlayer = extern struct {
     colormap: i32,
     psprites: [NUMPSPRITES]SavedPspDef,
     didsecret: i32,
+
+    pub fn save_pendingweapon(live: Player) i32 {
+        return saveValue(i32, live.pendingweapon orelse return wp_nochange);
+    }
+
+    pub fn load_pendingweapon(live: *Player, saved: SavedPlayer) !void {
+        live.pendingweapon = if (saved.pendingweapon == wp_nochange)
+            null
+        else
+            try loadValue(WeaponType, saved.pendingweapon);
+    }
 };
 
 pub const SavedTicCmd = extern struct {

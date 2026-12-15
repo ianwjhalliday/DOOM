@@ -75,10 +75,8 @@ const clipammo = [AmmoType.count]c_int{10, 4, 20, 1};
 // not the individual count (0= 1/2 clip).
 // Returns false if the ammo can't be picked up at all
 //
-fn P_GiveAmmo(player: *Player, ammo: AmmoType, _num: c_int) bool {
-    if (ammo == .NoAmmo) {
-        return false;
-    }
+fn P_GiveAmmo(player: *Player, opt_ammo: ?AmmoType, _num: c_int) bool {
+    const ammo = opt_ammo orelse return false;
 
     const ammoidx: usize = @intCast(@backingInt(ammo));
 
@@ -147,8 +145,6 @@ fn P_GiveAmmo(player: *Player, ammo: AmmoType, _num: c_int) bool {
                 }
             }
         },
-
-        else => {},
     }
 
     return true;
@@ -185,14 +181,10 @@ fn P_GiveWeapon(player: *Player, weapon: WeaponType, dropped: bool) bool {
     }
 
     var gaveammo = false;
-    if (d_items.weaponinfo[weaponidx].ammo != .NoAmmo) {
-        // give one clip with a dropped weapon,
-        // two clips with a found weapon
-        if (dropped) {
-            gaveammo = P_GiveAmmo(player, d_items.weaponinfo[weaponidx].ammo, 1);
-        } else {
-            gaveammo = P_GiveAmmo(player, d_items.weaponinfo[weaponidx].ammo, 2);
-        }
+    if (d_items.weaponinfo[weaponidx].ammo) |ammo| {
+        // give one clip with a dropped weapon, two clips with a found weapon
+        const num_clips: i32 = if (dropped) 1 else 2;
+        gaveammo = P_GiveAmmo(player, ammo, num_clips);
     }
 
     var gaveweapon = false;

@@ -92,17 +92,15 @@ fn P_SetPsprite(player: *Player, position: PSprNum, initial: StateNum) void {
 
 /// Starts bringing the pending weapon up from the bottom of the screen.
 fn P_BringUpWeapon(player: *Player) void {
-    if (player.pendingweapon == .NoChange) {
-        player.pendingweapon = player.readyweapon;
-    }
+    const pendingweapon = player.pendingweapon orelse player.readyweapon;
 
-    if (player.pendingweapon == .Chainsaw) {
+    if (pendingweapon == .Chainsaw) {
         s_sound.S_StartSound(.ofMObj(player.mo), .sawup);
     }
 
-    const newstate = d_items.weaponInfo(player.pendingweapon).upstate;
+    const newstate = d_items.weaponInfo(pendingweapon).upstate;
 
-    player.pendingweapon = .NoChange;
+    player.pendingweapon = null;
     player.psprite(.Weapon).sy = WEAPONBOTTOM;
 
     P_SetPsprite(player, .Weapon, newstate);
@@ -111,7 +109,7 @@ fn P_BringUpWeapon(player: *Player) void {
 /// Returns true if there is enough ammo to shoot. If not, selects the next
 /// weapon to use.
 fn P_CheckAmmo(player: *Player) bool {
-    const ammo = d_items.weaponInfo(player.readyweapon).ammo;
+    const ammo = d_items.weaponInfo(player.readyweapon).ammo orelse return true;
 
     // Minimal amount for one shot varies.
     const count: c_int = switch (player.readyweapon) {
@@ -120,11 +118,8 @@ fn P_CheckAmmo(player: *Player) bool {
         else => 1, // Regular
     };
 
-    // Some do not need ammunition anyway. Return if current ammunition
-    // sufficient.
-    if (ammo == .NoAmmo or player.ammoOf(ammo).* >= count) {
-        return true;
-    }
+    // Return if current ammunition sufficient.
+    if (player.ammoOf(ammo).* >= count) return true;
 
     // Out of ammo, pick a weapon to change to. Preferences are set here.
     // BUG: vanilla wants one more than a shot's worth for the super shotgun
@@ -178,7 +173,7 @@ pub fn A_WeaponReady(player: *Player, psp: *PspDef) void {
 
     // check the change
     //  if player is dead, put the weapon away
-    if (player.pendingweapon != .NoChange or player.health == 0) {
+    if (player.pendingweapon != null or player.health == 0) {
         // change weapon
         //  (pending weapon should already be validated)
         P_SetPsprite(player, .Weapon, d_items.weaponInfo(player.readyweapon).downstate);
@@ -211,7 +206,7 @@ pub fn A_ReFire(player: *Player, _: *PspDef) void {
     // check for fire
     //  (if a weaponchange is pending, let it go through instead)
     if (player.cmd.buttons.normal.attack and
-        player.pendingweapon == .NoChange and
+        player.pendingweapon == null and
         player.health != 0)
     {
         player.refire += 1;
@@ -249,7 +244,7 @@ pub fn A_Lower(player: *Player, psp: *PspDef) void {
         return;
     }
 
-    player.readyweapon = player.pendingweapon;
+    player.readyweapon = player.pendingweapon.?;
 
     P_BringUpWeapon(player);
 }
@@ -488,7 +483,7 @@ pub fn P_SetupPsprites(player: *Player) void {
     }
 
     // spawn the gun
-    player.pendingweapon = player.readyweapon;
+    player.pendingweapon = null;
     P_BringUpWeapon(player);
 }
 

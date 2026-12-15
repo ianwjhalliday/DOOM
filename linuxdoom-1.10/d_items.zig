@@ -5,7 +5,7 @@ const d_info = @import("d_info.zig");
 const StateNum = d_info.StateNum;
 
 pub const WeaponInfo = struct {
-    ammo: AmmoType,
+    ammo: ?AmmoType,
     upstate: StateNum,
     downstate: StateNum,
     readystate: StateNum,
@@ -22,7 +22,7 @@ pub fn weaponInfo(w: WeaponType) *const WeaponInfo {
 pub const weaponinfo = [_]WeaponInfo{
     .{
         // fist
-        .ammo = .NoAmmo,
+        .ammo = null,
         .upstate = .PUNCHUP,
         .downstate = .PUNCHDOWN,
         .readystate = .PUNCH,
@@ -85,7 +85,7 @@ pub const weaponinfo = [_]WeaponInfo{
     },
     .{
         // chainsaw
-        .ammo = .NoAmmo,
+        .ammo = null,
         .upstate = .SAWUP,
         .downstate = .SAWDOWN,
         .readystate = .SAW,

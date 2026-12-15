@@ -775,7 +775,7 @@ pub fn G_PlayerReborn(player: c_uint) void {
     p.playerstate = .Live;
     p.health = MAXHEALTH;
     p.readyweapon = WeaponType.Pistol;
-    p.pendingweapon = WeaponType.Pistol;
+    p.pendingweapon = null;
     p.weaponowned[@backingInt(WeaponType.Fist)] = true;
     p.weaponowned[@backingInt(WeaponType.Pistol)] = true;
     p.ammoOf(.Clip).* = 50;

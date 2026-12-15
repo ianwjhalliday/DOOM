@@ -719,29 +719,9 @@ fn ST_updateWidgets() void {
         var largeammo: c_int = 1994; // means "n/a"
     };
 
-    // must redirect the pointer if the ready weapon has changed.
-    //  if (w_ready.data != plyr.readyweapon)
-    //  {
-    if (d_items.weaponInfo(plyr.readyweapon).ammo == .NoAmmo) {
-        w_ready.num = &S.largeammo;
-    } else {
-        w_ready.num = plyr.readyAmmo();
-    }
-    //{
-    // static int tic=0;
-    // static int dir=-1;
-    // if (!(tic&15))
-    //   plyr.ammo[d_items.weaponinfo[plyr.readyweapon].ammo]+=dir;
-    // if (plyr.ammo[d_items.weaponinfo[plyr.readyweapon].ammo] == -100)
-    //   dir = 1;
-    // tic++;
-    // }
+    w_ready.num =
+        if (d_items.weaponInfo(plyr.readyweapon).ammo != null) plyr.readyAmmo() else &S.largeammo;
     w_ready.data = @intCast(@backingInt(plyr.readyweapon));
-
-    // if (*w_ready.on)
-    //  STlib_updateNum(&w_ready, true);
-    // refresh weapon change
-    //  }
 
     for (&armsowned, plyr.weaponowned[1..7]) |*arm, owned| {
         arm.* = @intFromBool(owned);
@@ -994,7 +974,7 @@ fn ST_initData() void {
 
 fn ST_createWidgets() void {
     // ready weapon ammo
-    if (d_items.weaponInfo(plyr.readyweapon).ammo != .NoAmmo) {
+    if (d_items.weaponInfo(plyr.readyweapon).ammo != null) {
         STlib_initNum(&w_ready,
                       ST_AMMOX,
                       ST_AMMOY,

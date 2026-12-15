@@ -81,8 +81,8 @@ pub const Player = struct {
     frags: [MAXPLAYERS]c_int,
     readyweapon: WeaponType,
 
-    // Is wp_nochange if not changing.
-    pendingweapon: WeaponType,
+    // Is null if not changing.
+    pendingweapon: ?WeaponType,
 
     weaponowned: [WeaponType.count]bool,
     ammo: [AmmoType.count]c_int,
@@ -159,7 +159,7 @@ pub const Player = struct {
     }
 
     pub fn readyAmmo(player: *Player) *c_int {
-        return player.ammoOf(d_items.weaponInfo(player.readyweapon).ammo);
+        return player.ammoOf(d_items.weaponInfo(player.readyweapon).ammo.?);
     }
 };
 

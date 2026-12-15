@@ -128,9 +128,7 @@ pub const Card = enum(c_uint) {
 
 
 
-// The defined weapons,
-//  including a marker indicating
-//  user has not changed weapon.
+// The defined weapons.
 pub const WeaponType = enum(c_uint) {
     Fist,
     Pistol,
@@ -142,12 +140,7 @@ pub const WeaponType = enum(c_uint) {
     Chainsaw,
     SuperShotgun,
 
-    NUMWEAPONS,
-
-    // No pending weapon change.
-    NoChange,
-
-    pub const count: usize = @backingInt(WeaponType.NUMWEAPONS);
+    pub const count: usize = @typeInfo(WeaponType).@"enum".field_names.len;
 };
 
 
@@ -158,11 +151,7 @@ pub const AmmoType = enum(c_uint) {
     Cell,       // Plasma rifle, BFG.
     Missile,    // Missile launcher.
 
-    NUMAMMO,
-
-    NoAmmo,     // Unlimited for chainsaw / fist.
-
-    pub const count: usize = @backingInt(AmmoType.NUMAMMO);
+    pub const count: usize = @typeInfo(AmmoType).@"enum".field_names.len;
 };
 
 
