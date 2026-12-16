@@ -1,7 +1,8 @@
 // Finally, for odd reasons, the player input
 // is buffered within the player data struct,
 // as commands per game tick.
-const d_items = @import("d_items.zig");
+const std = @import("std");
+
 const doomdef = @import("doomdef.zig");
 const AmmoType = doomdef.AmmoType;
 const Card = doomdef.Card;
@@ -42,8 +43,6 @@ pub const CF_NOMOMENTUM = 4;
 pub const PSprNum = enum {
     Weapon,
     Flash,
-
-    pub const count = @typeInfo(PSprNum).@"enum".field_names.len;
 };
 
 //
@@ -73,8 +72,8 @@ pub const Player = struct {
     armortype: c_int,
 
     // Power ups. invinc and invis are tic counters.
-    powers: [PowerType.count]c_int,
-    cards: [Card.count]bool,
+    powers: std.EnumArray(PowerType, c_int),
+    cards: std.EnumArray(Card, bool),
     backpack: bool,
 
     // Frags, kills of other players.
@@ -84,9 +83,9 @@ pub const Player = struct {
     // Is null if not changing.
     pendingweapon: ?WeaponType,
 
-    weaponowned: [WeaponType.count]bool,
-    ammo: [AmmoType.count]c_int,
-    maxammo: [AmmoType.count]c_int,
+    weaponowned: std.EnumArray(WeaponType, bool),
+    ammo: std.EnumArray(AmmoType, c_int),
+    maxammo: std.EnumArray(AmmoType, c_int),
 
     // True if button down last tic.
     attackdown: bool,
@@ -126,40 +125,36 @@ pub const Player = struct {
     colormap: c_int,
 
     // Overlay view sprites (gun, etc).
-    psprites: [PSprNum.count]PspDef,
+    psprites: std.EnumArray(PSprNum, PspDef),
 
     // True if secret level has been done.
     didsecret: bool,
 
     pub fn ammoOf(player: *Player, a: AmmoType) *c_int {
-        return &player.ammo[@backingInt(a)];
-    }
-
-    pub fn hasCard(player: *const Player, card: Card) bool {
-        return player.cards[@backingInt(card)];
+        return player.ammo.getPtr(a);
     }
 
     pub fn owns(player: *const Player, w: WeaponType) bool {
-        return player.weaponowned[@backingInt(w)];
+        return player.weaponowned.get(w);
     }
 
     pub fn power(player: *Player, p: PowerType) *c_int {
-        return &player.powers[@backingInt(p)];
+        return player.powers.getPtr(p);
     }
 
     /// Whether a power-up's effect shows: always while more than 128 tics
     /// remain, then blinking every 8 tics as a warning it's running out.
     pub fn powerShows(player: *const Player, p: PowerType) bool {
-        const tics = player.powers[@backingInt(p)];
+        const tics = player.powers.get(p);
         return tics > 4 * 32 or tics & 8 != 0;
     }
 
     pub fn psprite(player: *Player, n: PSprNum) *PspDef {
-        return &player.psprites[@backingInt(n)];
+        return player.psprites.getPtr(n);
     }
 
     pub fn readyAmmo(player: *Player) *c_int {
-        return player.ammoOf(d_items.weaponInfo(player.readyweapon).ammo.?);
+        return player.ammoOf(player.readyweapon.info().ammo.?);
     }
 };
 

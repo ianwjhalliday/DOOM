@@ -3,7 +3,6 @@ const std = @import("std");
 const d_info = @import("d_info.zig");
 const State = d_info.State;
 const StateNum = d_info.StateNum;
-const d_items = @import("d_items.zig");
 const d_player = @import("d_player.zig");
 const Player = d_player.Player;
 const PSprNum = d_player.PSprNum;
@@ -98,7 +97,7 @@ fn P_BringUpWeapon(player: *Player) void {
         s_sound.S_StartSound(.ofMObj(player.mo), .sawup);
     }
 
-    const newstate = d_items.weaponInfo(pendingweapon).upstate;
+    const newstate = pendingweapon.info().upstate;
 
     player.pendingweapon = null;
     player.psprite(.Weapon).sy = WEAPONBOTTOM;
@@ -109,7 +108,7 @@ fn P_BringUpWeapon(player: *Player) void {
 /// Returns true if there is enough ammo to shoot. If not, selects the next
 /// weapon to use.
 fn P_CheckAmmo(player: *Player) bool {
-    const ammo = d_items.weaponInfo(player.readyweapon).ammo orelse return true;
+    const ammo = player.readyweapon.info().ammo orelse return true;
 
     // Minimal amount for one shot varies.
     const count: c_int = switch (player.readyweapon) {
@@ -139,7 +138,7 @@ fn P_CheckAmmo(player: *Player) bool {
     };
 
     // Now set appropriate weapon overlay.
-    P_SetPsprite(player, .Weapon, d_items.weaponInfo(player.readyweapon).downstate);
+    P_SetPsprite(player, .Weapon, player.readyweapon.info().downstate);
 
     return false;
 }
@@ -148,13 +147,13 @@ fn P_FireWeapon(player: *Player) void {
     if (!P_CheckAmmo(player)) return;
 
     _ = p_mobj.P_SetMobjState(player.mo.?, .PLAY_ATK1);
-    P_SetPsprite(player, .Weapon, d_items.weaponInfo(player.readyweapon).atkstate);
+    P_SetPsprite(player, .Weapon, player.readyweapon.info().atkstate);
     p_enemy.P_NoiseAlert(player.mo.?, player.mo.?);
 }
 
 /// Player died, so put the weapon away.
 pub fn P_DropWeapon(player: *Player) void {
-    P_SetPsprite(player, .Weapon, d_items.weaponInfo(player.readyweapon).downstate);
+    P_SetPsprite(player, .Weapon, player.readyweapon.info().downstate);
 }
 
 /// The player can fire the weapon or change to another weapon at this time.
@@ -176,7 +175,7 @@ pub fn A_WeaponReady(player: *Player, psp: *PspDef) void {
     if (player.pendingweapon != null or player.health == 0) {
         // change weapon
         //  (pending weapon should already be validated)
-        P_SetPsprite(player, .Weapon, d_items.weaponInfo(player.readyweapon).downstate);
+        P_SetPsprite(player, .Weapon, player.readyweapon.info().downstate);
         return;
     }
 
@@ -257,12 +256,12 @@ pub fn A_Raise(player: *Player, psp: *PspDef) void {
     psp.sy = WEAPONTOP;
 
     // The weapon has been raised all the way, so change to the ready state.
-    P_SetPsprite(player, .Weapon, d_items.weaponInfo(player.readyweapon).readystate);
+    P_SetPsprite(player, .Weapon, player.readyweapon.info().readystate);
 }
 
 pub fn A_GunFlash(player: *Player, _: *PspDef) void {
     _ = p_mobj.P_SetMobjState(player.mo.?, .PLAY_ATK2);
-    P_SetPsprite(player, .Flash, d_items.weaponInfo(player.readyweapon).flashstate);
+    P_SetPsprite(player, .Flash, player.readyweapon.info().flashstate);
 }
 
 pub fn A_Punch(player: *Player, _: *PspDef) void {
@@ -331,7 +330,7 @@ pub fn A_FireBFG(player: *Player, _: *PspDef) void {
 
 pub fn A_FirePlasma(player: *Player, _: *PspDef) void {
     player.readyAmmo().* -= 1;
-    const flash = d_items.weaponInfo(player.readyweapon).flashstate.offset(P_Random() & 1);
+    const flash = player.readyweapon.info().flashstate.offset(P_Random() & 1);
     P_SetPsprite(player, .Flash, flash);
     p_mobj.P_SpawnPlayerMissile(player.mo.?, .PLASMA);
 }
@@ -373,7 +372,7 @@ pub fn A_FirePistol(player: *Player, _: *PspDef) void {
 
     player.readyAmmo().* -= 1;
 
-    P_SetPsprite(player, .Flash, d_items.weaponInfo(player.readyweapon).flashstate);
+    P_SetPsprite(player, .Flash, player.readyweapon.info().flashstate);
 
     P_BulletSlope(player.mo.?);
     P_GunShot(player.mo.?, player.refire == 0);
@@ -385,7 +384,7 @@ pub fn A_FireShotgun(player: *Player, _: *PspDef) void {
 
     player.readyAmmo().* -= 1;
 
-    P_SetPsprite(player, .Flash, d_items.weaponInfo(player.readyweapon).flashstate);
+    P_SetPsprite(player, .Flash, player.readyweapon.info().flashstate);
 
     P_BulletSlope(player.mo.?);
 
@@ -400,7 +399,7 @@ pub fn A_FireShotgun2(player: *Player, _: *PspDef) void {
 
     player.readyAmmo().* -= 2;
 
-    P_SetPsprite(player, .Flash, d_items.weaponInfo(player.readyweapon).flashstate);
+    P_SetPsprite(player, .Flash, player.readyweapon.info().flashstate);
 
     P_BulletSlope(player.mo.?);
 
@@ -425,7 +424,7 @@ pub fn A_FireCGun(player: *Player, psp: *PspDef) void {
 
     player.readyAmmo().* -= 1;
 
-    const newstate = d_items.weaponInfo(player.readyweapon).flashstate.offset(@intCast(psp.state.? - StateNum.CHAIN1.state()));
+    const newstate = player.readyweapon.info().flashstate.offset(@intCast(psp.state.? - StateNum.CHAIN1.state()));
     P_SetPsprite(player, .Flash, newstate);
 
     P_BulletSlope(player.mo.?);
@@ -478,7 +477,7 @@ pub fn A_BFGsound(player: *Player, _: *PspDef) void {
 /// Called at start of level for each player.
 pub fn P_SetupPsprites(player: *Player) void {
     // remove all psprites
-    for (&player.psprites) |*psp| {
+    for (&player.psprites.values) |*psp| {
         psp.state = null;
     }
 

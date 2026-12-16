@@ -46,8 +46,6 @@ const STlib_updateBinIcon = st_lib.STlib_updateBinIcon;
 
 const I_SetPalette = @import("i_video.zig").I_SetPalette;
 
-const d_items = @import("d_items.zig");
-
 const g_game = @import("g_game.zig");
 const G_DeferedInitNew = g_game.G_DeferedInitNew;
 
@@ -301,7 +299,7 @@ var st_oldhealth: c_int = -1;
 var armsowned: [6]c_int = @splat(0);
 
 // used for evil grin
-var oldweaponsowned: [WeaponType.count]bool = @splat(false);
+var oldweaponsowned: std.EnumArray(WeaponType, bool) = .initFill(false);
 
 // count until face changes
 var st_facecount: c_int = 0;
@@ -322,15 +320,15 @@ var cheat_ammonokey: CheatSeq = .{ .code = "idfa" };
 // Smashing Pumpkins Into Samml Piles Of Putried Debris.
 var cheat_noclip: CheatSeq = .{ .code = "idspispopd" };
 var cheat_commercial_noclip: CheatSeq = .{ .code = "idclip" };
-var cheat_powerup = [7]CheatSeq{
-    .{ .code = "idbeholdv" },
-    .{ .code = "idbeholds" },
-    .{ .code = "idbeholdi" },
-    .{ .code = "idbeholdr" },
-    .{ .code = "idbeholda" },
-    .{ .code = "idbeholdl" },
-    .{ .code = "idbehold" },
-};
+var cheat_powerup: std.EnumArray(PowerType, CheatSeq) = .init(.{
+    .Invulnerability = .{ .code = "idbeholdv" },
+    .Strength = .{ .code = "idbeholds" },
+    .Invisibility = .{ .code = "idbeholdi" },
+    .IronFeet = .{ .code = "idbeholdr" },
+    .AllMap = .{ .code = "idbeholda" },
+    .Infrared = .{ .code = "idbeholdl" },
+});
+var cheat_behold: CheatSeq = .{ .code = "idbehold" };
 var cheat_choppers: CheatSeq = .{ .code = "idchoppers" };
 var cheat_clev: CheatSeq = .{ .code = "idclev", .param_count = 2 };
 var cheat_mypos: CheatSeq = .{ .code = "idmypos" };
@@ -395,7 +393,7 @@ pub fn ST_Responder(ev: Event) bool {
       else if (cheat_ammonokey.check(key)) {
         plyr.armorpoints = 200;
         plyr.armortype = 2;
-        plyr.weaponowned = @splat(true);
+        plyr.weaponowned = .initFill(true);
         plyr.ammo = plyr.maxammo;
         plyr.message = d_strings.text.STSTR_FAADDED;
       }
@@ -403,9 +401,9 @@ pub fn ST_Responder(ev: Event) bool {
       else if (cheat_ammo.check(key)) {
         plyr.armorpoints = 200;
         plyr.armortype = 2;
-        plyr.weaponowned = @splat(true);
+        plyr.weaponowned = .initFill(true);
         plyr.ammo = plyr.maxammo;
-        plyr.cards = @splat(true);
+        plyr.cards = .initFill(true);
         plyr.message = d_strings.text.STSTR_KFAADDED;
       }
       // 'mus' cheat for changing music
@@ -449,15 +447,15 @@ pub fn ST_Responder(ev: Event) bool {
         }
       }
       // 'behold?' power-up cheats
-      for (cheat_powerup[0..6], 0..) |*cheat, i| {
-        if (cheat.check(key))
-        {
-          if (plyr.powers[i] == 0) {
-            _ = P_GivePower(plyr, @fromBackingInt(@intCast(i)));
-          } else if (i != @backingInt(PowerType.Strength)) {
-            plyr.powers[i] = 1;
+      for (std.meta.tags(PowerType), &cheat_powerup.values) |p, *cheat| {
+        if (cheat.check(key)) {
+          const tics = plyr.power(p);
+          if (tics.* == 0) {
+            _ = P_GivePower(plyr, p);
+          } else if (p != .Strength) {
+            tics.* = 1;
           } else {
-            plyr.powers[i] = 0;
+            tics.* = 0;
           }
 
           plyr.message = d_strings.text.STSTR_BEHOLDX;
@@ -465,15 +463,15 @@ pub fn ST_Responder(ev: Event) bool {
       }
 
       // 'behold' power-up menu
-      if (cheat_powerup[6].check(key))
+      if (cheat_behold.check(key))
       {
         plyr.message = d_strings.text.STSTR_BEHOLD;
       }
       // 'choppers' invulnerability & chainsaw
       else if (cheat_choppers.check(key))
       {
-        plyr.weaponowned[@backingInt(WeaponType.Chainsaw)] = true;
-        plyr.power(PowerType.Invulnerability).* = 1;
+        plyr.weaponowned.set(.Chainsaw, true);
+        plyr.powers.set(.Invulnerability, 1);
         plyr.message = d_strings.text.STSTR_CHOPPERS;
       }
       // 'mypos' for player position
@@ -590,9 +588,8 @@ fn ST_updateFaceWidget() void {
             // picking up bonus
             var doevilgrin = false;
 
-            for (&oldweaponsowned, plyr.weaponowned) |*oldweap, plyrweap| {
-                if (oldweap.* != plyrweap)
-                {
+            for (&oldweaponsowned.values, plyr.weaponowned.values) |*oldweap, plyrweap| {
+                if (oldweap.* != plyrweap) {
                     doevilgrin = true;
                     oldweap.* = plyrweap;
                 }
@@ -720,18 +717,18 @@ fn ST_updateWidgets() void {
     };
 
     w_ready.num =
-        if (d_items.weaponInfo(plyr.readyweapon).ammo != null) plyr.readyAmmo() else &S.largeammo;
+        if (plyr.readyweapon.info().ammo != null) plyr.readyAmmo() else &S.largeammo;
     w_ready.data = @intCast(@backingInt(plyr.readyweapon));
 
-    for (&armsowned, plyr.weaponowned[1..7]) |*arm, owned| {
+    for (&armsowned, plyr.weaponowned.values[1..7]) |*arm, owned| {
         arm.* = @intFromBool(owned);
     }
 
     // update keycard multiple widgets
     for (0..3) |i| {
-        keyboxes[i] = if (plyr.cards[i]) @intCast(i) else -1;
+        keyboxes[i] = if (plyr.cards.values[i]) @intCast(i) else -1;
 
-        if (plyr.cards[i+3]) {
+        if (plyr.cards.values[i+3]) {
             keyboxes[i] = @intCast(i+3);
         }
     }
@@ -964,7 +961,7 @@ fn ST_initData() void {
     st_oldhealth = -1;
 
     oldweaponsowned = plyr.weaponowned;
-    for (&armsowned, plyr.weaponowned[1..7]) |*arm, owned| arm.* = @intFromBool(owned);
+    for (&armsowned, plyr.weaponowned.values[1..7]) |*arm, owned| arm.* = @intFromBool(owned);
     keyboxes = @splat(-1);
 
     STlib_init();
@@ -974,7 +971,7 @@ fn ST_initData() void {
 
 fn ST_createWidgets() void {
     // ready weapon ammo
-    if (d_items.weaponInfo(plyr.readyweapon).ammo != null) {
+    if (plyr.readyweapon.info().ammo != null) {
         STlib_initNum(&w_ready,
                       ST_AMMOX,
                       ST_AMMOY,
@@ -1067,7 +1064,7 @@ fn ST_createWidgets() void {
                   ST_AMMO0X,
                   ST_AMMO0Y,
                   &shortnum,
-                  &plyr.ammo[0],
+                  plyr.ammo.getPtr(.Clip),
                   &st_statusbaron,
                   ST_AMMO0WIDTH);
 
@@ -1075,7 +1072,7 @@ fn ST_createWidgets() void {
                   ST_AMMO1X,
                   ST_AMMO1Y,
                   &shortnum,
-                  &plyr.ammo[1],
+                  plyr.ammo.getPtr(.Shell),
                   &st_statusbaron,
                   ST_AMMO1WIDTH);
 
@@ -1083,7 +1080,7 @@ fn ST_createWidgets() void {
                   ST_AMMO2X,
                   ST_AMMO2Y,
                   &shortnum,
-                  &plyr.ammo[2],
+                  plyr.ammo.getPtr(.Cell),
                   &st_statusbaron,
                   ST_AMMO2WIDTH);
 
@@ -1091,7 +1088,7 @@ fn ST_createWidgets() void {
                   ST_AMMO3X,
                   ST_AMMO3Y,
                   &shortnum,
-                  &plyr.ammo[3],
+                  plyr.ammo.getPtr(.Missile),
                   &st_statusbaron,
                   ST_AMMO3WIDTH);
 
@@ -1100,7 +1097,7 @@ fn ST_createWidgets() void {
                   ST_MAXAMMO0X,
                   ST_MAXAMMO0Y,
                   &shortnum,
-                  &plyr.maxammo[0],
+                  plyr.maxammo.getPtr(.Clip),
                   &st_statusbaron,
                   ST_MAXAMMO0WIDTH);
 
@@ -1108,7 +1105,7 @@ fn ST_createWidgets() void {
                   ST_MAXAMMO1X,
                   ST_MAXAMMO1Y,
                   &shortnum,
-                  &plyr.maxammo[1],
+                  plyr.maxammo.getPtr(.Shell),
                   &st_statusbaron,
                   ST_MAXAMMO1WIDTH);
 
@@ -1116,7 +1113,7 @@ fn ST_createWidgets() void {
                   ST_MAXAMMO2X,
                   ST_MAXAMMO2Y,
                   &shortnum,
-                  &plyr.maxammo[2],
+                  plyr.maxammo.getPtr(.Cell),
                   &st_statusbaron,
                   ST_MAXAMMO2WIDTH);
 
@@ -1124,7 +1121,7 @@ fn ST_createWidgets() void {
                   ST_MAXAMMO3X,
                   ST_MAXAMMO3Y,
                   &shortnum,
-                  &plyr.maxammo[3],
+                  plyr.maxammo.getPtr(.Missile),
                   &st_statusbaron,
                   ST_MAXAMMO3WIDTH);
 

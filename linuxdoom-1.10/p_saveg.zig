@@ -1,12 +1,16 @@
 const std = @import("std");
 
 const doomdef = @import("doomdef.zig");
+const AmmoType = doomdef.AmmoType;
+const Card = doomdef.Card;
+const PowerType = doomdef.PowerType;
 const WeaponType = doomdef.WeaponType;
 const d_info = @import("d_info.zig");
 const State = d_info.State;
 const StateNum = d_info.StateNum;
 const d_player = @import("d_player.zig");
 const Player = d_player.Player;
+const PSprNum = d_player.PSprNum;
 const d_ticcmd = @import("d_ticcmd.zig");
 const TicCmd = d_ticcmd.TicCmd;
 const g_game = @import("g_game.zig");
@@ -67,7 +71,6 @@ fn playerFromIndex(index: usize) !*Player {
     if (index >= g_game.players.len) return error.BadSaveGame;
     return &g_game.players[index];
 }
-
 
 pub fn P_ArchivePlayers(writer: *std.Io.Writer) !void {
     for (g_game.playeringame, &g_game.players) |playeringame, *player| if (playeringame) {
@@ -207,7 +210,7 @@ pub fn P_UnArchiveThinkers(reader: *std.Io.Reader) !void {
                 mo.ceilingz = mo.subsector.sector.ceilingheight;
                 mo.thinker.kind = MObj.thinker_kind;
                 p_tick.P_AddThinker(&mo.thinker);
-            }
+            },
         }
     }
 }
@@ -343,6 +346,10 @@ fn fromSaved(comptime L: type, live: *L, saved: anytype) !void {
     }
 }
 
+fn isEnumArray(comptime T: type) bool {
+    return @hasDecl(T, "Key") and @hasDecl(T, "Value") and T == std.EnumArray(T.Key, T.Value);
+}
+
 fn saveValue(comptime S: type, value: anytype) S {
     const V = @TypeOf(value);
     if (V == S) return value;
@@ -356,13 +363,15 @@ fn saveValue(comptime S: type, value: anytype) S {
         },
         .pointer, .optional => savePointer(value),
         .array => |a| blk: {
-            if (a.len != @typeInfo(S).array.len) @compileError(
-                "saved and live array lengths differ for " ++ @typeName(S) ++ "; convert this field explicitly");
+            if (a.len != @typeInfo(S).array.len) @compileError("saved and live array lengths differ for " ++ @typeName(S) ++ "; convert this field explicitly");
             var out: S = undefined;
             for (&out, value) |*o, v| o.* = saveValue(@typeInfo(S).array.child, v);
             break :blk out;
         },
-        .@"struct" => toSaved(S, value),
+        .@"struct" => if (comptime isEnumArray(V))
+            saveValue(S, value.values)
+        else
+            toSaved(S, value),
         else => @compileError("no save conversion from " ++ @typeName(V) ++ " to " ++ @typeName(S)),
     };
 }
@@ -380,7 +389,9 @@ fn loadValue(comptime L: type, value: anytype) !L {
             for (&out, value) |*o, v| o.* = try loadValue(@typeInfo(L).array.child, v);
             break :blk out;
         },
-        .@"struct" => blk: {
+        .@"struct" => if (comptime isEnumArray(L))
+            .{ .values = try loadValue(@FieldType(L, "values"), value) }
+        else blk: {
             var out: L = undefined;
             try fromSaved(L, &out, value);
             break :blk out;
@@ -681,6 +692,13 @@ const SavedFloor = extern struct {
     pub const disk_size = 42;
 };
 
+/// Asserts the enum's members have the values vanilla's C enum gave them,
+/// which savegames store.
+fn assertVanillaOrder(comptime E: type, comptime names: []const []const u8) void {
+    std.debug.assert(names.len == @typeInfo(E).@"enum".field_names.len);
+    for (names, 0..) |name, i| std.debug.assert(@backingInt(@field(E, name)) == i);
+}
+
 comptime {
     std.debug.assert(@sizeOf(SavedMObj) == 156);
     std.debug.assert(@offsetOf(SavedMObj, "tracer") + 4 == SavedMObj.disk_size);
@@ -697,4 +715,13 @@ comptime {
     std.debug.assert(@sizeOf(SavedLightFlash) == 36);
     std.debug.assert(@sizeOf(SavedStrobe) == 36);
     std.debug.assert(@sizeOf(SavedGlow) == 28);
+
+    // saveValue and loadValue write enums as their values and copy EnumArrays
+    // slot for slot, so these enums must keep vanilla's member order. To
+    // reorder one, convert its fields with save_ and load_ hooks.
+    assertVanillaOrder(AmmoType, &.{ "Clip", "Shell", "Cell", "Missile" });
+    assertVanillaOrder(Card, &.{ "BlueCard", "YellowCard", "RedCard", "BlueSkull", "YellowSkull", "RedSkull" });
+    assertVanillaOrder(PowerType, &.{ "Invulnerability", "Strength", "Invisibility", "IronFeet", "AllMap", "Infrared" });
+    assertVanillaOrder(PSprNum, &.{ "Weapon", "Flash" });
+    assertVanillaOrder(WeaponType, &.{ "Fist", "Pistol", "Shotgun", "Chaingun", "Missile", "Plasma", "Bfg", "Chainsaw", "SuperShotgun" });
 }

@@ -123,7 +123,7 @@ pub fn T_VerticalDoor(door: *Door) void {
 
 // Either key opens the lock. Without one, the player gets told why.
 fn checkLock(player: *Player, lock: Lock) bool {
-    if (player.hasCard(lock.card) or player.hasCard(lock.skull)) return true;
+    if (player.cards.get(lock.card) or player.cards.get(lock.skull)) return true;
     player.message = lock.message;
     s_sound.S_StartSound(null, .oof);
     return false;

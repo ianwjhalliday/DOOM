@@ -741,8 +741,8 @@ pub fn G_Ticker() void {
 //
 fn G_PlayerFinishLevel(player: usize) void {
     const p = &players[player];
-    p.powers = @splat(0);
-    p.cards = @splat(false);
+    p.powers = .initFill(0);
+    p.cards = .initFill(false);
     p.mo.?.flags &= ~MF_SHADOW;         // cancel invisibility
     p.extralight = 0;                   // cancel gun flashes
     p.fixedcolormap = 0;                // cancel ir gogles
@@ -776,8 +776,8 @@ pub fn G_PlayerReborn(player: c_uint) void {
     p.health = MAXHEALTH;
     p.readyweapon = WeaponType.Pistol;
     p.pendingweapon = null;
-    p.weaponowned[@backingInt(WeaponType.Fist)] = true;
-    p.weaponowned[@backingInt(WeaponType.Pistol)] = true;
+    p.weaponowned.set(.Fist, true);
+    p.weaponowned.set(.Pistol, true);
     p.ammoOf(.Clip).* = 50;
     p.maxammo = p_inter.maxammo;
 }

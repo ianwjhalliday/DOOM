@@ -1,3 +1,7 @@
+const std = @import("std");
+
+const d_info = @import("d_info.zig");
+const StateNum = d_info.StateNum;
 
 //
 // Global parameters/defines.
@@ -141,6 +145,10 @@ pub const WeaponType = enum(c_uint) {
     SuperShotgun,
 
     pub const count: usize = @typeInfo(WeaponType).@"enum".field_names.len;
+
+    pub fn info(w: WeaponType) WeaponInfo {
+        return weaponinfo.get(w);
+    }
 };
 
 
@@ -150,9 +158,33 @@ pub const AmmoType = enum(c_uint) {
     Shell,      // Shotgun / double barreled shotgun.
     Cell,       // Plasma rifle, BFG.
     Missile,    // Missile launcher.
-
-    pub const count: usize = @typeInfo(AmmoType).@"enum".field_names.len;
 };
+
+
+pub const WeaponInfo = struct {
+    ammo: ?AmmoType,
+    upstate: StateNum,
+    downstate: StateNum,
+    readystate: StateNum,
+    atkstate: StateNum,
+    flashstate: StateNum,
+};
+
+fn wi(a: ?AmmoType, us: StateNum, ds: StateNum, rs: StateNum, as: StateNum, fs: StateNum) WeaponInfo {
+    return .{ .ammo = a, .upstate = us, .downstate = ds, .readystate = rs, .atkstate = as, .flashstate = fs };
+}
+const weaponinfo: std.EnumArray(WeaponType, WeaponInfo) = .init(.{
+    .Fist = wi(null, .PUNCHUP, .PUNCHDOWN, .PUNCH, .PUNCH1, .NULL),
+    .Pistol = wi(.Clip, .PISTOLUP, .PISTOLDOWN, .PISTOL, .PISTOL1, .PISTOLFLASH),
+    .Shotgun = wi(.Shell, .SGUNUP, .SGUNDOWN, .SGUN, .SGUN1, .SGUNFLASH1),
+    .Chaingun = wi(.Clip, .CHAINUP, .CHAINDOWN, .CHAIN, .CHAIN1, .CHAINFLASH1),
+    .Missile = wi(.Missile, .MISSILEUP, .MISSILEDOWN, .MISSILE, .MISSILE1, .MISSILEFLASH1),
+    .Plasma = wi(.Cell, .PLASMAUP, .PLASMADOWN, .PLASMA, .PLASMA1, .PLASMAFLASH1),
+    .Bfg = wi(.Cell, .BFGUP, .BFGDOWN, .BFG, .BFG1, .BFGFLASH1),
+    .Chainsaw = wi(null, .SAWUP, .SAWDOWN, .SAW, .SAW1, .NULL),
+    .SuperShotgun = wi(.Shell, .DSGUNUP, .DSGUNDOWN, .DSGUN, .DSGUN1, .DSGUNFLASH1),
+});
+
 
 
 // Power up artifacts.
@@ -163,8 +195,6 @@ pub const PowerType = enum(c_uint) {
     IronFeet,
     AllMap,
     Infrared,
-
-    pub const count = @typeInfo(PowerType).@"enum".field_names.len;
 };
 
 

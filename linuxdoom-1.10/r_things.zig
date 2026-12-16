@@ -471,7 +471,7 @@ fn R_DrawPlayerSprites() void {
     spritelights = &r_main.scalelight[index];
 
     // add all active psprites
-    for (&r_main.viewplayer.psprites) |*psp| if (psp.state != null) {
+    for (&r_main.viewplayer.psprites.values) |*psp| if (psp.state != null) {
         R_DrawPSprite(psp);
     };
 }
