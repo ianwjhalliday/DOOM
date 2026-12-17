@@ -96,20 +96,17 @@ fn P_RecursiveSound(sec: *mapdefs.Sector, soundblocks: c_int) void {
     sec.soundtraversed = soundblocks + 1;
     sec.soundtarget = soundtarget;
 
-    for (0..@intCast(sec.linecount)) |i| {
-        const check = sec.lines[i];
-        if (check.flags & ML_TWOSIDED == 0) {
-            continue;
-        }
+    for (sec.lines) |check| {
+        if (check.flags & ML_TWOSIDED == 0) continue;
 
         p_maputil.P_LineOpening(check);
 
-        if (p_maputil.openrange <= 0) {
-            continue; // closed door
-        }
+        if (p_maputil.openrange <= 0) continue; // closed door
 
-        const side: usize = @intFromBool(p_setup.sides[@intCast(check.sidenum[0])].sector == sec);
-        const other = p_setup.sides[@intCast(check.sidenum[side])].sector;
+        // backsector.? is safe: P_LineOpening zeroes openrange for lines
+        // without a back side, so the check above skips them. Keep this
+        // below that check.
+        const other = if (check.frontsector == sec) check.backsector.? else check.frontsector;
 
         if (check.flags & ML_SOUNDBLOCK != 0) {
             if (soundblocks == 0) {

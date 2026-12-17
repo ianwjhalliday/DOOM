@@ -151,7 +151,7 @@ pub fn P_ChangeSwitchTexture(line: *mapdefs.Line, useAgain: bool) void {
         line.special = 0;
     }
 
-    const side = &p_setup.sides[@intCast(line.sidenum[0])];
+    const side = line.frontside;
     const parts = [_]struct { tex: *c_short, where: ButtonWhere }{
         .{ .tex = &side.toptexture, .where = .top },
         .{ .tex = &side.midtexture, .where = .middle },

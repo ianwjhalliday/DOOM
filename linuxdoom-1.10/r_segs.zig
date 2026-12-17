@@ -73,7 +73,7 @@ var maskedtexturecol: []c_short = undefined;
 /// A wall segment drawn this frame, kept so the sprites and masked textures
 /// drawn after the walls can be clipped against it.
 pub const DrawSeg = struct {
-    curline: *mapdefs.Seg,
+    seg: *mapdefs.Seg,
     /// Screen columns the seg covers, inclusive.
     x1: c_int,
     x2: c_int,
@@ -123,19 +123,19 @@ fn wallLights(line: *const mapdefs.Seg, sector: *const mapdefs.Sector) *const [M
 }
 
 pub fn R_RenderMaskedSegRange(ds: *DrawSeg, x1: c_int, x2: c_int) void {
-    const line = ds.curline;
-    const front = line.frontsector;
-    const back = line.backsector.?;
-    const sidedef = line.sidedef;
+    const seg = ds.seg;
+    const front = seg.frontsector;
+    const back = seg.backsector.?;
+    const sidedef = seg.sidedef;
     const texnum: usize = @intCast(r_data.texture_translations[@intCast(sidedef.midtexture)]);
 
-    const lights = wallLights(line, front);
+    const lights = wallLights(seg, front);
     const texturecols = ds.maskedtexturecol.?;
 
     r_things.spryscale = ds.scale1 +% (x1 -% ds.x1) *% ds.scalestep;
 
     // find positioning
-    const texturemid = if (line.linedef.flags & ML_DONTPEGBOTTOM != 0)
+    const texturemid = if (seg.linedef.flags & ML_DONTPEGBOTTOM != 0)
         // bottom of the texture at the higher floor
         @max(front.floorheight, back.floorheight) +% r_data.texture_heights[texnum] -% r_main.viewz
     else
@@ -281,8 +281,8 @@ fn R_RenderSegLoop(distance: fixed_t) void {
 
 /// The seg being clipped and stored, with what R_StoreWallRange needs about it.
 pub const Wall = struct {
-    line: *mapdefs.Seg,
-    /// The subsector's sector, which vanilla uses rather than line.frontsector.
+    seg: *mapdefs.Seg,
+    /// The subsector's sector, which vanilla uses rather than seg.frontsector.
     front: *mapdefs.Sector,
     /// The unclipped angle from the viewer to the seg's first vertex.
     angle1: angle_t,
@@ -299,48 +299,48 @@ pub fn R_StoreWallRange(wall: Wall, start: c_int, stop: c_int) void {
     // don't overflow and crash
     if (drawsegs_count == MAXDRAWSEGS) return;
 
-    const line = wall.line;
-    const sidedef = line.sidedef;
-    const linedef = line.linedef;
+    const seg = wall.seg;
+    const sidedef = seg.sidedef;
+    const linedef = seg.linedef;
 
     // mark the segment as visible for auto map
     linedef.flags |= ML_MAPPED;
 
     // calculate distance for scale calculation
-    const normalangle = line.angle +% ANG90;
+    const normalangle = seg.angle +% ANG90;
     // The angle between the wall's normal and the direction from the viewer to
     // the seg's first vertex, folded into 0..90 degrees.
     const v1_angle = @min(@abs(@as(i32, @bitCast(normalangle -% wall.angle1))), ANG90);
-    const hyp = r_main.R_PointToDist(line.v1.x, line.v1.y);
+    const hyp = r_main.R_PointToDist(seg.v1.x, seg.v1.y);
     // The viewer's perpendicular distance to the wall's line.
     const distance = FixedMul(hyp, m_angle.finesine[(ANG90 - v1_angle) >> ANGLETOFINESHIFT]);
 
-    const seg = &drawsegs[drawsegs_count];
+    const drawseg = &drawsegs[drawsegs_count];
     drawsegs_count += 1;
 
     rw_x = start;
-    seg.x1 = start;
-    seg.x2 = stop;
-    seg.curline = line;
+    drawseg.x1 = start;
+    drawseg.x2 = stop;
+    drawseg.seg = seg;
     rw_stopx = stop + 1;
 
     // calculate scale at both ends and step
     rw_scale = r_main.R_ScaleFromGlobalAngle(r_main.viewangle +% r_main.xtoviewangle[@intCast(start)], normalangle, distance);
-    seg.scale1 = rw_scale;
+    drawseg.scale1 = rw_scale;
 
     if (stop > start) {
-        seg.scale2 = r_main.R_ScaleFromGlobalAngle(r_main.viewangle +% r_main.xtoviewangle[@intCast(stop)], normalangle, distance);
-        rw_scalestep = @divTrunc(seg.scale2 -% rw_scale, stop - start);
-        seg.scalestep = rw_scalestep;
+        drawseg.scale2 = r_main.R_ScaleFromGlobalAngle(r_main.viewangle +% r_main.xtoviewangle[@intCast(stop)], normalangle, distance);
+        rw_scalestep = @divTrunc(drawseg.scale2 -% rw_scale, stop - start);
+        drawseg.scalestep = rw_scalestep;
     } else {
         // BUG: a one-column seg can't compute a scale step (id's disabled fix
         // for the stretched line bug)
-        seg.scale2 = seg.scale1;
-        seg.scalestep = 0;
+        drawseg.scale2 = drawseg.scale1;
+        drawseg.scalestep = 0;
     }
 
     const front = wall.front;
-    const back_sector = line.backsector;
+    const back_sector = seg.backsector;
 
     // calculate texture boundaries and decide if floor / ceiling marks are
     // needed
@@ -351,7 +351,7 @@ pub fn R_StoreWallRange(wall: Wall, start: c_int, stop: c_int) void {
     toptexture = null;
     bottomtexture = null;
     maskedtexture = false;
-    seg.maskedtexturecol = null;
+    drawseg.maskedtexturecol = null;
 
     const SIL_ALWAYS_BOTTOM = std.math.maxInt(fixed_t);
     const SIL_ALWAYS_TOP = std.math.minInt(fixed_t);
@@ -361,10 +361,10 @@ pub fn R_StoreWallRange(wall: Wall, start: c_int, stop: c_int) void {
 
     if (back_sector) |back| {
         // two sided line
-        seg.sprtopclip = null;
-        seg.sprbottomclip = null;
+        drawseg.sprtopclip = null;
+        drawseg.sprbottomclip = null;
 
-        seg.bottom_silhouette =
+        drawseg.bottom_silhouette =
             if (front.floorheight > back.floorheight)
                 front.floorheight
             else if (back.floorheight > r_main.viewz)
@@ -372,7 +372,7 @@ pub fn R_StoreWallRange(wall: Wall, start: c_int, stop: c_int) void {
             else
                 null;
 
-        seg.top_silhouette =
+        drawseg.top_silhouette =
             if (front.ceilingheight < back.ceilingheight)
                 front.ceilingheight
             else if (back.ceilingheight < r_main.viewz)
@@ -381,13 +381,13 @@ pub fn R_StoreWallRange(wall: Wall, start: c_int, stop: c_int) void {
                 null;
 
         if (back.ceilingheight <= front.floorheight) {
-            seg.sprbottomclip = r_things.negonearray[first..][0..columns];
-            seg.bottom_silhouette = SIL_ALWAYS_BOTTOM;
+            drawseg.sprbottomclip = r_things.negonearray[first..][0..columns];
+            drawseg.bottom_silhouette = SIL_ALWAYS_BOTTOM;
         }
 
         if (back.floorheight >= front.ceilingheight) {
-            seg.sprtopclip = r_things.screenheightarray[first..][0..columns];
-            seg.top_silhouette = SIL_ALWAYS_TOP;
+            drawseg.sprtopclip = r_things.screenheightarray[first..][0..columns];
+            drawseg.top_silhouette = SIL_ALWAYS_TOP;
         }
 
         worldhigh = back.ceilingheight -% r_main.viewz;
@@ -438,7 +438,7 @@ pub fn R_StoreWallRange(wall: Wall, start: c_int, stop: c_int) void {
             // masked midtexture
             maskedtexture = true;
             maskedtexturecol = r_plane.allocOpenings(columns);
-            seg.maskedtexturecol = maskedtexturecol;
+            drawseg.maskedtexturecol = maskedtexturecol;
         }
     } else {
         // single sided line
@@ -457,10 +457,10 @@ pub fn R_StoreWallRange(wall: Wall, start: c_int, stop: c_int) void {
         }
         rw_midtexturemid +%= sidedef.rowoffset;
 
-        seg.sprtopclip = r_things.screenheightarray[first..][0..columns];
-        seg.sprbottomclip = r_things.negonearray[first..][0..columns];
-        seg.bottom_silhouette = SIL_ALWAYS_BOTTOM;
-        seg.top_silhouette = SIL_ALWAYS_TOP;
+        drawseg.sprtopclip = r_things.screenheightarray[first..][0..columns];
+        drawseg.sprbottomclip = r_things.negonearray[first..][0..columns];
+        drawseg.bottom_silhouette = SIL_ALWAYS_BOTTOM;
+        drawseg.top_silhouette = SIL_ALWAYS_TOP;
     }
 
     // calculate rw_offset (only needed for textured lines)
@@ -472,11 +472,11 @@ pub fn R_StoreWallRange(wall: Wall, start: c_int, stop: c_int) void {
         rw_offset = FixedMul(hyp, m_angle.finesine[v1_angle >> ANGLETOFINESHIFT]);
         if (normalangle -% wall.angle1 < ANG180) rw_offset = -%rw_offset;
 
-        rw_offset +%= sidedef.textureoffset +% line.offset;
+        rw_offset +%= sidedef.textureoffset +% seg.offset;
         rw_centerangle = ANG90 +% r_main.viewangle -% normalangle;
 
         if (r_main.fixedcolormap == null) {
-            r_main.walllights = wallLights(line, front);
+            r_main.walllights = wallLights(seg, front);
         }
     }
 
@@ -534,23 +534,23 @@ pub fn R_StoreWallRange(wall: Wall, start: c_int, stop: c_int) void {
     R_RenderSegLoop(distance);
 
     // save sprite clipping info
-    if ((seg.top_silhouette != null or maskedtexture) and seg.sprtopclip == null) {
+    if ((drawseg.top_silhouette != null or maskedtexture) and drawseg.sprtopclip == null) {
         const clip = r_plane.allocOpenings(columns);
         @memcpy(clip, r_plane.ceilingclip[first..][0..columns]);
-        seg.sprtopclip = clip;
+        drawseg.sprtopclip = clip;
     }
 
-    if ((seg.bottom_silhouette != null or maskedtexture) and seg.sprbottomclip == null) {
+    if ((drawseg.bottom_silhouette != null or maskedtexture) and drawseg.sprbottomclip == null) {
         const clip = r_plane.allocOpenings(columns);
         @memcpy(clip, r_plane.floorclip[first..][0..columns]);
-        seg.sprbottomclip = clip;
+        drawseg.sprbottomclip = clip;
     }
 
-    if (maskedtexture and seg.top_silhouette == null) {
-        seg.top_silhouette = SIL_ALWAYS_TOP;
+    if (maskedtexture and drawseg.top_silhouette == null) {
+        drawseg.top_silhouette = SIL_ALWAYS_TOP;
     }
 
-    if (maskedtexture and seg.bottom_silhouette == null) {
-        seg.bottom_silhouette = SIL_ALWAYS_BOTTOM;
+    if (maskedtexture and drawseg.bottom_silhouette == null) {
+        drawseg.bottom_silhouette = SIL_ALWAYS_BOTTOM;
     }
 }

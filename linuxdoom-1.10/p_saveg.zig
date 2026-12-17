@@ -18,6 +18,7 @@ const m_fixed = @import("m_fixed.zig");
 const FRACBITS = m_fixed.FRACBITS;
 const mapdefs = @import("mapdefs.zig");
 const Sector = mapdefs.Sector;
+const Side = mapdefs.Side;
 const p_ceilng = @import("p_ceilng.zig");
 const CeilingDirection = p_ceilng.CeilingDirection;
 const p_doors = @import("p_doors.zig");
@@ -107,9 +108,7 @@ pub fn P_ArchiveWorld(writer: *std.Io.Writer) !void {
         try writer.writeInt(c_short, line.special, .little);
         try writer.writeInt(c_short, line.tag, .little);
 
-        for (line.sidenum) |sidenum| if (sidenum != -1) {
-            const side = &p_setup.sides[@intCast(sidenum)];
-
+        for (line.sides()) |opt_side| if (opt_side) |side| {
             try writer.writeInt(c_short, @intCast(side.textureoffset >> FRACBITS), .little);
             try writer.writeInt(c_short, @intCast(side.rowoffset >> FRACBITS), .little);
             try writer.writeInt(c_short, side.toptexture, .little);
@@ -137,9 +136,7 @@ pub fn P_UnArchiveWorld(reader: *std.Io.Reader) !void {
         line.special = try reader.takeInt(c_short, .little);
         line.tag = try reader.takeInt(c_short, .little);
 
-        for (line.sidenum) |sidenum| if (sidenum != -1) {
-            const side = &p_setup.sides[@intCast(sidenum)];
-
+        for (line.sides()) |opt_side| if (opt_side) |side| {
             side.textureoffset = @as(c_int, try reader.takeInt(c_short, .little)) << FRACBITS;
             side.rowoffset = @as(c_int, try reader.takeInt(c_short, .little)) << FRACBITS;
             side.toptexture = try reader.takeInt(c_short, .little);

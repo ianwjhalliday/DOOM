@@ -159,7 +159,7 @@ pub fn EV_DoPlat(line: *mapdefs.Line, plattype: PlatType, amount: c_int) bool {
             .raiseAndChange,
             .raiseToNearestAndChange,
             => {
-                sec.floorpic = p_setup.sides[@intCast(line.sidenum[0])].sector.floorpic;
+                sec.floorpic = line.frontsector.floorpic;
                 const high = if (plattype == .raiseAndChange)
                     sec.floorheight +% amount *% FRACUNIT
                 else high: {

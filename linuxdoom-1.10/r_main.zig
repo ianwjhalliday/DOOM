@@ -355,8 +355,8 @@ pub fn R_PointOnSide(x: fixed_t, y: fixed_t, node: *const mapdefs.Node) u1 {
 }
 
 /// Which side of a seg the point is on: 0 front, 1 back.
-pub fn R_PointOnSegSide(x: fixed_t, y: fixed_t, line: *const mapdefs.Seg) u1 {
-    return pointOnSide(x, y, line.v1.x, line.v1.y, line.v2.x -% line.v1.x, line.v2.y -% line.v1.y);
+pub fn R_PointOnSegSide(x: fixed_t, y: fixed_t, seg: *const mapdefs.Seg) u1 {
+    return pointOnSide(x, y, seg.v1.x, seg.v1.y, seg.v2.x -% seg.v1.x, seg.v2.y -% seg.v1.y);
 }
 
 /// The angle of (x, y) from the origin. The coordinates are flipped into the

@@ -123,16 +123,16 @@ fn screenColumns(angle1: angle_t, angle2: angle_t, span: angle_t) ?struct { c_in
 }
 
 /// Clips the given segment and adds any visible pieces to the line list.
-fn R_AddLine(line: *mapdefs.Seg, front: *mapdefs.Sector) void {
-    const angle1 = r_main.R_PointToAngle(line.v1.x, line.v1.y);
-    const angle2 = r_main.R_PointToAngle(line.v2.x, line.v2.y);
+fn R_AddLine(seg: *mapdefs.Seg, front: *mapdefs.Sector) void {
+    const angle1 = r_main.R_PointToAngle(seg.v1.x, seg.v1.y);
+    const angle2 = r_main.R_PointToAngle(seg.v2.x, seg.v2.y);
 
     // Back side, facing away from the viewer?
     const span = angle1 -% angle2;
     if (span >= ANG180) return;
 
-    const back_sector = line.backsector;
-    const wall = Wall{ .angle1 = angle1, .front = front, .line = line };
+    const back_sector = seg.backsector;
+    const wall = Wall{ .angle1 = angle1, .front = front, .seg = seg };
     const first, const last = screenColumns(angle1, angle2, span) orelse return;
 
     const Clip = enum { pass, solid, skip };
@@ -142,7 +142,7 @@ fn R_AddLine(line: *mapdefs.Seg, front: *mapdefs.Sector) void {
         else if (back.ceilingheight != front.ceilingheight or back.floorheight != front.floorheight)
             .pass // Window
         else if (back.ceilingpic == front.ceilingpic and back.floorpic == front.floorpic and
-            back.lightlevel == front.lightlevel and line.sidedef.midtexture == 0)
+            back.lightlevel == front.lightlevel and seg.sidedef.midtexture == 0)
             .skip // an invisible line, typically for triggers and specials
         else
             .pass // any other two-sided line
@@ -223,8 +223,8 @@ pub fn R_Subsector(num: u16) void {
 
     r_things.R_AddSprites(front);
 
-    for (p_setup.segs[@intCast(sub.firstline)..][0..@intCast(sub.numlines)]) |*line| {
-        R_AddLine(line, front);
+    for (sub.segs) |*seg| {
+        R_AddLine(seg, front);
     }
 }
 

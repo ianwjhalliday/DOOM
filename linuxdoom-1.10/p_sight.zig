@@ -68,10 +68,7 @@ fn P_CrossSubsector(num: usize) bool {
     const sub = &p_setup.subsectors[num];
 
     // check lines
-    const start: usize = @intCast(sub.firstline);
-    const end: usize = @intCast(sub.firstline + sub.numlines);
-
-    for (p_setup.segs[start..end]) |*seg| {
+    for (sub.segs) |*seg| {
         const line = seg.linedef;
 
         // already checked other side?

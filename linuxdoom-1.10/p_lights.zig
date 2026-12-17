@@ -181,7 +181,7 @@ pub fn EV_StartLightStrobing(line: *mapdefs.Line) void {
 pub fn EV_TurnTagLightsOff(line: *mapdefs.Line) void {
     for (p_setup.sectors) |*sector| if (sector.tag == line.tag) {
         var min = sector.lightlevel;
-        for (sector.lines[0..@intCast(sector.linecount)]) |l| {
+        for (sector.lines) |l| {
             const s = p_spec.getNextSector(l, sector) orelse continue;
             min = @min(min, s.lightlevel);
         }
@@ -196,7 +196,7 @@ pub fn EV_LightTurnOn(line: *mapdefs.Line, brightness: c_int) void {
         // BUG: bright isn't reset per sector, so only the first tagged
         // sector searches its neighbors and the rest reuse its result.
         if (bright == 0) {
-            for (sector.lines[0..@intCast(sector.linecount)]) |l| {
+            for (sector.lines) |l| {
                 const s = p_spec.getNextSector(l, sector) orelse continue;
                 bright = @max(bright, s.lightlevel);
             }

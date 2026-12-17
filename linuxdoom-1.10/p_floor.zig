@@ -162,11 +162,10 @@ pub fn T_MoveFloor(floor: *Floor) void {
 
 fn minBottomTextureHeight(sec: *mapdefs.Sector) fixed_t {
     var minsize: fixed_t = std.math.maxInt(fixed_t);
-    var i: c_int = 0;
-    while (i < sec.linecount) : (i += 1) {
-        if (!p_spec.twoSided(sec, i)) continue;
-        for ([_]c_int{ 0, 1 }) |side| {
-            const tex = p_spec.getSide(sec, i, side).bottomtexture;
+    for (sec.lines) |l| {
+        if (l.flags & ML_TWOSIDED == 0) continue;
+        for (l.sides()) |side| {
+            const tex = side.?.bottomtexture;
             if (tex >= 0) minsize = @min(minsize, r_data.texture_heights[@intCast(tex)]);
         }
     }
@@ -239,15 +238,21 @@ pub fn EV_DoFloor(line: *mapdefs.Line, floortype: FloorType) bool {
             .lowerAndChange => {
                 floor.texture = sec.floorpic;
 
-                // BUG: vanilla reuses sec for the neighbor sector here, so the
-                // loop bound becomes the neighbor's linecount. Kept for demo sync.
+                // BUG: The bound should be sec.lines.len, but vanilla reuses
+                // one variable for both the sector and its neighbor, so after
+                // the first two-sided line the bound is the neighbor's line
+                // count. Kept as s.lines.len for demo sync.
                 var s: *mapdefs.Sector = sec;
-                var i: c_int = 0;
-                while (i < s.linecount) : (i += 1) {
-                    if (!p_spec.twoSided(sec, i)) continue;
+                var i: usize = 0;
+                while (i < s.lines.len) : (i += 1) {
+                    // .ptr skips the bounds check: when the neighbor has more
+                    // lines than sec, vanilla reads past sec's lines into the
+                    // next sector's entries in the shared line buffer.
+                    const l = sec.lines.ptr[i];
 
-                    const other: c_int = @intFromBool(p_spec.getSide(sec, i, 0).sector == sec);
-                    s = p_spec.getSector(sec, i, other);
+                    if (l.flags & ML_TWOSIDED == 0) continue;
+
+                    s = if (l.frontsector == sec) l.backsector.? else l.frontsector;
                     if (s.floorheight == floor.floordestheight) {
                         floor.texture = s.floorpic;
                         floor.newspecial = s.special;
@@ -289,7 +294,7 @@ pub fn EV_BuildStairs(line: *mapdefs.Line, stairtype: StairType) bool {
         // 1.   Find 2-sided line with same sector side[0]
         // 2.   Other side is the next sector to raise
         while (true) {
-            for (sec.lines[0..@intCast(sec.linecount)]) |ln| {
+            for (sec.lines) |ln| {
                 if (ln.flags & ML_TWOSIDED == 0) continue;
                 if (ln.frontsector != sec) continue;
 

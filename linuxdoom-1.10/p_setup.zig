@@ -163,6 +163,7 @@ fn P_LoadSegs(lump: c_int) void {
     for (segs, 0..) |*li, i| {
         const linedef = SHORT(ml[i].linedef);
         const ldef = &lines[@intCast(linedef)];
+        const ldef_sides = ldef.sides();
         const side = SHORT(ml[i].side);
 
         li.* = .{
@@ -171,11 +172,11 @@ fn P_LoadSegs(lump: c_int) void {
             .offset = @as(fixed_t, SHORT(ml[i].offset)) << 16,
             .angle = @as(angle_t, @as(c_ushort, @bitCast(SHORT(ml[i].angle)))) << 16,
             .linedef = ldef,
-            .sidedef = &sides[@intCast(ldef.sidenum[@intCast(side)])],
-            .frontsector = sides[@intCast(ldef.sidenum[@intCast(side)])].sector,
+            .sidedef = ldef_sides[@intCast(side)].?,
+            .frontsector = ldef_sides[@intCast(side)].?.sector,
             .backsector =
                 if (ldef.flags & doomdata.ML_TWOSIDED != 0)
-                    sides[@intCast(ldef.sidenum[@intCast(side ^ 1)])].sector
+                    ldef_sides[@intCast(side ^ 1)].?.sector
                 else
                     null,
         };
@@ -194,10 +195,11 @@ fn P_LoadSubsectors(lump: c_int) void {
     defer z_zone.Z_Free(ms);
 
     for (subsectors, 0..) |*ss, i| {
+        const numsegs: usize = @intCast(SHORT(ms[i].numsegs));
+        const firstseg: usize = @intCast(SHORT(ms[i].firstseg));
         ss.* = .{
             .sector = undefined, // Filled in by P_GroupLines
-            .numlines = SHORT(ms[i].numsegs),
-            .firstline = SHORT(ms[i].firstseg),
+            .segs = segs[firstseg..][0..numsegs],
         };
     }
 }
@@ -230,7 +232,6 @@ fn P_LoadSectors(lump: c_int) void {
             .validcount = 0,
             .thinglist = null,
             .specialdata = null,
-            .linecount = 0, // counted up in P_GroupLines
             .lines = undefined,
         };
     }
@@ -338,7 +339,10 @@ fn P_LoadLineDefs(lump: c_int) void {
         const v2 = &vertexes[@intCast(SHORT(mld[i].v2))];
         const dx = v2.x -% v1.x;
         const dy = v2.y -% v1.y;
-        const sidenum = [2]c_short{ SHORT(mld[i].sidenum[0]), SHORT(mld[i].sidenum[1]) };
+        const frontsidenum = SHORT(mld[i].sidenum[0]);
+        const backsidenum = SHORT(mld[i].sidenum[1]);
+        const frontside = &sides[@intCast(frontsidenum)];
+        const backside = if (backsidenum != -1) &sides[@intCast(backsidenum)] else null;
 
         ld.* = .{
             .v1 = v1,
@@ -348,7 +352,8 @@ fn P_LoadLineDefs(lump: c_int) void {
             .flags = SHORT(mld[i].flags),
             .special = SHORT(mld[i].special),
             .tag = SHORT(mld[i].tag),
-            .sidenum = sidenum,
+            .frontside = frontside,
+            .backside = backside,
             .bbox = .{
                 .left = @min(v1.x, v2.x),
                 .right = @max(v1.x, v2.x),
@@ -364,8 +369,8 @@ fn P_LoadLineDefs(lump: c_int) void {
                     .positive
                 else
                     .negative,
-            .frontsector = sides[@intCast(sidenum[0])].sector,
-            .backsector = if (sidenum[1] != -1) sides[@intCast(sidenum[1])].sector else null,
+            .frontsector = frontside.sector,
+            .backsector = if (backside) |bs| bs.sector else null,
             .validcount = 0,
             .specialdata = null,
         };
@@ -428,43 +433,37 @@ fn P_LoadBlockMap(lump: c_int) void {
 fn P_GroupLines() void {
     // look up sector number for each subsector
     for (subsectors) |*ss| {
-        const seg = &segs[@intCast(ss.firstline)];
-        ss.sector = seg.sidedef.sector;
+        ss.sector = ss.segs[0].sidedef.sector;
     }
 
     // count number of lines in each sector
     var total: usize = 0;
     for (lines) |li| {
         total += 1;
-        li.frontsector.linecount += 1;
 
         if (li.backsector != null and li.backsector != li.frontsector) {
             total += 1;
-            li.backsector.?.linecount += 1;
         }
     }
 
     // build line tables for each sector
-    const linebuffer_slice = z_zone.alloc(*mapdefs.Line, total, .Level, null);
-    var linebuffer = linebuffer_slice.ptr;
+    const linebuffer = z_zone.alloc(*mapdefs.Line, total, .Level, null);
+    var offset: usize = 0;
 
     for (sectors) |*sector| {
+        const sector_lines = linebuffer[offset..];
         var bbox: BBox = .empty;
-        sector.lines = linebuffer;
-
         var j: usize = 0;
         for (lines) |*li| {
             if (li.frontsector == sector or li.backsector == sector) {
-                linebuffer[j] = li;
+                sector_lines[j] = li;
                 j += 1;
                 bbox.add(li.v1.x, li.v1.y);
                 bbox.add(li.v2.x, li.v2.y);
             }
         }
-        if (j != sector.linecount) {
-            I_Error("P_GroupLines: miscounted", .{});
-        }
-        linebuffer += j;
+        sector.lines = sector_lines[0..j];
+        offset += j;
 
         // set the sound origin to the middle of the bounding box
         // BUG: BBox.add's else-if can leave top or right at .empty's minInt,
@@ -488,6 +487,10 @@ fn P_GroupLines() void {
             .left = @max(blockleft, 0),
             .right = @min(blockright, bmapwidth - 1),
         };
+    }
+
+    if (offset != total) {
+        I_Error("P_GroupLines: miscounted", .{});
     }
 }
 
@@ -546,9 +549,9 @@ pub fn P_SetupLevel(episode: c_int, map: c_int) void {
     P_LoadSideDefs(lumpnum + doomdata.ML_SIDEDEFS);
 
     P_LoadLineDefs(lumpnum + doomdata.ML_LINEDEFS);
+    P_LoadSegs(lumpnum + doomdata.ML_SEGS);
     P_LoadSubsectors(lumpnum + doomdata.ML_SSECTORS);
     P_LoadNodes(lumpnum + doomdata.ML_NODES);
-    P_LoadSegs(lumpnum + doomdata.ML_SEGS);
 
     rejectmatrix = W_CacheLumpNum([*]u8, lumpnum + doomdata.ML_REJECT, .Level);
     P_GroupLines();

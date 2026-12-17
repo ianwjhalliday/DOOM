@@ -133,24 +133,6 @@ pub fn P_InitPicAnims() void {
     anims = anims_buf[0..index];
 }
 
-/// Will return a *Side given the number of the current sector, the line
-/// number, and the side (0/1) that you want.
-pub fn getSide(sector: *const mapdefs.Sector, line: c_int, side: c_int) *mapdefs.Side {
-    return &p_setup.sides[@intCast(sector.lines[@intCast(line)].sidenum[@intCast(side)])];
-}
-
-/// Will return a *Sector given the number of the current sector, the line
-/// number and the side (0/1) that you want.
-pub fn getSector(sector: *const mapdefs.Sector, line: c_int, side: c_int) *mapdefs.Sector {
-    return getSide(sector, line, side).sector;
-}
-
-/// Given the sector number and the line number, it will tell you whether the
-/// line is two-sided or not.
-pub fn twoSided(sector: *const mapdefs.Sector, line: c_int) bool {
-    return sector.lines[@intCast(line)].flags & ML_TWOSIDED != 0;
-}
-
 /// Return *Sector of sector next to current. null if not two-sided line.
 pub fn getNextSector(line: *mapdefs.Line, sec: *mapdefs.Sector) ?*mapdefs.Sector {
     if (line.flags & ML_TWOSIDED == 0) return null;
@@ -160,7 +142,7 @@ pub fn getNextSector(line: *mapdefs.Line, sec: *mapdefs.Sector) ?*mapdefs.Sector
 // Find the lowest floor height in surrounding sectors
 pub fn P_FindLowestFloorSurrounding(sec: *mapdefs.Sector) fixed_t {
     var floor = sec.floorheight;
-    for (sec.lines[0..@intCast(sec.linecount)]) |line| {
+    for (sec.lines) |line| {
         const other = getNextSector(line, sec) orelse continue;
         floor = @min(floor, other.floorheight);
     }
@@ -172,7 +154,7 @@ pub fn P_FindHighestFloorSurrounding(sec: *mapdefs.Sector) fixed_t {
     // BUG: Vanilla starts at -500 instead of the lowest possible height, so if
     // every neighbor's floor is below -500 this returns -500.
     var floor: fixed_t = -500 * FRACUNIT;
-    for (sec.lines[0..@intCast(sec.linecount)]) |line| {
+    for (sec.lines) |line| {
         const other = getNextSector(line, sec) orelse continue;
         floor = @max(floor, other.floorheight);
     }
@@ -192,7 +174,7 @@ pub fn P_FindNextHighestFloor(sec: *mapdefs.Sector, currentheight: fixed_t) fixe
     var heightlist: [MAX_ADJOINING_SECTORS]fixed_t = undefined;
     var h: usize = 0;
 
-    for (sec.lines[0..@intCast(sec.linecount)]) |line| {
+    for (sec.lines) |line| {
         const other = getNextSector(line, sec) orelse continue;
 
         if (other.floorheight > currentheight) {
@@ -215,7 +197,7 @@ pub fn P_FindNextHighestFloor(sec: *mapdefs.Sector, currentheight: fixed_t) fixe
 // Find the lowest ceiling height in surrounding sectors
 pub fn P_FindLowestCeilingSurrounding(sec: *mapdefs.Sector) fixed_t {
     var height: fixed_t = std.math.maxInt(fixed_t);
-    for (sec.lines[0..@intCast(sec.linecount)]) |line| {
+    for (sec.lines) |line| {
         const other = getNextSector(line, sec) orelse continue;
         height = @min(height, other.ceilingheight);
     }
@@ -227,7 +209,7 @@ pub fn P_FindHighestCeilingSurrounding(sec: *mapdefs.Sector) fixed_t {
     // BUG: Vanilla starts at 0, so if every neighbor's ceiling is below 0
     // this returns 0.
     var height: fixed_t = 0;
-    for (sec.lines[0..@intCast(sec.linecount)]) |line| {
+    for (sec.lines) |line| {
         const other = getNextSector(line, sec) orelse continue;
         height = @max(height, other.ceilingheight);
     }
@@ -247,7 +229,7 @@ pub fn P_FindSectorFromLineTag(line: *mapdefs.Line, start: c_int) c_int {
 /// Find minimum light from an adjacent sector
 pub fn P_FindMinSurroundingLight(sector: *mapdefs.Sector, max: c_int) c_int {
     var min = max;
-    for (sector.lines[0..@intCast(sector.linecount)]) |line| {
+    for (sector.lines) |line| {
         const other = getNextSector(line, sector) orelse continue;
         min = @min(min, other.lightlevel);
     }
@@ -488,7 +470,7 @@ pub fn P_UpdateSpecials() void {
     for (linespeciallist) |line| {
         if (line.special == 48) {
             // Effect Firstcol Scroll +
-            p_setup.sides[@intCast(line.sidenum[0])].textureoffset +%= FRACUNIT;
+            line.frontside.textureoffset +%= FRACUNIT;
         }
     }
 
@@ -496,7 +478,7 @@ pub fn P_UpdateSpecials() void {
     for (&p_switch.buttonlist) |*button| if (button.btimer != 0) {
         button.btimer -= 1;
         if (button.btimer == 0) {
-            const side = &p_setup.sides[@intCast(button.line.?.sidenum[0])];
+            const side = button.line.?.frontside;
             switch (button.where) {
                 .top => side.toptexture = @intCast(button.btexture),
                 .middle => side.midtexture = @intCast(button.btexture),
@@ -529,7 +511,7 @@ pub fn EV_DoDonut(line: *mapdefs.Line) bool {
         // and dereferences it. We panic here instead.
         const s2 = getNextSector(s1.lines[0], s1).?;
 
-        for (s2.lines[0..@intCast(s2.linecount)]) |s2_line| {
+        for (s2.lines) |s2_line| {
             if (s2_line.flags & ML_TWOSIDED == 0 or s2_line.backsector == s1) continue;
 
             // BUG: A two-sided line can lack a back sector in a malformed

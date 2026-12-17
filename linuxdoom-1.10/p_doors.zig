@@ -217,7 +217,7 @@ pub fn EV_VerticalDoor(line: *mapdefs.Line, thing: *MObj) void {
     }
 
     // Only front sides can be used, so the door is the sector behind the line.
-    const sec = p_setup.sides[@intCast(line.sidenum[1])].sector;
+    const sec = line.backsector.?;
 
     // If the sector has an active thinker, use it
     if (sec.specialdata) |data| switch (doortype) {

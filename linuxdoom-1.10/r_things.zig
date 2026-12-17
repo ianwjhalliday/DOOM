@@ -496,8 +496,8 @@ fn R_DrawSprite(spr: *VisSprite) void {
 
     // Scan drawsegs from end to start for obscuring segs. The first drawseg
     // that has a greater scale is the clip seg.
-    var segs = std.mem.reverseIterator(r_segs.drawSegs());
-    while (segs.nextPtr()) |ds| {
+    var drawsegs = std.mem.reverseIterator(r_segs.drawSegs());
+    while (drawsegs.nextPtr()) |ds| {
         // determine if the drawseg obscures the sprite
         if (ds.x1 > spr.x2 or ds.x2 < spr.x1 or
             (ds.bottom_silhouette == null and ds.top_silhouette == null and ds.maskedtexturecol == null))
@@ -514,7 +514,7 @@ fn R_DrawSprite(spr: *VisSprite) void {
 
         if (scale < spr.scale or
             (lowscale < spr.scale and
-                r_main.R_PointOnSegSide(spr.gx, spr.gy, ds.curline) == 0))
+                r_main.R_PointOnSegSide(spr.gx, spr.gy, ds.seg) == 0))
         {
             // masked mid texture?
             if (ds.maskedtexturecol != null) {
@@ -553,8 +553,8 @@ pub fn R_DrawMasked() void {
     }
 
     // render any remaining masked mid textures
-    var segs = std.mem.reverseIterator(r_segs.drawSegs());
-    while (segs.nextPtr()) |ds| {
+    var drawsegs = std.mem.reverseIterator(r_segs.drawSegs());
+    while (drawsegs.nextPtr()) |ds| {
         if (ds.maskedtexturecol != null) {
             r_segs.R_RenderMaskedSegRange(ds, ds.x1, ds.x2);
         }

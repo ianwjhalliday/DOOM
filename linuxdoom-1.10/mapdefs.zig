@@ -45,16 +45,14 @@ pub const Sector = struct {
     // thinker_t for reversable actions
     specialdata: ?*anyopaque, // ?*Thinker,
 
-    linecount: c_int,
-    lines: [*]*Line, // TODO: convert to slice and remove linecount field once extern is gone
+    lines: []*Line,
 };
 
 // References a Sector. Basically, this is a list of LineSegs, indicating
 // the visible walls that define (all or some) sides of a convex BSP leaf.
 pub const Subsector = struct {
     sector: *Sector,
-    numlines: c_short,
-    firstline: c_short,
+    segs: []Seg,
 };
 
 pub const SlopeType = enum(c_uint) {
@@ -79,8 +77,9 @@ pub const Line = struct {
     tag: c_short,
 
     // Visual appearance: SideDefs.
-    //  sidenum[1] will be -1 if one sided
-    sidenum: [2]c_short,
+    //  backside will be null if one sided
+    frontside: *Side,
+    backside: ?*Side,
 
     // Neat. Another bounding box, for the extent of the LineDef.
     bbox: BBox,
@@ -88,8 +87,8 @@ pub const Line = struct {
     // To aid move clipping.
     slopetype: SlopeType,
 
-    // Front and back sector.
-    // Note: redundant? Can be retrieved from SideDefs.
+    // Front and back sector, cached from frontside.sector and backside.sector.
+    // backsector is null when there is no back side, whatever ML_TWOSIDED says.
     frontsector: *Sector,
     backsector: ?*Sector,
 
@@ -98,9 +97,12 @@ pub const Line = struct {
 
     // thinker_t for reversable actions
     specialdata: ?*anyopaque, // ?*Thinker
+
+    pub fn sides(l: *const Line) [2]?*Side {
+        return .{ l.frontside, l.backside };
+    }
 };
 
-// TODO: Name this Seg or LineSeg?
 pub const Seg = struct {
     v1: *Vertex,
     v2: *Vertex,
@@ -112,14 +114,14 @@ pub const Seg = struct {
     sidedef: *Side,
     linedef: *Line,
 
-    // Sector references.
-    // Could be retrieved from linedef, too.
-    // backsector is NULL for one sided lines
+    // Sector references. frontsector is sidedef.sector; backsector is the
+    // linedef's other side, but only when ML_TWOSIDED is set (null otherwise,
+    // even if the line has a back sidedef). Cached rather than derived because
+    // the renderer reads them for every visible seg each frame.
     frontsector: *Sector,
     backsector: ?*Sector,
 };
 
-// TODO: Name this Side or SideDef?
 pub const Side = struct {
     // add this to the calculated texture column
     textureoffset: fixed_t,
