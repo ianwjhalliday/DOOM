@@ -146,7 +146,7 @@ pub fn EV_DoPlat(line: *mapdefs.Line, plattype: PlatType, amount: c_int) bool {
         rtn = true;
         const plat = z_zone.create(Plat, .LevSpec, null);
 
-        sec.specialdata = plat;
+        sec.specialdata = &plat.thinker;
         plat.type = plattype;
         plat.sector = sec;
         plat.thinker = .{ .kind = Plat.thinker_kind };

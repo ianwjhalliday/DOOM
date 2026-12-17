@@ -42,8 +42,8 @@ pub const Sector = struct {
     // linked list of mobjs in sector
     thinglist: ?*MObj,
 
-    // thinker_t for reversable actions
-    specialdata: ?*anyopaque, // ?*Thinker,
+    // The door, floor, ceiling or plat thinker moving this sector, or null.
+    specialdata: ?*Thinker,
 
     lines: []*Line,
 };
@@ -113,9 +113,6 @@ pub const Line = struct {
 
     // if == validcount, already checked
     validcount: c_int,
-
-    // thinker_t for reversable actions
-    specialdata: ?*anyopaque, // ?*Thinker
 
     pub fn sides(l: *const Line) [2]?*Side {
         return .{ l.frontside, l.backside };

@@ -7,9 +7,11 @@ const m_fixed = @import("m_fixed.zig");
 const fixed_t = m_fixed.fixed_t;
 const FRACUNIT = m_fixed.FRACUNIT;
 const mapdefs = @import("mapdefs.zig");
+const p_ceilng = @import("p_ceilng.zig");
 const p_mobj = @import("p_mobj.zig");
 const MObj = p_mobj.MObj;
 const p_floor = @import("p_floor.zig");
+const p_plats = @import("p_plats.zig");
 const p_setup = @import("p_setup.zig");
 const p_spec = @import("p_spec.zig");
 const p_tick = @import("p_tick.zig");
@@ -162,7 +164,7 @@ pub fn EV_DoDoor(line: *mapdefs.Line, doortype: DoorType) bool {
         // new door thinker
         rtn = true;
         const door = z_zone.create(Door, .LevSpec, null);
-        sec.specialdata = door;
+        sec.specialdata = &door.thinker;
 
         door.thinker = .{ .kind = Door.thinker_kind };
         door.sector = sec;
@@ -223,12 +225,25 @@ pub fn EV_VerticalDoor(line: *mapdefs.Line, thing: *MObj) void {
     if (sec.specialdata) |data| switch (doortype) {
         // Only for "raise" doors, not "open"s
         .normal, .blazeRaise => {
-            // BUG: specialdata may be a ceiling, plat or floor, and vanilla treats it
-            // as a door anyway. Door.direction's offset holds a ceiling's speed, a
-            // plat's count or a floor's texture, so it is accessed as a raw c_int
-            // instead of a DoorDirection that those values would make invalid.
-            const door: *Door = @ptrCast(@alignCast(data));
-            const direction: *c_int = @ptrCast(&door.direction);
+            // BUG: vanilla treats any sector thinker as a door here and flips
+            // whatever field overlaps vldoor_t.direction in the original 32-bit
+            // layout. The field is handled as a raw c_int because its values
+            // need not be valid DoorDirections.
+            //
+            // NOTE: Using a switch here would be nicer but hits a zig 0.17
+            // compiler bug that LLVM errors on with:
+            //   error: Invalid record (Producer: 'zig 0.17.0' Reader: 'LLVM 22.1.8')
+            // The if/else if chain works around it.
+            const direction: *c_int = if (data.kind == Door.thinker_kind)
+                @ptrCast(&@as(*Door, @fieldParentPtr("thinker", data)).direction)
+            else if (data.kind == p_ceilng.Ceiling.thinker_kind)
+                &@as(*p_ceilng.Ceiling, @fieldParentPtr("thinker", data)).speed
+            else if (data.kind == p_plats.Plat.thinker_kind)
+                &@as(*p_plats.Plat, @fieldParentPtr("thinker", data)).wait
+            else if (data.kind == p_floor.Floor.thinker_kind)
+                &@as(*p_floor.Floor, @fieldParentPtr("thinker", data)).newspecial
+            else
+                unreachable;
             if (direction.* == @backingInt(DoorDirection.Down)) {
                 direction.* = @backingInt(DoorDirection.Up); // go back up
             } else {
@@ -244,7 +259,7 @@ pub fn EV_VerticalDoor(line: *mapdefs.Line, thing: *MObj) void {
     s_sound.S_StartSound(.ofSector(sec), if (blaze) .bdopn else .doropn);
 
     const door = z_zone.create(Door, .LevSpec, null);
-    sec.specialdata = door;
+    sec.specialdata = &door.thinker;
     door.thinker = .{ .kind = Door.thinker_kind };
     door.sector = sec;
     door.type = doortype;
@@ -262,7 +277,7 @@ pub fn EV_VerticalDoor(line: *mapdefs.Line, thing: *MObj) void {
 pub fn P_SpawnDoorCloseIn30(sec: *mapdefs.Sector) void {
     const door = z_zone.create(Door, .LevSpec, null);
 
-    sec.specialdata = door;
+    sec.specialdata = &door.thinker;
     sec.special = 0;
 
     door.thinker = .{ .kind = Door.thinker_kind };
@@ -283,7 +298,7 @@ pub fn P_SpawnDoorCloseIn30(sec: *mapdefs.Sector) void {
 pub fn P_SpawnDoorRaiseIn5Mins(sec: *mapdefs.Sector) void {
     const door = z_zone.create(Door, .LevSpec, null);
 
-    sec.specialdata = door;
+    sec.specialdata = &door.thinker;
     sec.special = 0;
 
     door.thinker = .{ .kind = Door.thinker_kind };

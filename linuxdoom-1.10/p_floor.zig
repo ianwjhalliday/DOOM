@@ -186,7 +186,7 @@ pub fn EV_DoFloor(line: *mapdefs.Line, floortype: FloorType) bool {
         // new floor thinker
         rtn = true;
         const floor = z_zone.create(Floor, .LevSpec, null);
-        sec.specialdata = floor;
+        sec.specialdata = &floor.thinker;
         floor.thinker = .{ .kind = Floor.thinker_kind };
         floor.type = floortype;
         floor.sector = sec;
@@ -318,7 +318,7 @@ pub fn EV_BuildStairs(line: *mapdefs.Line, stairtype: StairType) bool {
 
 fn addStairStep(sec: *mapdefs.Sector, speed: fixed_t, destheight: fixed_t) void {
     const floor = z_zone.create(Floor, .LevSpec, null);
-    sec.specialdata = floor;
+    sec.specialdata = &floor.thinker;
     floor.thinker = .{ .kind = Floor.thinker_kind };
     // Vanilla leaves type and crush uninitialized for stairs. Zone garbage
     // can't match vanilla's anyway, so give them the intended values.

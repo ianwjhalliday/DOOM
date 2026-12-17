@@ -112,7 +112,7 @@ pub fn EV_DoCeiling(line: *mapdefs.Line, ceiltype: CeilingType) bool {
         rtn = true;
         const ceil = z_zone.create(Ceiling, .LevSpec, null);
         p_tick.P_AddThinker(&ceil.thinker);
-        sec.specialdata = ceil;
+        sec.specialdata = &ceil.thinker;
         ceil.type = ceiltype;
         ceil.thinker = .{ .kind = Ceiling.thinker_kind };
         ceil.sector = sec;

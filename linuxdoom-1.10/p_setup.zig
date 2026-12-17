@@ -372,7 +372,6 @@ fn P_LoadLineDefs(lump: c_int) void {
             .frontsector = frontside.sector,
             .backsector = if (backside) |bs| bs.sector else null,
             .validcount = 0,
-            .specialdata = null,
         };
     }
 }

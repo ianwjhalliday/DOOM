@@ -283,7 +283,7 @@ pub fn P_UnArchiveSpecials(reader: *std.Io.Reader) !void {
             inline 0...specials.len - 1 => |i| {
                 const kind = specials[i];
                 const s = try unarchiveSpecial(reader, kind);
-                if (kind.owns_sector) s.sector.specialdata = s;
+                if (kind.owns_sector) s.sector.specialdata = &s.thinker;
                 if (kind.T == p_ceilng.Ceiling) p_ceilng.P_AddActiveCeiling(s);
                 if (kind.T == p_plats.Plat) p_plats.P_AddActivePlat(s);
                 p_tick.P_AddThinker(&s.thinker);

@@ -518,7 +518,7 @@ pub fn EV_DoDonut(line: *mapdefs.Line) bool {
 
             // Spawn rising slime
             const s2_floor = z_zone.create(p_floor.Floor, .LevSpec, null);
-            s2.specialdata = s2_floor;
+            s2.specialdata = &s2_floor.thinker;
             s2_floor.thinker = .{ .kind = p_floor.Floor.thinker_kind };
             s2_floor.type = .donutRaise;
             s2_floor.crush = false;
@@ -532,7 +532,7 @@ pub fn EV_DoDonut(line: *mapdefs.Line) bool {
 
             // Spawn lowering donut-hole
             const s1_floor = z_zone.create(p_floor.Floor, .LevSpec, null);
-            s1.specialdata = s1_floor;
+            s1.specialdata = &s1_floor.thinker;
             s1_floor.thinker = .{ .kind = p_floor.Floor.thinker_kind };
             s1_floor.type = .lowerFloor;
             s1_floor.crush = false;
