@@ -1,9 +1,8 @@
-const doomdata = @import("doomdata.zig");
-const NF_SUBSECTOR = doomdata.NF_SUBSECTOR;
 const m_fixed = @import("m_fixed.zig");
 const FRACBITS = m_fixed.FRACBITS;
 const FixedDiv = m_fixed.FixedDiv;
 const fixed_t = m_fixed.fixed_t;
+const mapdefs = @import("mapdefs.zig");
 const p_maputil = @import("p_maputil.zig");
 const Divline = p_maputil.Divline;
 const p_mobj = @import("p_mobj.zig");
@@ -152,33 +151,27 @@ fn P_CrossSubsector(num: usize) bool {
 }
 
 /// Returns true if strace crosses the given node successfully.
-fn P_CrossBSPNode(bspnum: u16) bool {
-    if (bspnum & NF_SUBSECTOR != 0) {
-        return P_CrossSubsector(bspnum & ~NF_SUBSECTOR);
-    }
-
-    const bsp = &p_setup.nodes[bspnum];
+fn P_CrossBSPNode(child: mapdefs.Node.Child) bool {
+    const node = switch (child.kind) {
+        .subsector => return P_CrossSubsector(child.index),
+        .node => &p_setup.nodes[child.index],
+    };
 
     // decide which side the start point is on
-    const dl: Divline = .{ .x = bsp.x, .y = bsp.y, .dx = bsp.dx, .dy = bsp.dy };
+    const dl: Divline = .{ .x = node.x, .y = node.y, .dx = node.dx, .dy = node.dy };
     var side = P_DivlineSide(strace.x, strace.y, &dl);
-    if (side == 2) {
-        side = 0; // an "on" should cross both sides
-    }
+
+    // an "on" should cross both sides
+    if (side == 2) side = 0;
 
     // cross the starting side
-    if (!P_CrossBSPNode(bsp.children[side])) {
-        return false;
-    }
+    if (!P_CrossBSPNode(node.children[side])) return false;
 
-    // the partition plane is crossed here
-    if (side == P_DivlineSide(t2x, t2y, &dl)) {
-        // the line doesn't touch the other side
-        return true;
-    }
+    // the trace doesn't reach the far side of the partition
+    if (side == P_DivlineSide(t2x, t2y, &dl)) return true;
 
     // cross the ending side
-    return P_CrossBSPNode(bsp.children[side ^ 1]);
+    return P_CrossBSPNode(node.children[side ^ 1]);
 }
 
 /// Returns true if a straight line between t1 and t2 is unobstructed.
@@ -215,5 +208,5 @@ pub fn P_CheckSight(t1: *MObj, t2: *MObj) bool {
     strace.dy = t2.y -% t1.y;
 
     // the head node is the last node output
-    return P_CrossBSPNode(r_main.R_RootBSPNodeNum());
+    return P_CrossBSPNode(r_main.R_RootBSPNode());
 }

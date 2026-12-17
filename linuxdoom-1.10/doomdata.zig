@@ -86,9 +86,6 @@ pub const MapSeg = extern struct {
 
 // BSP node structure.
 
-/// Set in a BSP child number when the child is a subsector, not a node.
-pub const NF_SUBSECTOR: u16 = 0x8000;
-
 pub const MapNode = extern struct {
     // Partition line from (x,y) to x+dx,y+dy)
     x: c_short,
@@ -100,8 +97,8 @@ pub const MapNode = extern struct {
     // clip against view frustum.
     bbox: [2][4]c_short,
 
-    // If NF_SUBSECTOR its a subsector,
-    // else it's a node of another subtree.
+    // High bit set: the low 15 bits are a subsector number.
+    // Otherwise it's the number of another node.
     children: [2]c_ushort,
 };
 

@@ -1,7 +1,5 @@
 const std = @import("std");
 
-const doomdata = @import("doomdata.zig");
-const NF_SUBSECTOR = doomdata.NF_SUBSECTOR;
 const doomdef = @import("doomdef.zig");
 const d_net = @import("d_net.zig");
 const d_player = @import("d_player.zig");
@@ -287,11 +285,11 @@ fn R_SetupFrame(player: *Player) void {
     validcount += 1;
 }
 
-// The BSP root, as a child number: the last node, or, for a map with a
-// single subsector and so no nodes, that subsector (NF_SUBSECTOR | 0).
-pub fn R_RootBSPNodeNum() u16 {
-    if (p_setup.nodes.len == 0) return NF_SUBSECTOR;
-    return @intCast(p_setup.nodes.len - 1);
+// The BSP root: the last node, or, for a map with a single subsector and
+// so no nodes, that subsector.
+pub fn R_RootBSPNode() mapdefs.Node.Child {
+    if (p_setup.nodes.len == 0) return .{ .kind = .subsector, .index = 0 };
+    return .{ .kind = .node, .index = @intCast(p_setup.nodes.len - 1) };
 }
 
 pub fn R_RenderPlayerView(player: *Player) void {
@@ -307,7 +305,7 @@ pub fn R_RenderPlayerView(player: *Player) void {
     d_net.NetUpdate();
 
     // The head node is the last node output.
-    r_bsp.R_RenderBSPNode(R_RootBSPNodeNum());
+    r_bsp.R_RenderBSPNode(R_RootBSPNode());
     d_net.NetUpdate();
 
     r_plane.R_DrawPlanes();
@@ -320,14 +318,14 @@ pub fn R_RenderPlayerView(player: *Player) void {
 /// The subsector containing the point, found by walking the BSP from the
 /// root, taking the side of each node's partition line the point is on.
 pub fn R_PointInSubsector(x: fixed_t, y: fixed_t) *mapdefs.Subsector {
-    var nodenum = R_RootBSPNodeNum();
+    var child = R_RootBSPNode();
 
-    while (nodenum & NF_SUBSECTOR == 0) {
-        const node = &p_setup.nodes[nodenum];
-        nodenum = node.children[R_PointOnSide(x, y, node)];
+    while (child.kind == .node) {
+        const node = &p_setup.nodes[child.index];
+        child = node.children[R_PointOnSide(x, y, node)];
     }
 
-    return &p_setup.subsectors[nodenum & ~NF_SUBSECTOR];
+    return &p_setup.subsectors[child.index];
 }
 
 /// Which side of the line through (lx, ly) along (ldx, ldy) the point is on:

@@ -164,6 +164,12 @@ pub const Node = struct {
     // Bounding box for each child.
     bbox: [2]BBox,
 
-    // If NF_SUBSECTOR its a subsector.
-    children: [2]c_ushort,
+    children: [2]Child,
+
+    /// A child of a BSP node: another node, or a leaf subsector. Same bit
+    /// layout as the WAD's MapNode children.
+    pub const Child = packed struct(u16) {
+        index: u15,
+        kind: enum(u1) { node, subsector },
+    };
 };

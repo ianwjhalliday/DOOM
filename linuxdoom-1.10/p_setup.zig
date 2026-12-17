@@ -270,8 +270,8 @@ fn P_LoadNodes(lump: c_int) void {
                 },
             },
             .children = .{
-                USHORT(mn[i].children[0]),
-                USHORT(mn[i].children[1]),
+                @bitCast(USHORT(mn[i].children[0])),
+                @bitCast(USHORT(mn[i].children[1])),
             },
         };
     }

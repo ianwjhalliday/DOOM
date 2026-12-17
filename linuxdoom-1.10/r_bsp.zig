@@ -1,7 +1,5 @@
 const std = @import("std");
 
-const doomdata = @import("doomdata.zig");
-const NF_SUBSECTOR = doomdata.NF_SUBSECTOR;
 const doomdef = @import("doomdef.zig");
 const m_angle = @import("m_angle.zig");
 const ANG90 = m_angle.ANG90;
@@ -228,16 +226,15 @@ pub fn R_Subsector(num: u16) void {
     }
 }
 
-/// Renders BSP subtree bspnum front to back: at each node, the half the
-/// viewer is in first, then the far half only if its bounding box might
-/// still show past the walls already drawn.
-pub fn R_RenderBSPNode(bspnum: u16) void {
-    if (bspnum & NF_SUBSECTOR != 0) {
-        R_Subsector(bspnum & ~NF_SUBSECTOR);
-        return;
-    }
+/// Renders the BSP subtree at child front to back: at each node, the half the
+/// viewer is in first, then the far half only if its bounding box might still
+/// show past the walls already drawn.
+pub fn R_RenderBSPNode(child: mapdefs.Node.Child) void {
+    const node = switch (child.kind) {
+        .subsector => return R_Subsector(child.index),
+        .node => &p_setup.nodes[child.index],
+    };
 
-    const node = &p_setup.nodes[bspnum];
     const near = r_main.R_PointOnSide(r_main.viewx, r_main.viewy, node);
     const far = near ^ 1;
 
