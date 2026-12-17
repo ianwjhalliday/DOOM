@@ -157,9 +157,9 @@ pub var lowfloor: fixed_t = 0;
 
 /// Sets opentop and openbottom to the window through a two sided line.
 pub fn P_LineOpening(linedef: *const mapdefs.Line) void {
-    // Vanilla checks for a back side here, not ML_TWOSIDED. They can disagree:
-    // a line with a back side but no flag renders solid yet can be walked
-    // through. Unknown if any PWADs use this quirk intentionally.
+    // Vanilla checks for a back side here, not `flags.two_sided`. They can
+    // disagree: a line with a back side but no flag renders solid yet can be
+    // walked through. Unknown if any PWADs use this quirk intentionally.
     if (linedef.backside == null) {
         // single sided line
         openrange = 0;

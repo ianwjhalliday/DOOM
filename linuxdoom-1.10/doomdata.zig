@@ -52,50 +52,6 @@ pub const MapLineDef = extern struct {
 };
 
 
-//
-// LineDef attributes.
-//
-
-// Solid, is an obstacle.
-pub const ML_BLOCKING: c_short = 1;
-
-// Blocks monsters only.
-pub const ML_BLOCKMONSTERS: c_short = 2;
-
-// Backside will not be present at all
-//  if not two sided.
-pub const ML_TWOSIDED: c_short = 4;
-
-// If a texture is pegged, the texture will have
-// the end exposed to air held constant at the
-// top or bottom of the texture (stairs or pulled
-// down things) and will move with a height change
-// of one of the neighbor sectors.
-// Unpegged textures allways have the first row of
-// the texture at the top pixel of the line for both
-// top and bottom textures (use next to windows).
-
-// upper texture unpegged
-pub const ML_DONTPEGTOP: c_short = 8;
-
-// lower texture unpegged
-pub const ML_DONTPEGBOTTOM: c_short = 16;
-
-// In AutoMap: don't map as two sided: IT'S A SECRET!
-pub const ML_SECRET: c_short = 32;
-
-// Sound rendering: don't let sound cross two of these.
-pub const ML_SOUNDBLOCK: c_short = 64;
-
-// Don't draw on the automap at all.
-pub const ML_DONTDRAW: c_short = 128;
-
-// Set if already seen, thus drawn in automap.
-pub const ML_MAPPED: c_short = 256;
-
-
-
-
 // Sector definition, from editing.
 pub const MapSector = extern struct {
     floorheight: c_short,

@@ -104,7 +104,7 @@ pub fn P_ArchiveWorld(writer: *std.Io.Writer) !void {
     }
 
     for (p_setup.lines) |*line| {
-        try writer.writeInt(c_short, line.flags, .little);
+        try writer.writeInt(c_short, @bitCast(line.flags), .little);
         try writer.writeInt(c_short, line.special, .little);
         try writer.writeInt(c_short, line.tag, .little);
 
@@ -132,7 +132,7 @@ pub fn P_UnArchiveWorld(reader: *std.Io.Reader) !void {
     }
 
     for (p_setup.lines) |*line| {
-        line.flags = try reader.takeInt(c_short, .little);
+        line.flags = @bitCast(try reader.takeInt(c_short, .little));
         line.special = try reader.takeInt(c_short, .little);
         line.tag = try reader.takeInt(c_short, .little);
 

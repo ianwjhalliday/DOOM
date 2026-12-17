@@ -1,10 +1,6 @@
 const d_main = @import("d_main.zig");
 const d_player = @import("d_player.zig");
 const Player = d_player.Player;
-const doomdata = @import("doomdata.zig");
-const ML_BLOCKING = doomdata.ML_BLOCKING;
-const ML_BLOCKMONSTERS = doomdata.ML_BLOCKMONSTERS;
-const ML_TWOSIDED = doomdata.ML_TWOSIDED;
 const i_system = @import("i_system.zig");
 const I_Error = i_system.I_Error;
 const g_game = @import("g_game.zig");
@@ -185,11 +181,11 @@ fn PIT_CheckLine(ld: *mapdefs.Line) bool {
     }
 
     if (tmthing.flags & MF_MISSILE == 0) {
-        if (ld.flags & ML_BLOCKING != 0) {
+        if (ld.flags.blocking) {
             return false; // explicitly blocking everything
         }
 
-        if (tmthing.player == null and ld.flags & ML_BLOCKMONSTERS != 0) {
+        if (tmthing.player == null and ld.flags.block_monsters) {
             return false; // block monsters only
         }
     }
@@ -541,7 +537,7 @@ fn PTR_SlideTraverse(in: *Intercept) bool {
         else => I_Error("PTR_SlideTraverse: not a line?", .{}),
     };
 
-    if (li.flags & ML_TWOSIDED == 0) {
+    if (!li.flags.two_sided) {
         if (p_maputil.P_PointOnLineSide(slidemo.x, slidemo.y, li) != 0) {
             // don't hit the back side
             return true;
@@ -674,7 +670,7 @@ fn PTR_AimTraverse(in: *Intercept) bool {
 
 /// shoot a line
 fn PTR_AimTraverseLine(frac: fixed_t, li: *mapdefs.Line) bool {
-    if (li.flags & ML_TWOSIDED == 0) {
+    if (!li.flags.two_sided) {
         return false; // stop
     }
 
@@ -760,7 +756,7 @@ fn PTR_ShootTraverseLine(in_frac: fixed_t, li: *mapdefs.Line) bool {
         p_spec.P_ShootSpecialLine(shootthing, li);
     }
 
-    if (li.flags & ML_TWOSIDED != 0) {
+    if (li.flags.two_sided) {
         // crosses a two sided line
         p_maputil.P_LineOpening(li);
 

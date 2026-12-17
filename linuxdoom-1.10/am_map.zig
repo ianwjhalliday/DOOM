@@ -1,6 +1,5 @@
 const std = @import("std");
 
-const doomdata = @import("doomdata.zig");
 const doomdef = @import("doomdef.zig");
 const d_main = @import("d_main.zig");
 const Event = d_main.Event;
@@ -216,8 +215,20 @@ const thintriangle_guy = blk: {
 };
 
 
+const MapCheatMode = enum {
+    off,
+    walls,
+    walls_and_things,
 
-var cheating: c_int = 0;
+    pub fn next(cht: MapCheatMode) MapCheatMode {
+        return switch (cht) {
+            .off => .walls,
+            .walls => .walls_and_things,
+            .walls_and_things => .off,
+        };
+    }
+};
+var cheat_mode: MapCheatMode = .off;
 var grid = false;
 
 pub var automapactive = false;
@@ -686,7 +697,7 @@ pub fn AM_Responder(ev: Event) bool {
 
         if (!g_game.deathmatch and cheat_amap.check(@intCast(ev.key_down))) {
             rc = false;
-            cheating = @mod(cheating + 1, 3);
+            cheat_mode = cheat_mode.next();
         }
     }
     else if (ev == .key_up) {
@@ -1065,8 +1076,8 @@ fn AM_drawWalls() void {
         l.b.x = line.v2.x;
         l.b.y = line.v2.y;
 
-        if (cheating != 0 or line.flags & doomdata.ML_MAPPED != 0) {
-            if (line.flags & doomdata.ML_DONTDRAW != 0 and cheating == 0) {
+        if (cheat_mode != .off or line.flags.mapped) {
+            if (line.flags.dont_draw and cheat_mode == .off) {
                 continue;
             }
 
@@ -1076,19 +1087,19 @@ fn AM_drawWalls() void {
                 if (line.special == 39) {
                     // teleporters
                     AM_drawMline(&l, WALLCOLORS + WALLRANGE / 2);
-                } else if (line.flags & doomdata.ML_SECRET != 0) { // secret door
-                    const color: u8 = if (cheating != 0) SECRETWALLCOLORS else WALLCOLORS;
+                } else if (line.flags.secret) { // secret door
+                    const color: u8 = if (cheat_mode != .off) SECRETWALLCOLORS else WALLCOLORS;
                     AM_drawMline(&l, color + lightlev);
                 } else if (line.backsector.?.floorheight != line.frontsector.floorheight) {
                     AM_drawMline(&l, FDWALLCOLORS + lightlev); // floor level change
                 } else if (line.backsector.?.ceilingheight != line.frontsector.ceilingheight) {
                     AM_drawMline(&l, CDWALLCOLORS + lightlev); // ceiling level change
-                } else if (cheating != 0) {
+                } else if (cheat_mode != .off) {
                     AM_drawMline(&l, TSWALLCOLORS + lightlev);
                 }
             }
         } else if (plr.power(.AllMap).* != 0) {
-            if (line.flags & doomdata.ML_DONTDRAW == 0) {
+            if (!line.flags.dont_draw) {
                 AM_drawMline(&l, GRAYS + 3);
             }
         }
@@ -1146,7 +1157,7 @@ fn AM_drawLineCharacter(
 
 fn AM_drawPlayers() void {
     if (!g_game.netgame) {
-        const arrow = if (cheating != 0) &cheat_player_arrow else &player_arrow;
+        const arrow = if (cheat_mode != .off) &cheat_player_arrow else &player_arrow;
         AM_drawLineCharacter(arrow, 0, plr.mo.?.angle, WHITE, plr.mo.?.x, plr.mo.?.y);
         return;
     }
@@ -1208,7 +1219,7 @@ pub fn AM_Drawer() void {
 
     AM_drawWalls();
     AM_drawPlayers();
-    if (cheating == 2) {
+    if (cheat_mode == .walls_and_things) {
         AM_drawThings(THINGCOLORS);
     }
 

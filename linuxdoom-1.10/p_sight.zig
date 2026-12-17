@@ -104,7 +104,7 @@ fn P_CrossSubsector(num: usize) bool {
 
         // stop because it is not two sided anyway
         // might do this after updating validcount?
-        if (line.flags & doomdata.ML_TWOSIDED == 0) {
+        if (!line.flags.two_sided) {
             return false;
         }
 

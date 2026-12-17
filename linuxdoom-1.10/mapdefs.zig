@@ -62,6 +62,24 @@ pub const SlopeType = enum(c_uint) {
     negative,
 };
 
+// Texture Pegging: If a texture is pegged, the texture will have the end
+// exposed to air held constant at the top or bottom of the texture (stairs or
+// pulled down things) and will move with a height change of one of the neighbor
+// sectors. Unpegged textures allways have the first row of the texture at the
+// top pixel of the line for both top and bottom textures (use next to windows).
+pub const LineFlags = packed struct(u16) {
+    blocking: bool, //        Solid, is an obstacle.
+    block_monsters: bool, //  Blocks monsters only.
+    two_sided: bool, //       Backside will not be present at all if not two sided.
+    dont_peg_top: bool, //    Upper texture unpegged.
+    dont_peg_bottom: bool, // Lower texture unpegged.
+    secret: bool, //          AutoMap: don't map as two sided: IT'S A SECRET!
+    sound_block: bool, //     Sound rendering: don't let sound cross two of these.
+    dont_draw: bool, //       AutoMap: don't draw at all.
+    mapped: bool, //          AutoMap: set if already seen, thus draw in automap.
+    unused: u7,
+};
+
 pub const Line = struct {
     // Vertices, from v1 to v2
     v1: *Vertex,
@@ -71,8 +89,8 @@ pub const Line = struct {
     dx: fixed_t,
     dy: fixed_t,
 
-    // Animation related.
-    flags: c_short,
+    // Behavior: flags, the linedef special, and the tag linking it to sectors.
+    flags: LineFlags,
     special: c_short,
     tag: c_short,
 
@@ -88,7 +106,8 @@ pub const Line = struct {
     slopetype: SlopeType,
 
     // Front and back sector, cached from frontside.sector and backside.sector.
-    // backsector is null when there is no back side, whatever ML_TWOSIDED says.
+    // backsector is null when there is no back side, whatever `flags.two_sided`
+    // says.
     frontsector: *Sector,
     backsector: ?*Sector,
 
@@ -115,9 +134,9 @@ pub const Seg = struct {
     linedef: *Line,
 
     // Sector references. frontsector is sidedef.sector; backsector is the
-    // linedef's other side, but only when ML_TWOSIDED is set (null otherwise,
-    // even if the line has a back sidedef). Cached rather than derived because
-    // the renderer reads them for every visible seg each frame.
+    // linedef's other side, but only when `flags.two_sided` is set (null
+    // otherwise, even if the line has a back sidedef). Cached rather than
+    // derived because the renderer reads them for every visible seg each frame.
     frontsector: *Sector,
     backsector: ?*Sector,
 };

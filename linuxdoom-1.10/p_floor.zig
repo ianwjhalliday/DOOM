@@ -1,7 +1,5 @@
 const std = @import("std");
 
-const doomdata = @import("doomdata.zig");
-const ML_TWOSIDED = doomdata.ML_TWOSIDED;
 const m_fixed = @import("m_fixed.zig");
 const fixed_t = m_fixed.fixed_t;
 const FRACUNIT = m_fixed.FRACUNIT;
@@ -163,7 +161,7 @@ pub fn T_MoveFloor(floor: *Floor) void {
 fn minBottomTextureHeight(sec: *mapdefs.Sector) fixed_t {
     var minsize: fixed_t = std.math.maxInt(fixed_t);
     for (sec.lines) |l| {
-        if (l.flags & ML_TWOSIDED == 0) continue;
+        if (!l.flags.two_sided) continue;
         for (l.sides()) |side| {
             const tex = side.?.bottomtexture;
             if (tex >= 0) minsize = @min(minsize, r_data.texture_heights[@intCast(tex)]);
@@ -250,7 +248,7 @@ pub fn EV_DoFloor(line: *mapdefs.Line, floortype: FloorType) bool {
                     // next sector's entries in the shared line buffer.
                     const l = sec.lines.ptr[i];
 
-                    if (l.flags & ML_TWOSIDED == 0) continue;
+                    if (!l.flags.two_sided) continue;
 
                     s = if (l.frontsector == sec) l.backsector.? else l.frontsector;
                     if (s.floorheight == floor.floordestheight) {
@@ -295,7 +293,7 @@ pub fn EV_BuildStairs(line: *mapdefs.Line, stairtype: StairType) bool {
         // 2.   Other side is the next sector to raise
         while (true) {
             for (sec.lines) |ln| {
-                if (ln.flags & ML_TWOSIDED == 0) continue;
+                if (!ln.flags.two_sided) continue;
                 if (ln.frontsector != sec) continue;
 
                 const next = ln.backsector.?;

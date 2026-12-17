@@ -5,13 +5,10 @@ const MObjType = d_info.MObjType;
 const d_main = @import("d_main.zig");
 const d_player = @import("d_player.zig");
 const Player = d_player.Player;
-const doomdata = @import("doomdata.zig");
 const doomstat = @import("doomstat.zig");
 const g_game = @import("g_game.zig");
 const i_system = @import("i_system.zig");
 const I_Error = i_system.I_Error;
-const ML_SOUNDBLOCK = doomdata.ML_SOUNDBLOCK;
-const ML_TWOSIDED = doomdata.ML_TWOSIDED;
 const m_angle = @import("m_angle.zig");
 const ANG45 = m_angle.ANG45;
 const ANG90 = m_angle.ANG90;
@@ -97,7 +94,7 @@ fn P_RecursiveSound(sec: *mapdefs.Sector, soundblocks: c_int) void {
     sec.soundtarget = soundtarget;
 
     for (sec.lines) |check| {
-        if (check.flags & ML_TWOSIDED == 0) continue;
+        if (!check.flags.two_sided) continue;
 
         p_maputil.P_LineOpening(check);
 
@@ -108,7 +105,7 @@ fn P_RecursiveSound(sec: *mapdefs.Sector, soundblocks: c_int) void {
         // below that check.
         const other = if (check.frontsector == sec) check.backsector.? else check.frontsector;
 
-        if (check.flags & ML_SOUNDBLOCK != 0) {
+        if (check.flags.sound_block) {
             if (soundblocks == 0) {
                 P_RecursiveSound(other, 1);
             }

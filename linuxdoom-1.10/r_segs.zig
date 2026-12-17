@@ -1,9 +1,5 @@
 const std = @import("std");
 
-const doomdata = @import("doomdata.zig");
-const ML_DONTPEGBOTTOM = doomdata.ML_DONTPEGBOTTOM;
-const ML_DONTPEGTOP = doomdata.ML_DONTPEGTOP;
-const ML_MAPPED = doomdata.ML_MAPPED;
 const m_angle = @import("m_angle.zig");
 const angle_t = m_angle.angle_t;
 const ANG90 = m_angle.ANG90;
@@ -135,7 +131,7 @@ pub fn R_RenderMaskedSegRange(ds: *DrawSeg, x1: c_int, x2: c_int) void {
     r_things.spryscale = ds.scale1 +% (x1 -% ds.x1) *% ds.scalestep;
 
     // find positioning
-    const texturemid = if (seg.linedef.flags & ML_DONTPEGBOTTOM != 0)
+    const texturemid = if (seg.linedef.flags.dont_peg_bottom)
         // bottom of the texture at the higher floor
         @max(front.floorheight, back.floorheight) +% r_data.texture_heights[texnum] -% r_main.viewz
     else
@@ -304,7 +300,7 @@ pub fn R_StoreWallRange(wall: Wall, start: c_int, stop: c_int) void {
     const linedef = seg.linedef;
 
     // mark the segment as visible for auto map
-    linedef.flags |= ML_MAPPED;
+    linedef.flags.mapped = true;
 
     // calculate distance for scale calculation
     const normalangle = seg.angle +% ANG90;
@@ -407,7 +403,7 @@ pub fn R_StoreWallRange(wall: Wall, start: c_int, stop: c_int) void {
             // top texture
             toptexture = wallTexture(sidedef.toptexture);
 
-            if (linedef.flags & ML_DONTPEGTOP != 0) {
+            if (linedef.flags.dont_peg_top) {
                 // top of texture at top
                 rw_toptexturemid = worldtop;
             } else {
@@ -421,7 +417,7 @@ pub fn R_StoreWallRange(wall: Wall, start: c_int, stop: c_int) void {
             // bottom texture
             bottomtexture = wallTexture(sidedef.bottomtexture);
 
-            if (linedef.flags & ML_DONTPEGBOTTOM != 0) {
+            if (linedef.flags.dont_peg_bottom) {
                 // bottom of texture at bottom
                 // top of texture at top
                 rw_bottomtexturemid = worldtop;
@@ -447,7 +443,7 @@ pub fn R_StoreWallRange(wall: Wall, start: c_int, stop: c_int) void {
         markfloor = true;
         markceiling = true;
 
-        if (linedef.flags & ML_DONTPEGBOTTOM != 0) {
+        if (linedef.flags.dont_peg_bottom) {
             const vtop = front.floorheight +% r_data.texture_heights[@intCast(sidedef.midtexture)];
             // bottom of texture at bottom
             rw_midtexturemid = vtop -% r_main.viewz;

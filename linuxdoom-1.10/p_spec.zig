@@ -1,7 +1,5 @@
 const std = @import("std");
 
-const doomdata = @import("doomdata.zig");
-const ML_TWOSIDED = doomdata.ML_TWOSIDED;
 const d_player = @import("d_player.zig");
 const CF_GODMODE = d_player.CF_GODMODE;
 const Player = d_player.Player;
@@ -135,7 +133,7 @@ pub fn P_InitPicAnims() void {
 
 /// Return *Sector of sector next to current. null if not two-sided line.
 pub fn getNextSector(line: *mapdefs.Line, sec: *mapdefs.Sector) ?*mapdefs.Sector {
-    if (line.flags & ML_TWOSIDED == 0) return null;
+    if (!line.flags.two_sided) return null;
     return if (line.frontsector == sec) line.backsector else line.frontsector;
 }
 
@@ -512,7 +510,7 @@ pub fn EV_DoDonut(line: *mapdefs.Line) bool {
         const s2 = getNextSector(s1.lines[0], s1).?;
 
         for (s2.lines) |s2_line| {
-            if (s2_line.flags & ML_TWOSIDED == 0 or s2_line.backsector == s1) continue;
+            if (!s2_line.flags.two_sided or s2_line.backsector == s1) continue;
 
             // BUG: A two-sided line can lack a back sector in a malformed
             // map. Vanilla reads garbage through it. We panic here instead.

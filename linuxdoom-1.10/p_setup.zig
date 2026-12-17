@@ -175,7 +175,7 @@ fn P_LoadSegs(lump: c_int) void {
             .sidedef = ldef_sides[@intCast(side)].?,
             .frontsector = ldef_sides[@intCast(side)].?.sector,
             .backsector =
-                if (ldef.flags & doomdata.ML_TWOSIDED != 0)
+                if (ldef.flags.two_sided)
                     ldef_sides[@intCast(side ^ 1)].?.sector
                 else
                     null,
@@ -349,7 +349,7 @@ fn P_LoadLineDefs(lump: c_int) void {
             .v2 = v2,
             .dx = dx,
             .dy = dy,
-            .flags = SHORT(mld[i].flags),
+            .flags = @bitCast(SHORT(mld[i].flags)),
             .special = SHORT(mld[i].special),
             .tag = SHORT(mld[i].tag),
             .frontside = frontside,
