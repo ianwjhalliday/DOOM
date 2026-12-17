@@ -118,7 +118,7 @@ fn P_RecursiveSound(sec: *mapdefs.Sector, soundblocks: c_int) void {
 /// If a monster yells at a player it will alert other monsters to the player.
 pub fn P_NoiseAlert(target: *MObj, emitter: *MObj) void {
     soundtarget = target;
-    r_main.validcount += 1;
+    r_main.validcount +%= 1;
     P_RecursiveSound(emitter.subsector.sector, 0);
 }
 

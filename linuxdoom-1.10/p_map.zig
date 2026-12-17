@@ -126,7 +126,7 @@ pub fn P_TeleportMove(thing: *MObj, x: fixed_t, y: fixed_t) bool {
     tmdropoffz = newsubsec.sector.floorheight;
     tmceilingz = newsubsec.sector.ceilingheight;
 
-    r_main.validcount += 1;
+    r_main.validcount +%= 1;
     numspechit = 0;
 
     // stomp on any things contacted
@@ -335,7 +335,7 @@ pub fn P_CheckPosition(thing: *MObj, x: fixed_t, y: fixed_t) bool {
     tmdropoffz = newsubsec.sector.floorheight;
     tmceilingz = newsubsec.sector.ceilingheight;
 
-    r_main.validcount += 1;
+    r_main.validcount +%= 1;
     numspechit = 0;
 
     if (tmflags & MF_NOCLIP != 0) {

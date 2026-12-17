@@ -31,7 +31,7 @@ pub const ButtonWhere = enum(c_uint) {
 const Button = struct {
     line: ?*mapdefs.Line = null,
     where: ButtonWhere = .top,
-    btexture: c_int = 0,
+    btexture: u16 = 0,
     btimer: c_int = 0,
     pub fn sector(b: *const Button) ?*mapdefs.Sector {
         return if (b.line) |l| l.frontsector else null;
@@ -92,9 +92,9 @@ const alph_switch_list = [_]SwitchDef{
     .{ .off = "SW1SKULL", .on = "SW2SKULL", .episode = 3 },
 };
 
-var switchlist_buf: [alph_switch_list.len * 2]c_int = undefined;
+var switchlist_buf: [alph_switch_list.len * 2]u16 = undefined;
 /// Off/on texture pairs for this game's switches. Entry i ^ 1 is entry i's partner.
-var switchlist: []c_int = &.{};
+var switchlist: []u16 = &.{};
 
 pub var buttonlist: [MAXBUTTONS]Button = @splat(.{});
 
@@ -118,7 +118,7 @@ pub fn P_InitSwitchList() void {
 }
 
 /// Start a button counting down till it turns off.
-fn P_StartButton(line: *mapdefs.Line, w: ButtonWhere, texture: c_int, time: c_int) void {
+fn P_StartButton(line: *mapdefs.Line, w: ButtonWhere, texture: u16, time: c_int) void {
     // See if button is already pressed
     for (&buttonlist) |*button| {
         if (button.btimer != 0 and button.line == line) {
@@ -150,7 +150,7 @@ pub fn P_ChangeSwitchTexture(line: *mapdefs.Line, useAgain: bool) void {
     }
 
     const side = line.frontside;
-    const parts = [_]struct { tex: *c_short, where: ButtonWhere }{
+    const parts = [_]struct { tex: *u16, where: ButtonWhere }{
         .{ .tex = &side.toptexture, .where = .top },
         .{ .tex = &side.midtexture, .where = .middle },
         .{ .tex = &side.bottomtexture, .where = .bottom },

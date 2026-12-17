@@ -74,7 +74,7 @@ const Texture = struct {
 
 var textures: []Texture = undefined;
 pub var texture_heights: []fixed_t = &.{};
-pub var texture_translations: []c_int = &.{};
+pub var texture_translations: []u16 = &.{};
 
 pub fn R_InitData() void {
     R_InitTextures();
@@ -206,7 +206,7 @@ fn R_InitTextures() void {
         R_GenerateLookup(texture, texnum);
     }
 
-    texture_translations = z_zone.alloc(c_int, count + 1, .Static, null);
+    texture_translations = z_zone.alloc(u16, count + 1, .Static, null);
     for (texture_translations, 0..) |*t, i| {
         t.* = @intCast(i);
     }
@@ -258,14 +258,14 @@ fn R_GenerateLookup(texture: *Texture, texnum: usize) void {
 pub var firstflat: c_int = 0;
 var numflats: usize = 0;
 
-pub var flat_translations: []c_int = &.{};
+pub var flat_translations: []u16 = &.{};
 
 fn R_InitFlats() void {
     firstflat = w_wad.W_GetNumForName("F_START") + 1;
     const lastflat = w_wad.W_GetNumForName("F_END") - 1;
     numflats = @intCast(lastflat - firstflat + 1);
 
-    flat_translations = z_zone.alloc(c_int, numflats + 1, .Static, null);
+    flat_translations = z_zone.alloc(u16, numflats + 1, .Static, null);
 
     for (flat_translations, 0..) |*f, i| f.* = @intCast(i);
 }
@@ -315,7 +315,7 @@ fn R_InitColormaps() void {
     colormaps = tables;
 }
 
-pub fn R_GetColumn(texnum: usize, colnum: c_int) [*]u8 {
+pub fn R_GetColumn(texnum: u16, colnum: c_int) [*]u8 {
     const texture = &textures[texnum];
     const col: usize = @intCast(colnum & texture.width_mask);
 
@@ -386,15 +386,15 @@ fn R_DrawColumnInCache(column: [*]const u8, cache: []u8, originy: c_int) void {
     }
 }
 
-pub fn R_FlatNumForName(name: []const u8) c_int {
+pub fn R_FlatNumForName(name: []const u8) u16 {
     const i = w_wad.W_CheckNumForName(name);
     if (i == -1) {
         I_Error("R_FlatNumForName: {s} not found", .{ std.mem.sliceTo(name, 0) });
     }
-    return i - firstflat;
+    return @intCast(i - firstflat);
 }
 
-pub fn R_CheckTextureNumForName(name: []const u8) ?c_int {
+pub fn R_CheckTextureNumForName(name: []const u8) ?u16 {
     // "NoTexture" marker.
     if (name.len > 0 and name[0] == '-') return 0;
 
@@ -407,7 +407,7 @@ pub fn R_CheckTextureNumForName(name: []const u8) ?c_int {
     return null;
 }
 
-pub fn R_TextureNumForName(name: []const u8) c_int {
+pub fn R_TextureNumForName(name: []const u8) u16 {
     return R_CheckTextureNumForName(name) orelse {
         I_Error("R_TextureNumForName: {s} not found", .{ std.mem.sliceTo(name, 0) });
     };
@@ -425,8 +425,8 @@ pub fn R_PrecacheLevel() void {
     @memset(flatpresent, false);
 
     for (p_setup.sectors) |*sector| {
-        flatpresent[@intCast(sector.floorpic)] = true;
-        flatpresent[@intCast(sector.ceilingpic)] = true;
+        flatpresent[sector.floorpic] = true;
+        flatpresent[sector.ceilingpic] = true;
     }
 
     for (flatpresent, 0..) |present, i| if (present) {
@@ -442,15 +442,15 @@ pub fn R_PrecacheLevel() void {
     @memset(texturepresent, false);
 
     for (p_setup.sides) |*side| {
-        texturepresent[@intCast(side.toptexture)] = true;
-        texturepresent[@intCast(side.midtexture)] = true;
-        texturepresent[@intCast(side.bottomtexture)] = true;
+        texturepresent[side.toptexture] = true;
+        texturepresent[side.midtexture] = true;
+        texturepresent[side.bottomtexture] = true;
     }
 
     // Sky texture is always present. Note that F_SKY1 is the name used to
     // indicate a sky floor/ceiling as a flat, while the sky texture is stored
     // like a wall texture, with an episode dependent name.
-    texturepresent[@intCast(r_sky.skytexture)] = true;
+    texturepresent[r_sky.skytexture] = true;
 
     for (texturepresent, textures) |present, *texture| if (present) {
         for (texture.patches) |*patch| {

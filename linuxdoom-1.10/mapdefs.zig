@@ -18,14 +18,14 @@ pub const Vertex = struct {
 pub const Sector = struct {
     floorheight: fixed_t,
     ceilingheight: fixed_t,
-    floorpic: c_short,
-    ceilingpic: c_short,
-    lightlevel: c_short,
-    special: c_short,
-    tag: c_short,
+    floorpic: u16,
+    ceilingpic: u16,
+    lightlevel: i16,
+    special: i16,
+    tag: i16,
 
     // 0 = untraversed, 1,2 = sndlines -1
-    soundtraversed: c_int,
+    soundtraversed: i32,
 
     // thing that made a sound (or null)
     soundtarget: ?*MObj,
@@ -37,7 +37,7 @@ pub const Sector = struct {
     soundorg: Vertex,
 
     // if == validcount, already checked
-    validcount: c_int,
+    validcount: u32,
 
     // linked list of mobjs in sector
     thinglist: ?*MObj,
@@ -55,7 +55,7 @@ pub const Subsector = struct {
     segs: []Seg,
 };
 
-pub const SlopeType = enum(c_uint) {
+pub const SlopeType = enum {
     horizontal,
     vertical,
     positive,
@@ -91,8 +91,8 @@ pub const Line = struct {
 
     // Behavior: flags, the linedef special, and the tag linking it to sectors.
     flags: LineFlags,
-    special: c_short,
-    tag: c_short,
+    special: i16,
+    tag: i16,
 
     // Visual appearance: SideDefs.
     //  backside will be null if one sided
@@ -112,7 +112,7 @@ pub const Line = struct {
     backsector: ?*Sector,
 
     // if == validcount, already checked
-    validcount: c_int,
+    validcount: u32,
 
     pub fn sides(l: *const Line) [2]?*Side {
         return .{ l.frontside, l.backside };
@@ -146,9 +146,9 @@ pub const Side = struct {
     rowoffset: fixed_t,
 
     // Texture indices. We do not maintain names here.
-    toptexture: c_short,
-    bottomtexture: c_short,
-    midtexture: c_short,
+    toptexture: u16,
+    bottomtexture: u16,
+    midtexture: u16,
 
     // Sector the SideDef is facing.
     sector: *Sector,

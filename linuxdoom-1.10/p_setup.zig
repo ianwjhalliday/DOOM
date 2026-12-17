@@ -220,8 +220,8 @@ fn P_LoadSectors(lump: c_int) void {
         ss.* = .{
             .floorheight = @as(fixed_t, SHORT(ms[i].floorheight)) << FRACBITS,
             .ceilingheight = @as(fixed_t, SHORT(ms[i].ceilingheight)) << FRACBITS,
-            .floorpic = @intCast(r_data.R_FlatNumForName(&ms[i].floorpic)),
-            .ceilingpic = @intCast(r_data.R_FlatNumForName(&ms[i].ceilingpic)),
+            .floorpic = r_data.R_FlatNumForName(&ms[i].floorpic),
+            .ceilingpic = r_data.R_FlatNumForName(&ms[i].ceilingpic),
             .lightlevel = SHORT(ms[i].lightlevel),
             .special = SHORT(ms[i].special),
             .tag = SHORT(ms[i].tag),
@@ -391,9 +391,9 @@ fn P_LoadSideDefs(lump: c_int) void {
         sd.* = .{
             .textureoffset = @as(fixed_t, SHORT(msd[i].textureoffset)) << FRACBITS,
             .rowoffset = @as(fixed_t, SHORT(msd[i].rowoffset)) << FRACBITS,
-            .toptexture = @intCast(r_data.R_TextureNumForName(&msd[i].toptexture)),
-            .bottomtexture = @intCast(r_data.R_TextureNumForName(&msd[i].bottomtexture)),
-            .midtexture = @intCast(r_data.R_TextureNumForName(&msd[i].midtexture)),
+            .toptexture = r_data.R_TextureNumForName(&msd[i].toptexture),
+            .bottomtexture = r_data.R_TextureNumForName(&msd[i].bottomtexture),
+            .midtexture = r_data.R_TextureNumForName(&msd[i].midtexture),
             .sector = &sectors[@intCast(SHORT(msd[i].sector))],
         };
     }

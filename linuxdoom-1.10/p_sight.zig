@@ -194,7 +194,7 @@ pub fn P_CheckSight(t1: *MObj, t2: *MObj) bool {
 
     // An unobstructed LOS is possible. Now look from eyes of t1 to any part
     // of t2.
-    r_main.validcount += 1;
+    r_main.validcount +%= 1;
 
     sightzstart = t1.z +% t1.height -% (t1.height >> 2);
     topslope = t2.z +% t2.height -% sightzstart;

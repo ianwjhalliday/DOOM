@@ -56,7 +56,7 @@ pub const Floor = struct {
     sector: *mapdefs.Sector,
     direction: MoveDirection,
     newspecial: c_int,
-    texture: c_short,
+    texture: u16,
     floordestheight: fixed_t,
     speed: fixed_t,
 
@@ -163,8 +163,10 @@ fn minBottomTextureHeight(sec: *mapdefs.Sector) fixed_t {
     for (sec.lines) |l| {
         if (!l.flags.two_sided) continue;
         for (l.sides()) |side| {
+            // BUG: "-" (no texture) is texture 0, a real placeholder texture, so
+            // sides without a lower texture still count with texture 0's height.
             const tex = side.?.bottomtexture;
-            if (tex >= 0) minsize = @min(minsize, r_data.texture_heights[@intCast(tex)]);
+            minsize = @min(minsize, r_data.texture_heights[tex]);
         }
     }
     return minsize;

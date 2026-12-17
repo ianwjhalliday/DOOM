@@ -34,9 +34,9 @@ var markfloor: bool = false;
 var markceiling: bool = false;
 
 var maskedtexture: bool = false;
-var toptexture: ?c_int = null;
-var bottomtexture: ?c_int = null;
-var midtexture: ?c_int = null;
+var toptexture: ?u16 = null;
+var bottomtexture: ?u16 = null;
+var midtexture: ?u16 = null;
 
 var rw_x: c_int = 0;
 var rw_stopx: c_int = 0;
@@ -123,7 +123,7 @@ pub fn R_RenderMaskedSegRange(ds: *DrawSeg, x1: c_int, x2: c_int) void {
     const front = seg.frontsector;
     const back = seg.backsector.?;
     const sidedef = seg.sidedef;
-    const texnum: usize = @intCast(r_data.texture_translations[@intCast(sidedef.midtexture)]);
+    const texnum = r_data.texture_translations[sidedef.midtexture];
 
     const lights = wallLights(seg, front);
     const texturecols = ds.maskedtexturecol.?;
@@ -172,11 +172,11 @@ const HEIGHTSHIFT = FRACBITS - HEIGHTBITS;
 const HEIGHTUNIT = 1 << HEIGHTBITS;
 
 /// Draws rows yl..yh of the current column from a wall texture.
-fn drawTier(yl: c_int, yh: c_int, texturemid: fixed_t, texture: c_int, texturecolumn: c_int) void {
+fn drawTier(yl: c_int, yh: c_int, texturemid: fixed_t, texture: u16, texturecolumn: c_int) void {
     r_draw.dc_yl = yl;
     r_draw.dc_yh = yh;
     r_draw.dc_texturemid = texturemid;
-    r_draw.dc_source = r_data.R_GetColumn(@intCast(texture), texturecolumn);
+    r_draw.dc_source = r_data.R_GetColumn(texture, texturecolumn);
     r_main.colfunc();
 }
 
@@ -286,8 +286,8 @@ pub const Wall = struct {
 
 /// A side's texture after animation, or null for none. Texture 0 doubles
 /// as the "no texture" marker, so it's never drawn (vanilla).
-fn wallTexture(texture: c_short) ?c_int {
-    const t = r_data.texture_translations[@intCast(texture)];
+fn wallTexture(texture: u16) ?u16 {
+    const t = r_data.texture_translations[texture];
     return if (t == 0) null else t;
 }
 
@@ -407,7 +407,7 @@ pub fn R_StoreWallRange(wall: Wall, start: c_int, stop: c_int) void {
                 // top of texture at top
                 rw_toptexturemid = worldtop;
             } else {
-                const vtop = back.ceilingheight +% r_data.texture_heights[@intCast(sidedef.toptexture)];
+                const vtop = back.ceilingheight +% r_data.texture_heights[sidedef.toptexture];
                 // bottom of texture
                 rw_toptexturemid = vtop -% r_main.viewz;
             }
@@ -444,7 +444,7 @@ pub fn R_StoreWallRange(wall: Wall, start: c_int, stop: c_int) void {
         markceiling = true;
 
         if (linedef.flags.dont_peg_bottom) {
-            const vtop = front.floorheight +% r_data.texture_heights[@intCast(sidedef.midtexture)];
+            const vtop = front.floorheight +% r_data.texture_heights[sidedef.midtexture];
             // bottom of texture at bottom
             rw_midtexturemid = vtop -% r_main.viewz;
         } else {

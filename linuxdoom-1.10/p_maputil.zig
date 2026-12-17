@@ -477,7 +477,7 @@ pub fn P_PathTraverse(_x1: fixed_t, _y1: fixed_t, _x2: fixed_t, _y2: fixed_t, fl
 
     earlyout = flags.early_out;
 
-    r_main.validcount += 1;
+    r_main.validcount +%= 1;
     intercept_n = 0;
 
     if (onBlockBoundary(x1, p_setup.bmaporgx)) {

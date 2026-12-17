@@ -28,7 +28,7 @@ const z_zone = @import("z_zone.zig");
 
 const VisPlane = struct {
     height: fixed_t,
-    picnum: c_int,
+    picnum: u16,
     lightlevel: c_int,
     minx: c_int,
     maxx: c_int,
@@ -130,7 +130,7 @@ pub fn R_ClearPlanes() void {
     baseyscale = -%FixedDiv(m_angle.finesine[angle], r_main.centerxfrac);
 }
 
-pub fn R_FindPlane(height: fixed_t, picnum: c_int, lightlevel: c_int) *VisPlane {
+pub fn R_FindPlane(height: fixed_t, picnum: u16, lightlevel: c_int) *VisPlane {
     const h = if (picnum == r_sky.skyflatnum) 0 else height;
     const ll = if (picnum == r_sky.skyflatnum) 0 else lightlevel;
 
@@ -229,7 +229,7 @@ pub fn R_DrawPlanes() void {
                 if (r_draw.dc_yl <= r_draw.dc_yh) {
                     const angle = (r_main.viewangle +% r_main.xtoviewangle[x]) >> ANGLETOSKYSHIFT;
                     r_draw.dc_x = @intCast(x);
-                    r_draw.dc_source = r_data.R_GetColumn(@intCast(r_sky.skytexture), @intCast(angle));
+                    r_draw.dc_source = r_data.R_GetColumn(r_sky.skytexture, @intCast(angle));
                     r_main.colfunc();
                 }
             }
@@ -238,7 +238,7 @@ pub fn R_DrawPlanes() void {
         }
 
         // regular flat
-        const lump = r_data.firstflat + r_data.flat_translations[@intCast(pl.picnum)];
+        const lump = r_data.firstflat + r_data.flat_translations[pl.picnum];
         r_draw.ds_source = w_wad.W_CacheLumpNum([*]u8, lump, .Static);
 
         planeheight = FixedAbs(pl.height -% r_main.viewz);

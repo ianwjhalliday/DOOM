@@ -94,54 +94,54 @@ pub fn P_ArchiveWorld(writer: *std.Io.Writer) !void {
     for (p_setup.sectors) |*sector| {
         // BUG: Heights are saved as whole map units. A sector saved
         // mid-move at a fractional height reloads snapped down a unit.
-        try writer.writeInt(c_short, @intCast(sector.floorheight >> FRACBITS), .little);
-        try writer.writeInt(c_short, @intCast(sector.ceilingheight >> FRACBITS), .little);
-        try writer.writeInt(c_short, sector.floorpic, .little);
-        try writer.writeInt(c_short, sector.ceilingpic, .little);
-        try writer.writeInt(c_short, sector.lightlevel, .little);
-        try writer.writeInt(c_short, sector.special, .little);
-        try writer.writeInt(c_short, sector.tag, .little);
+        try writer.writeInt(i16, @intCast(sector.floorheight >> FRACBITS), .little);
+        try writer.writeInt(i16, @intCast(sector.ceilingheight >> FRACBITS), .little);
+        try writer.writeInt(u16, sector.floorpic, .little);
+        try writer.writeInt(u16, sector.ceilingpic, .little);
+        try writer.writeInt(i16, sector.lightlevel, .little);
+        try writer.writeInt(i16, sector.special, .little);
+        try writer.writeInt(i16, sector.tag, .little);
     }
 
     for (p_setup.lines) |*line| {
-        try writer.writeInt(c_short, @bitCast(line.flags), .little);
-        try writer.writeInt(c_short, line.special, .little);
-        try writer.writeInt(c_short, line.tag, .little);
+        try writer.writeInt(i16, @bitCast(line.flags), .little);
+        try writer.writeInt(i16, line.special, .little);
+        try writer.writeInt(i16, line.tag, .little);
 
         for (line.sides()) |opt_side| if (opt_side) |side| {
-            try writer.writeInt(c_short, @intCast(side.textureoffset >> FRACBITS), .little);
-            try writer.writeInt(c_short, @intCast(side.rowoffset >> FRACBITS), .little);
-            try writer.writeInt(c_short, side.toptexture, .little);
-            try writer.writeInt(c_short, side.bottomtexture, .little);
-            try writer.writeInt(c_short, side.midtexture, .little);
+            try writer.writeInt(i16, @intCast(side.textureoffset >> FRACBITS), .little);
+            try writer.writeInt(i16, @intCast(side.rowoffset >> FRACBITS), .little);
+            try writer.writeInt(u16, side.toptexture, .little);
+            try writer.writeInt(u16, side.bottomtexture, .little);
+            try writer.writeInt(u16, side.midtexture, .little);
         };
     }
 }
 
 pub fn P_UnArchiveWorld(reader: *std.Io.Reader) !void {
     for (p_setup.sectors) |*sector| {
-        sector.floorheight = @as(c_int, try reader.takeInt(c_short, .little)) << FRACBITS;
-        sector.ceilingheight = @as(c_int, try reader.takeInt(c_short, .little)) << FRACBITS;
-        sector.floorpic = try reader.takeInt(c_short, .little);
-        sector.ceilingpic = try reader.takeInt(c_short, .little);
-        sector.lightlevel = try reader.takeInt(c_short, .little);
-        sector.special = try reader.takeInt(c_short, .little);
-        sector.tag = try reader.takeInt(c_short, .little);
+        sector.floorheight = @as(i32, try reader.takeInt(i16, .little)) << FRACBITS;
+        sector.ceilingheight = @as(i32, try reader.takeInt(i16, .little)) << FRACBITS;
+        sector.floorpic = try reader.takeInt(u16, .little);
+        sector.ceilingpic = try reader.takeInt(u16, .little);
+        sector.lightlevel = try reader.takeInt(i16, .little);
+        sector.special = try reader.takeInt(i16, .little);
+        sector.tag = try reader.takeInt(i16, .little);
         sector.specialdata = null;
         sector.soundtarget = null;
     }
 
     for (p_setup.lines) |*line| {
-        line.flags = @bitCast(try reader.takeInt(c_short, .little));
-        line.special = try reader.takeInt(c_short, .little);
-        line.tag = try reader.takeInt(c_short, .little);
+        line.flags = @bitCast(try reader.takeInt(i16, .little));
+        line.special = try reader.takeInt(i16, .little);
+        line.tag = try reader.takeInt(i16, .little);
 
         for (line.sides()) |opt_side| if (opt_side) |side| {
-            side.textureoffset = @as(c_int, try reader.takeInt(c_short, .little)) << FRACBITS;
-            side.rowoffset = @as(c_int, try reader.takeInt(c_short, .little)) << FRACBITS;
-            side.toptexture = try reader.takeInt(c_short, .little);
-            side.bottomtexture = try reader.takeInt(c_short, .little);
-            side.midtexture = try reader.takeInt(c_short, .little);
+            side.textureoffset = @as(i32, try reader.takeInt(i16, .little)) << FRACBITS;
+            side.rowoffset = @as(i32, try reader.takeInt(i16, .little)) << FRACBITS;
+            side.toptexture = try reader.takeInt(u16, .little);
+            side.bottomtexture = try reader.takeInt(u16, .little);
+            side.midtexture = try reader.takeInt(u16, .little);
         };
     }
 }
@@ -634,7 +634,7 @@ const SavedPlat = extern struct {
     /// stasis it's leftover heap bytes and unused, so anything goes. In stasis
     /// it must be real.
     pub fn load_oldstatus(live: anytype, saved: anytype) !void {
-        live.oldstatus = std.enums.fromInt(PlatStatus, @as(c_uint, @bitCast(saved.oldstatus))) orelse
+        live.oldstatus = std.enums.fromInt(PlatStatus, @as(std.meta.Tag(PlatStatus), @bitCast(saved.oldstatus))) orelse
             if (live.status == .InStasis) return error.BadSaveGame else live.status;
     }
 };

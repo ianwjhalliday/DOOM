@@ -457,9 +457,9 @@ pub fn P_UpdateSpecials() void {
         for (@intCast(anim.basepic)..@intCast(anim.basepic + anim.numpics)) |i| {
             const pic = anim.basepic + @mod(@divTrunc(p_tick.leveltime, anim.speed) + @as(c_int, @intCast(i)), anim.numpics);
             if (anim.istexture) {
-                r_data.texture_translations[i] = pic;
+                r_data.texture_translations[i] = @intCast(pic);
             } else {
-                r_data.flat_translations[i] = pic;
+                r_data.flat_translations[i] = @intCast(pic);
             }
         }
     }
@@ -478,9 +478,9 @@ pub fn P_UpdateSpecials() void {
         if (button.btimer == 0) {
             const side = button.line.?.frontside;
             switch (button.where) {
-                .top => side.toptexture = @intCast(button.btexture),
-                .middle => side.midtexture = @intCast(button.btexture),
-                .bottom => side.bottomtexture = @intCast(button.btexture),
+                .top => side.toptexture = button.btexture,
+                .middle => side.midtexture = button.btexture,
+                .bottom => side.bottomtexture = button.btexture,
             }
             // Vanilla passes &buttonlist[i].soundorg, the address of the field, so
             // the pop plays at whatever follows it in memory. This plays it at the

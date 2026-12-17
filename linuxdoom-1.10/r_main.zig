@@ -38,7 +38,7 @@ const FIELDOFVIEW = 2048;
 pub var viewangleoffset: c_int = 0;
 
 // increment every time a check is made
-pub var validcount: c_int = 1;
+pub var validcount: u32 = 1;
 
 pub var centerx: c_int = 0;
 pub var centery: c_int = 0;
@@ -282,7 +282,7 @@ fn R_SetupFrame(player: *Player) void {
         walllights = &scalelightfixed;
     }
 
-    validcount += 1;
+    validcount +%= 1;
 }
 
 // The BSP root: the last node, or, for a map with a single subsector and
