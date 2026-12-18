@@ -779,7 +779,7 @@ pub fn P_DamageMobj(target: *MObj, inflictor: ?*MObj, source: ?*MObj, _damage: c
     // player specific
     if (target.player) |player| {
         // end of game hell hack
-        if (target.subsector.sector.special == 11
+        if (target.subsector.sector.special == .exit_super_damage
             and damage >= target.health) {
             damage = target.health - 1;
         }

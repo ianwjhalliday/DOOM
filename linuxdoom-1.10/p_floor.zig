@@ -55,7 +55,7 @@ pub const Floor = struct {
     crush: bool,
     sector: *mapdefs.Sector,
     direction: MoveDirection,
-    newspecial: c_int,
+    newspecial: mapdefs.Sector.Special,
     texture: u16,
     floordestheight: fixed_t,
     speed: fixed_t,
@@ -149,7 +149,7 @@ pub fn T_MoveFloor(floor: *Floor) void {
     if ((floor.direction == .Up and floor.type == .donutRaise) or
         (floor.direction == .Down and floor.type == .lowerAndChange))
     {
-        floor.sector.special = @intCast(floor.newspecial);
+        floor.sector.special = floor.newspecial;
         floor.sector.floorpic = floor.texture;
     }
 

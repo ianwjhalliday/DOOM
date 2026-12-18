@@ -223,7 +223,7 @@ fn P_LoadSectors(lump: c_int) void {
             .floorpic = r_data.R_FlatNumForName(&ms[i].floorpic),
             .ceilingpic = r_data.R_FlatNumForName(&ms[i].ceilingpic),
             .lightlevel = SHORT(ms[i].lightlevel),
-            .special = SHORT(ms[i].special),
+            .special = @fromBackingInt(SHORT(ms[i].special)),
             .tag = SHORT(ms[i].tag),
             .soundtraversed = .untraversed,
             .soundtarget = null,

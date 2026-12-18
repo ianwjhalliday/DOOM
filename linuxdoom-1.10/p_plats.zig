@@ -163,7 +163,7 @@ pub fn EV_DoPlat(line: *mapdefs.Line, plattype: PlatType, amount: c_int) bool {
                 const high = if (plattype == .raiseAndChange)
                     sec.floorheight +% amount *% FRACUNIT
                 else high: {
-                    sec.special = 0; // No more damage, if applicable
+                    sec.special = .none; // No more damage, if applicable
                     break :high p_spec.P_FindNextHighestFloor(sec, sec.floorheight);
                 };
                 initPlat(plat, .{

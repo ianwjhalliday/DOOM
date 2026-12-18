@@ -86,7 +86,7 @@ fn T_FireFlicker(flick: *FireFlicker) void {
 pub fn P_SpawnFireFlicker(sector: *mapdefs.Sector) void {
     // Note that we are resetting sector attributes.
     // Nothing special about it during gameplay.
-    sector.special = 0;
+    sector.special = .none;
 
     const flick = z_zone.create(FireFlicker, .LevSpec, null);
 
@@ -114,7 +114,7 @@ pub fn T_LightFlash(flash: *LightFlash) void {
 
 pub fn P_SpawnLightFlash(sector: *mapdefs.Sector) void {
     // nothing special about it during gameplay
-    sector.special = 0;
+    sector.special = .none;
 
     const flash = z_zone.create(LightFlash, .LevSpec, null);
 
@@ -157,7 +157,7 @@ pub fn P_SpawnStrobeFlash(sector: *mapdefs.Sector, fastOrSlow: c_int, inSync: bo
     if (flash.minlight == flash.maxlight) flash.minlight = 0;
 
     // nothing special about it during gameplay
-    sector.special = 0;
+    sector.special = .none;
 
     flash.count = if (inSync) 1 else @mod(P_Random(), 8) + 1;
 
@@ -236,5 +236,5 @@ pub fn P_SpawnGlowingLight(sector: *mapdefs.Sector) void {
 
     p_tick.P_AddThinker(&g.thinker);
 
-    sector.special = 0;
+    sector.special = .none;
 }

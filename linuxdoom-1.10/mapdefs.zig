@@ -21,7 +21,7 @@ pub const Sector = struct {
     floorpic: u16,
     ceilingpic: u16,
     lightlevel: i16,
-    special: i16,
+    special: Special,
     tag: i16,
 
     /// How the latest noise flood (P_NoiseAlert) reached this sector. Only
@@ -47,6 +47,26 @@ pub const Sector = struct {
     specialdata: ?*Thinker,
 
     lines: []*Line,
+
+    pub const Special = enum(i16) {
+        none = 0,
+        flickering_light = 1,
+        strobe_fast = 2,
+        strobe_slow = 3,
+        strobe_fast_death_slime = 4,
+        hellslime_damage = 5,
+        nukage_damage = 7,
+        glowing_light = 8,
+        secret = 9,
+        door_close_in_30_sec = 10,
+        exit_super_damage = 11,
+        sync_strobe_slow = 12,
+        sync_strobe_fast = 13,
+        door_raise_in_5_min = 14,
+        super_hellslime_damage = 16,
+        fire_flicker = 17,
+        _,
+    };
 
     pub const SoundTraversal = enum(u2) {
         /// No noise has reached this sector since the level loaded.

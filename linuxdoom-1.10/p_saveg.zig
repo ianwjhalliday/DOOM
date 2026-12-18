@@ -99,7 +99,7 @@ pub fn P_ArchiveWorld(writer: *std.Io.Writer) !void {
         try writer.writeInt(u16, sector.floorpic, .little);
         try writer.writeInt(u16, sector.ceilingpic, .little);
         try writer.writeInt(i16, sector.lightlevel, .little);
-        try writer.writeInt(i16, sector.special, .little);
+        try writer.writeInt(i16, @backingInt(sector.special), .little);
         try writer.writeInt(i16, sector.tag, .little);
     }
 
@@ -125,7 +125,7 @@ pub fn P_UnArchiveWorld(reader: *std.Io.Reader) !void {
         sector.floorpic = try reader.takeInt(u16, .little);
         sector.ceilingpic = try reader.takeInt(u16, .little);
         sector.lightlevel = try reader.takeInt(i16, .little);
-        sector.special = try reader.takeInt(i16, .little);
+        sector.special = @fromBackingInt(try reader.takeInt(i16, .little));
         sector.tag = try reader.takeInt(i16, .little);
         sector.specialdata = null;
         sector.soundtarget = null;

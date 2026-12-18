@@ -112,8 +112,7 @@ pub fn P_InitPicAnims() void {
 
         const numpics = picnum - basepic + 1;
         if (numpics < 2) {
-            I_Error(
-                "P_InitPicAnims: bad cycle from {s} to {s}", .{
+            I_Error("P_InitPicAnims: bad cycle from {s} to {s}", .{
                 animdef.startname,
                 animdef.endname,
             });
@@ -404,26 +403,23 @@ pub fn P_PlayerInSpecialSector(player: *Player) void {
 
     // Has hit ground.
     switch (sector.special) {
-        // Hellslime Damage
-        5 => if (player.power(.IronFeet).* == 0 and p_tick.leveltime & 0x1f == 0)
+        .hellslime_damage => if (player.power(.IronFeet).* == 0 and p_tick.leveltime & 0x1f == 0)
             p_inter.P_DamageMobj(player.mo.?, null, null, 10),
 
-        // Nukage Damage
-        7 => if (player.power(.IronFeet).* == 0 and p_tick.leveltime & 0x1f == 0)
+        .nukage_damage => if (player.power(.IronFeet).* == 0 and p_tick.leveltime & 0x1f == 0)
             p_inter.P_DamageMobj(player.mo.?, null, null, 5),
 
-        // Super Hellslime Damage, Strobe Hurt
-        16, 4 => if ((player.power(.IronFeet).* == 0 or P_Random() < 5) and p_tick.leveltime & 0x1f == 0)
+        .super_hellslime_damage,
+        .strobe_fast_death_slime,
+        => if ((player.power(.IronFeet).* == 0 or P_Random() < 5) and p_tick.leveltime & 0x1f == 0)
             p_inter.P_DamageMobj(player.mo.?, null, null, 20),
 
-        // Secret Sector
-        9 => {
+        .secret => {
             player.secretcount += 1;
-            sector.special = 0;
+            sector.special = .none;
         },
 
-        // Exit Super Damage! (for E1M8 finale)
-        11 => {
+        .exit_super_damage => {
             player.cheats &= ~@as(c_int, CF_GODMODE);
 
             if (p_tick.leveltime & 0x1f == 0) {
@@ -435,7 +431,7 @@ pub fn P_PlayerInSpecialSector(player: *Player) void {
             }
         },
 
-        else => I_Error("P_PlayerInSpecialSector: unknown special {d}", .{ sector.special }),
+        else => I_Error("P_PlayerInSpecialSector: unknown special {d}", .{sector.special}),
     }
 }
 
@@ -526,7 +522,7 @@ pub fn EV_DoDonut(line: *mapdefs.Line) bool {
             s2_floor.sector = s2;
             s2_floor.speed = p_floor.FLOORSPEED / 2;
             s2_floor.texture = s3.floorpic;
-            s2_floor.newspecial = 0;
+            s2_floor.newspecial = .none;
             s2_floor.floordestheight = s3.floorheight;
             p_tick.P_AddThinker(&s2_floor.thinker);
 
@@ -570,20 +566,21 @@ pub fn P_SpawnSpecials() void {
     // Init special sectors
     for (p_setup.sectors) |*sector| {
         switch (sector.special) {
-            1 => p_lights.P_SpawnLightFlash(sector), // Flickering lights
-            2 => p_lights.P_SpawnStrobeFlash(sector, p_lights.FASTDARK, false), // Strobe fast
-            3 => p_lights.P_SpawnStrobeFlash(sector, p_lights.SLOWDARK, false), // Strobe slow
-            4 => { // Strobe fast/death slime
+            .flickering_light => p_lights.P_SpawnLightFlash(sector),
+            .strobe_fast => p_lights.P_SpawnStrobeFlash(sector, p_lights.FASTDARK, false),
+            .strobe_slow => p_lights.P_SpawnStrobeFlash(sector, p_lights.SLOWDARK, false),
+            .strobe_fast_death_slime => {
                 p_lights.P_SpawnStrobeFlash(sector, p_lights.FASTDARK, false);
-                sector.special = 4;
+                // P_SpawnStrobeFlash cleared it; keep the damage.
+                sector.special = .strobe_fast_death_slime;
             },
-            8 => p_lights.P_SpawnGlowingLight(sector), // Glowing light
-            9 => g_game.totalsecret += 1, // Secret sector
-            10 => p_doors.P_SpawnDoorCloseIn30(sector), // Door close in 30 seconds
-            12 => p_lights.P_SpawnStrobeFlash(sector, p_lights.SLOWDARK, true), // Sync strobe slow
-            13 => p_lights.P_SpawnStrobeFlash(sector, p_lights.FASTDARK, true), // Sync strobe fast
-            14 => p_doors.P_SpawnDoorRaiseIn5Mins(sector), // Door raise in 5 minutes
-            17 => p_lights.P_SpawnFireFlicker(sector), // Fire flicker
+            .glowing_light => p_lights.P_SpawnGlowingLight(sector),
+            .secret => g_game.totalsecret += 1,
+            .door_close_in_30_sec => p_doors.P_SpawnDoorCloseIn30(sector),
+            .sync_strobe_slow => p_lights.P_SpawnStrobeFlash(sector, p_lights.SLOWDARK, true),
+            .sync_strobe_fast => p_lights.P_SpawnStrobeFlash(sector, p_lights.FASTDARK, true),
+            .door_raise_in_5_min => p_doors.P_SpawnDoorRaiseIn5Mins(sector),
+            .fire_flicker => p_lights.P_SpawnFireFlicker(sector),
             else => {},
         }
     }

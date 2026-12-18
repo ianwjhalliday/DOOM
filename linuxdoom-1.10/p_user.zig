@@ -228,7 +228,7 @@ pub fn P_PlayerThink(player: *Player) void {
 
     P_CalcHeight(player);
 
-    if (player.mo.?.subsector.sector.special != 0) {
+    if (player.mo.?.subsector.sector.special != .none) {
         p_spec.P_PlayerInSpecialSector(player);
     }
 

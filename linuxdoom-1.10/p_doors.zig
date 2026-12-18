@@ -192,6 +192,14 @@ pub fn EV_DoDoor(line: *mapdefs.Line, doortype: DoorType) bool {
     return rtn;
 }
 
+/// The raise-door reversal EV_VerticalDoor applies to the value it treats as
+/// a door's direction. Null means leave it alone: monsters never close doors.
+fn reverseDirection(direction: c_int, by_player: bool) ?c_int {
+    if (direction == @backingInt(DoorDirection.Down)) return @backingInt(DoorDirection.Up);
+    if (!by_player) return null;
+    return @backingInt(DoorDirection.Down);
+}
+
 pub fn EV_VerticalDoor(line: *mapdefs.Line, thing: *MObj) void {
     const blue: Lock = .{ .card = .BlueCard, .skull = .BlueSkull, .message = d_strings.text.PD_BLUEK };
     const yellow: Lock = .{ .card = .YellowCard, .skull = .YellowSkull, .message = d_strings.text.PD_YELLOWK };
@@ -227,29 +235,24 @@ pub fn EV_VerticalDoor(line: *mapdefs.Line, thing: *MObj) void {
         .normal, .blazeRaise => {
             // BUG: vanilla treats any sector thinker as a door here and flips
             // whatever field overlaps vldoor_t.direction in the original 32-bit
-            // layout. The field is handled as a raw c_int because its values
-            // need not be valid DoorDirections.
-            //
-            // NOTE: Using a switch here would be nicer but hits a zig 0.17
-            // compiler bug that LLVM errors on with:
-            //   error: Invalid record (Producer: 'zig 0.17.0' Reader: 'LLVM 22.1.8')
-            // The if/else if chain works around it.
-            const direction: *c_int = if (data.kind == Door.thinker_kind)
-                @ptrCast(&@as(*Door, @fieldParentPtr("thinker", data)).direction)
-            else if (data.kind == p_ceilng.Ceiling.thinker_kind)
-                &@as(*p_ceilng.Ceiling, @fieldParentPtr("thinker", data)).speed
-            else if (data.kind == p_plats.Plat.thinker_kind)
-                &@as(*p_plats.Plat, @fieldParentPtr("thinker", data)).wait
-            else if (data.kind == p_floor.Floor.thinker_kind)
-                &@as(*p_floor.Floor, @fieldParentPtr("thinker", data)).newspecial
-            else
-                unreachable;
-            if (direction.* == @backingInt(DoorDirection.Down)) {
-                direction.* = @backingInt(DoorDirection.Up); // go back up
-            } else {
-                if (thing.player == null) return; // JDC: bad guys never close doors
-                direction.* = @backingInt(DoorDirection.Down); // start going down immediately
-            }
+            // layout. Each arm reverses its own overlapping field through
+            // reverseDirection; only a real Door's field is a DoorDirection.
+            const is_player = thing.player != null;
+            if (data.kind == Door.thinker_kind) {
+                const door: *Door = @fieldParentPtr("thinker", data);
+                const dir = reverseDirection(@backingInt(door.direction), is_player) orelse return;
+                door.direction = @fromBackingInt(dir);
+            } else if (data.kind == p_ceilng.Ceiling.thinker_kind) {
+                const ceiling: *p_ceilng.Ceiling = @fieldParentPtr("thinker", data);
+                ceiling.speed = reverseDirection(ceiling.speed, is_player) orelse return;
+            } else if (data.kind == p_plats.Plat.thinker_kind) {
+                const plat: *p_plats.Plat = @fieldParentPtr("thinker", data);
+                plat.wait = reverseDirection(plat.wait, is_player) orelse return;
+            } else if (data.kind == p_floor.Floor.thinker_kind) {
+                const floor: *p_floor.Floor = @fieldParentPtr("thinker", data);
+                const dir = reverseDirection(@backingInt(floor.newspecial), is_player) orelse return;
+                floor.newspecial = @fromBackingInt(@intCast(dir));
+            } else unreachable;
             return;
         },
         // BUG: an open door falls through and stacks a second thinker on the sector.
@@ -278,7 +281,7 @@ pub fn P_SpawnDoorCloseIn30(sec: *mapdefs.Sector) void {
     const door = z_zone.create(Door, .LevSpec, null);
 
     sec.specialdata = &door.thinker;
-    sec.special = 0;
+    sec.special = .none;
 
     door.thinker = .{ .kind = Door.thinker_kind };
     door.sector = sec;
@@ -299,7 +302,7 @@ pub fn P_SpawnDoorRaiseIn5Mins(sec: *mapdefs.Sector) void {
     const door = z_zone.create(Door, .LevSpec, null);
 
     sec.specialdata = &door.thinker;
-    sec.special = 0;
+    sec.special = .none;
 
     door.thinker = .{ .kind = Door.thinker_kind };
     door.sector = sec;
