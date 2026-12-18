@@ -225,7 +225,7 @@ fn P_LoadSectors(lump: c_int) void {
             .lightlevel = SHORT(ms[i].lightlevel),
             .special = SHORT(ms[i].special),
             .tag = SHORT(ms[i].tag),
-            .soundtraversed = 0,
+            .soundtraversed = .untraversed,
             .soundtarget = null,
             .blockbox = undefined,
             .soundorg = .{ .x = undefined, .y = undefined },

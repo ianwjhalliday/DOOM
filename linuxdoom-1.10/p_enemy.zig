@@ -81,16 +81,16 @@ const opposite = [_]DirType{
 
 var soundtarget: *MObj = undefined;
 
-/// Called by P_NoiseAlert. Recursively traverse adjacent sectors, sound
-/// blocking lines cut off traversal.
-fn P_RecursiveSound(sec: *mapdefs.Sector, soundblocks: c_int) void {
+/// Called by P_NoiseAlert. Recursively traverse adjacent sectors through
+/// open two-sided lines. Noise passes one sound_block line but not a second.
+fn P_RecursiveSound(sec: *mapdefs.Sector, traversal: mapdefs.Sector.SoundTraversal) void {
     // wake up all monsters in this sector
-    if (sec.validcount == r_main.validcount and sec.soundtraversed <= soundblocks + 1) {
+    if (sec.validcount == r_main.validcount and !traversal.improvesOn(sec.soundtraversed)) {
         return; // already flooded
     }
 
     sec.validcount = r_main.validcount;
-    sec.soundtraversed = soundblocks + 1;
+    sec.soundtraversed = traversal;
     sec.soundtarget = soundtarget;
 
     for (sec.lines) |check| {
@@ -106,11 +106,11 @@ fn P_RecursiveSound(sec: *mapdefs.Sector, soundblocks: c_int) void {
         const other = if (check.frontsector == sec) check.backsector.? else check.frontsector;
 
         if (check.flags.sound_block) {
-            if (soundblocks == 0) {
-                P_RecursiveSound(other, 1);
+            if (traversal == .open) {
+                P_RecursiveSound(other, .blocked_once);
             }
         } else {
-            P_RecursiveSound(other, soundblocks);
+            P_RecursiveSound(other, traversal);
         }
     }
 }
@@ -119,7 +119,7 @@ fn P_RecursiveSound(sec: *mapdefs.Sector, soundblocks: c_int) void {
 pub fn P_NoiseAlert(target: *MObj, emitter: *MObj) void {
     soundtarget = target;
     r_main.validcount +%= 1;
-    P_RecursiveSound(emitter.subsector.sector, 0);
+    P_RecursiveSound(emitter.subsector.sector, .open);
 }
 
 fn P_CheckMeleeRange(actor: *MObj) bool {

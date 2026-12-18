@@ -24,8 +24,9 @@ pub const Sector = struct {
     special: i16,
     tag: i16,
 
-    // 0 = untraversed, 1,2 = sndlines -1
-    soundtraversed: i32,
+    /// How the latest noise flood (P_NoiseAlert) reached this sector. Only
+    /// meaningful while validcount matches r_main.validcount; stale otherwise.
+    soundtraversed: SoundTraversal,
 
     // thing that made a sound (or null)
     soundtarget: ?*MObj,
@@ -46,6 +47,21 @@ pub const Sector = struct {
     specialdata: ?*Thinker,
 
     lines: []*Line,
+
+    pub const SoundTraversal = enum(u2) {
+        /// No noise has reached this sector since the level loaded.
+        untraversed,
+        /// Reached without crossing a sound_block line.
+        open,
+        /// Reached by crossing one sound_block line; a second one stops it.
+        blocked_once,
+
+        /// True if reaching a sector this way beats how it was already
+        /// reached during the current flood, so it must be flooded again.
+        pub fn improvesOn(self: SoundTraversal, previous: SoundTraversal) bool {
+            return self == .open and previous == .blocked_once;
+        }
+    };
 };
 
 // References a Sector. Basically, this is a list of LineSegs, indicating
