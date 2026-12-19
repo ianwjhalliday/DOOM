@@ -507,7 +507,7 @@ pub fn NetUpdate() void {
             }
 
             if (remoteresend[i]) {
-                netbuffer.retransmitfrom = @intCast(nettics[i]);
+                netbuffer.retransmitfrom = @truncate(@as(usize, @intCast(nettics[i])));
                 HSendPacket(i, NCMD_RETRANSMIT);
             } else {
                 netbuffer.retransmitfrom = 0;
