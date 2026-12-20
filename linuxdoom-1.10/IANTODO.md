@@ -448,6 +448,10 @@ Consider using
   - Loopback aliases (`sudo ifconfig lo0 alias 127.0.0.2 up`) don't avoid
     a code change: BindToLocalPort binds INADDR_ANY, so the ports still
     collide
+  - Tested so far (December 2026): a two-player deathmatch between two
+    laptops. Moving around, collecting items and shooting all work. It first
+    panicked on a resend request, fixed in cbb5012.
+  - Not tested yet: 3-4 players, co-op, -altdeath
 
 ### Windows port
 
