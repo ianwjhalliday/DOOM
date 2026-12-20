@@ -1,9 +1,6 @@
-// NOTE: This file hasn't been tested. The original code hadn't been tested either.
-// It has only been translated more or less 1:1 and made to compile.
-
-const builtin = @import("builtin");
 const std = @import("std");
 const mem = std.mem;
+const net = std.Io.net;
 
 const d_net = @import("d_net.zig");
 const i_system = @import("i_system.zig");
@@ -22,37 +19,43 @@ const M_CheckParm = m_argv.M_CheckParm;
 // IPPORT_USERRESERVED + 0x1d
 var DOOMPORT: u16 = 5000 + 0x1d;
 
-var sendsocket: std.c.fd_t = undefined;
-var insocket: std.c.fd_t = undefined;
+// One socket both sends and receives, so a packet's source port is the port
+// its sender listens on.
+var socket: net.Socket = undefined;
 
-var sendaddress: [d_net.MAXNETNODES]std.c.sockaddr.in = undefined;
+var sendaddress: [d_net.MAXNETNODES]net.IpAddress = undefined;
 
+const Packet = struct {
+    from: net.IpAddress,
+    len: usize,
+    data: DoomData,
+};
 
-//
-// UDPsocket
-//
-fn UDPsocket() std.c.fd_t {
-    // allocate a socket
-    const s = std.c.socket(std.c.AF.INET, std.c.SOCK.DGRAM, std.c.IPPROTO.UDP);
-    if (s < 0) {
-        I_Error("can't create socket: {s}", .{ @tagName(std.posix.errno(s)) });
-    }
-    return s;
-}
+// Filled by receivePackets, emptied by PacketGet.
+var packetbuffer: [64]net.Socket.ReceiveError!Packet = undefined;
+var packets: std.Io.Queue(net.Socket.ReceiveError!Packet) = .init(&packetbuffer);
 
-
-//
-// BindToLocalPort
-//
-fn BindToLocalPort(s: std.c.fd_t, port: u16) void {
-    const address = std.c.sockaddr.in{
-        .port = port,
-        .addr = 0,
-    };
-
-    const rc = std.c.bind(s, @ptrCast(&address), @sizeOf(std.c.sockaddr.in));
-    if (rc < 0) {
-        I_Error("BindToPort: bind: {s}", .{ @tagName(std.posix.errno(rc)) });
+// Runs as a concurrent task, because std.Io has no non-blocking receive that
+// works on Windows as of Zig 0.17.
+fn receivePackets(io: std.Io) void {
+    while (true) {
+        var packet: Packet = undefined;
+        if (socket.receive(io, mem.asBytes(&packet.data))) |message| {
+            packet.from = message.from;
+            packet.len = message.data.len;
+            packets.putOne(io, packet) catch return;
+        } else |err| switch (err) {
+            // An earlier send reached a machine that isn't listening yet
+            // (Windows only), or a packet that's too big to be ours.
+            error.PortUnreachable,
+            error.ConnectionResetByPeer,
+            error.MessageOversize,
+            => {},
+            else => {
+                packets.putOne(io, err) catch {};
+                return;
+            },
+        }
     }
 }
 
@@ -79,14 +82,7 @@ fn PacketSend() void {
 
     //std.debug.print("sending {}\n", .{gametic});
     const bytes = mem.asBytes(&sw)[0..@intCast(d_net.doomcom.datalength)];
-    _ = std.c.sendto(
-        sendsocket,
-        bytes.ptr,
-        bytes.len,
-        0,
-        @ptrCast(&sendaddress[@intCast(d_net.doomcom.remotenode)]),
-        @sizeOf(std.c.sockaddr.in)
-    );
+    socket.send(i_system.io, &sendaddress[@intCast(d_net.doomcom.remotenode)], bytes) catch {};
     // Send errors are ignored, as they were in the original:
     // I_Error("SendPacket error: {s}", .{ strerror(errno) });
 }
@@ -96,41 +92,30 @@ fn PacketSend() void {
 // PacketGet
 //
 fn PacketGet() void {
-    var fromaddress = std.c.sockaddr.in{.port = 0, .addr = 0};
-    var sl: std.c.socklen_t = @sizeOf(std.c.sockaddr.in);
-    var sw: DoomData = undefined;
-
-    const rc = std.c.recvfrom(
-        insocket,
-        &sw,
-        @sizeOf(DoomData),
-        0,
-        @ptrCast(&fromaddress),
-        &sl
-    );
-    if (rc < 0) {
-        const err = std.posix.errno(rc);
-        if (err != .AGAIN) {
-            I_Error("GetPacket: {s}", .{ @tagName(err) });
-        }
-        d_net.doomcom.remotenode = -1;               // no packet
+    var received: [1]net.Socket.ReceiveError!Packet = undefined;
+    // A minimum of 0 means don't wait.
+    const count = packets.getUncancelable(i_system.io, &received, 0) catch 0;
+    if (count == 0) {
+        d_net.doomcom.remotenode = -1; // no packet
         return;
     }
+    const packet = received[0] catch |err| I_Error("GetPacket: {s}", .{ @errorName(err) });
+    const sw = &packet.data;
 
     const S = struct { var first = true; };
     if (S.first) {
         const stdout = i_system.stdout();
         stdout.print("len={}:p=[0x{x} 0x{x}] \n", .{
-            rc,
-            mem.bytesAsValue(c_int, mem.asBytes(&sw)[0..4]).*,
-            mem.bytesAsValue(c_int, mem.asBytes(&sw)[4..8]).*,
+            packet.len,
+            mem.bytesAsValue(c_int, mem.asBytes(sw)[0..4]).*,
+            mem.bytesAsValue(c_int, mem.asBytes(sw)[4..8]).*,
         }) catch unreachable;
         S.first = false;
     }
 
-    // find remote node number
-    for (0..@intCast(d_net.doomcom.numnodes)) |i| {
-        if (fromaddress.addr == sendaddress[i].addr) {
+    // find remote node number (node 0 is this machine and has no address)
+    for (1..@intCast(d_net.doomcom.numnodes)) |i| {
+        if (packet.from.eql(&sendaddress[i])) {
             d_net.doomcom.remotenode = @intCast(i);   // good packet from a game player
             break;
         }
@@ -140,7 +125,11 @@ fn PacketGet() void {
         return;
     }
 
-    d_net.doomcom.datalength = @intCast(rc);
+    if (sw.numtics > d_net.BACKUPTICS) {
+        d_net.doomcom.remotenode = -1; // malformed packet
+        return;
+    }
+    d_net.doomcom.datalength = @intCast(packet.len);
 
     // byte swap
     d_net.netbuffer.checksum = mem.bigToNative(u32, sw.checksum);
@@ -156,13 +145,30 @@ fn PacketGet() void {
     }
 }
 
+/// Takes "host", "host:port", ".1.2.3.4", or ".1.2.3.4:port"
+fn resolveHost(arg: []const u8) !net.IpAddress {
+    const colon = mem.findScalarLast(u8, arg, ':');
+    const host = arg[0 .. colon orelse arg.len];
+    const port = if (colon) |i| try std.fmt.parseInt(u16, arg[i + 1 ..], 10) else DOOMPORT;
+
+    if (mem.startsWith(u8, host, ".")) return .parseIp4(host[1..], port);
+
+    // lookup never blocks on a queue with room for 16 results
+    var buffer: [16]net.HostName.LookupResult = undefined;
+    var results: std.Io.Queue(net.HostName.LookupResult) = .init(&buffer);
+    const name: net.HostName = try .init(host);
+    try name.lookup(i_system.io, &results, .{ .port = port, .family = .ip4 });
+
+    while (results.getOneUncancelable(i_system.io)) |result| switch (result) {
+        .address => |address| return address,
+        .canonical_name => {},
+    } else |_| return error.UnknownHostName;
+}
 
 //
 // I_InitNetwork
 //
 pub fn I_InitNetwork() void {
-    // struct hostent*     hostentry;      // host information entry
-
     d_net.doomcom = std.heap.c_allocator.create(DoomCom) catch unreachable;
     d_net.doomcom.* = std.mem.zeroes(DoomCom);
 
@@ -195,8 +201,6 @@ pub fn I_InitNetwork() void {
         return;
     }
 
-    if (builtin.os.tag == .windows) I_Error("Net games are not supported on Windows yet", .{});
-
     g_game.netgame = true;
 
     // parse player number and host list
@@ -209,32 +213,8 @@ pub fn I_InitNetwork() void {
         if (arg[0] == '-') break;
         const numnodes: usize = @intCast(d_net.doomcom.numnodes);
 
-        sendaddress[numnodes].family = std.c.AF.INET;
-        sendaddress[numnodes].port = mem.nativeToBig(u16, DOOMPORT);
-        if (arg[0] == '.') {
-            const ip = std.Io.net.Ip4Address.parse(arg[1..], 0) catch |err|
-                I_Error("-net: bad address {s}: {s}", .{ arg[1..], @errorName(err) });
-            sendaddress[numnodes].addr = @bitCast(ip.bytes);
-        } else {
-            const hints: std.c.addrinfo = .{
-                .flags = .{},
-                .family = std.c.AF.INET,
-                .socktype = std.c.SOCK.DGRAM,
-                .protocol = 0,
-                .addrlen = 0,
-                .canonname = null,
-                .addr = null,
-                .next = null,
-            };
-            var res: ?*std.c.addrinfo = null;
-            const rc = std.c.getaddrinfo(arg.ptr, null, &hints, &res);
-            if (@backingInt(rc) != 0)
-                I_Error("-net: couldn't find {s}: {s}", .{ arg, std.mem.span(std.c.gai_strerror(rc)) });
-            defer std.c.freeaddrinfo(res.?);
-
-            const sin: *const std.c.sockaddr.in = @ptrCast(@alignCast(res.?.addr.?));
-            sendaddress[numnodes].addr = sin.addr; // what now about taking this as a sockaddr.in?
-        }
+        sendaddress[numnodes] = resolveHost(arg) catch |err|
+            I_Error("-net: couldn't find {s}: {s}", .{ arg, @errorName(err) });
 
         d_net.doomcom.numnodes += 1;
     }
@@ -242,19 +222,18 @@ pub fn I_InitNetwork() void {
     d_net.doomcom.id = d_net.DOOMCOM_ID;
     d_net.doomcom.numplayers = d_net.doomcom.numnodes;
 
-    // build message to receive
-    insocket = UDPsocket();
-    BindToLocalPort(insocket, mem.nativeToBig(u16, DOOMPORT));
-    const flags = std.c.fcntl(insocket, std.c.F.GETFL);
-    _ = std.c.fcntl(insocket, std.c.F.SETFL, flags | @as(c_int, @bitCast(std.c.O{ .NONBLOCK = true })));
+    const io = i_system.io;
+    const listenaddress: net.IpAddress = .{ .ip4 = .unspecified(DOOMPORT) };
+    socket = listenaddress.bind(io, .{ .mode = .dgram, .protocol = .udp }) catch |err|
+        I_Error("can't listen on port {d}: {s}", .{ DOOMPORT, @errorName(err) });
 
-    sendsocket = UDPsocket();
+    // Never awaited: it runs until the process exits.
+    _ = io.concurrent(receivePackets, .{io}) catch |err|
+        I_Error("can't start the network receiver: {s}", .{ @errorName(err) });
 }
 
 
 pub fn I_NetCmd() void {
-    if (builtin.os.tag == .windows) I_Error("Net games are not supported on Windows yet", .{});
-
     if (d_net.doomcom.command == d_net.CMD_SEND) {
         PacketSend();
     } else if (d_net.doomcom.command == d_net.CMD_GET) {
