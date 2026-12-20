@@ -23,6 +23,7 @@ const GlProcs = struct {
     glBindTexture: Proc(c.PFNGLBINDTEXTUREPROC),
     glBindVertexArray: Proc(c.PFNGLBINDVERTEXARRAYPROC),
     glBufferData: Proc(c.PFNGLBUFFERDATAPROC),
+    glClear: Proc(c.PFNGLCLEARPROC),
     glCompileShader: Proc(c.PFNGLCOMPILESHADERPROC),
     glCreateProgram: Proc(c.PFNGLCREATEPROGRAMPROC),
     glCreateShader: Proc(c.PFNGLCREATESHADERPROC),
@@ -47,6 +48,7 @@ const GlProcs = struct {
     glUniformMatrix4fv: Proc(c.PFNGLUNIFORMMATRIX4FVPROC),
     glUseProgram: Proc(c.PFNGLUSEPROGRAMPROC),
     glVertexAttribPointer: Proc(c.PFNGLVERTEXATTRIBPOINTERPROC),
+    glViewport: Proc(c.PFNGLVIEWPORTPROC),
 
     fn load(self: *GlProcs) void {
         inline for (comptime std.meta.fieldNames(GlProcs)) |name| {
@@ -108,6 +110,13 @@ const GLFWCallback = struct {
     pub fn Error(err: c_int, description: [*c]const u8) callconv(.c) void {
         const stderr = i_system.stderr();
         stderr.print("I_GLFWErrorCallback: {} {s}\n", .{err, description}) catch {};
+    }
+
+    pub fn FramebufferSize(_: ?*c.GLFWwindow, width: c_int, height: c_int) callconv(.c) void {
+        // Keep 4:3 and center it. Maximizing on Windows ignores the window's aspect ratio.
+        const w = @min(width, @divTrunc(height * 4, 3));
+        const h = @min(height, @divTrunc(width * 3, 4));
+        gl.glViewport(@divTrunc(width - w, 2), @divTrunc(height - h, 2), w, h);
     }
 
     pub fn Key(window: ?*c.GLFWwindow, glfw_key: c_int, scancode: c_int, action: c_int, mods: c_int) callconv(.c) void {
@@ -186,6 +195,8 @@ pub fn I_InitGraphics() void {
         c.glfwWindowHint(c.GLFW_OPENGL_FORWARD_COMPAT, c.GL_TRUE);
     }
 
+    c.glfwWindowHint(c.GLFW_SCALE_TO_MONITOR, c.GLFW_TRUE);
+
     _ = c.glfwSetErrorCallback(&GLFWCallback.Error);
 
     const window = c.glfwCreateWindow(3 * SCREENWIDTH, 3 * SCREENWIDTH * 3 / 4, "Doom", null, null);
@@ -207,6 +218,8 @@ pub fn I_InitGraphics() void {
     c.glfwMakeContextCurrent(window);
 
     if (builtin.os.tag == .windows) gl_procs.load();
+
+    _ = c.glfwSetFramebufferSizeCallback(window, &GLFWCallback.FramebufferSize);
 
     const platform = switch (c.glfwGetPlatform()) {
         c.GLFW_PLATFORM_WIN32 => "Win32",
@@ -360,6 +373,7 @@ pub fn I_UpdateNoBlit() void {
 // I_FinishUpdate
 //
 pub fn I_FinishUpdate() void {
+    gl.glClear(c.GL_COLOR_BUFFER_BIT);
     gl.glUseProgram(shaderProgram);
 
     gl.glActiveTexture(c.GL_TEXTURE0);
