@@ -546,7 +546,8 @@ fn CheckAbort() void {
 // D_ArbitrateNetStart
 //
 fn D_ArbitrateNetStart() void {
-    var gotinfo: [MAXNETNODES]bool = @splat(false);
+    // Which node each player number came from. 0 (this machine) means not heard from.
+    var playernode: [MAXNETNODES]c_short = @splat(0);
     d_main.autostart = true;
 
     const stdout = i_system.stdout();
@@ -597,26 +598,28 @@ fn D_ArbitrateNetStart() void {
                 HSendPacket(i, NCMD_SETUP);
             }
 
-// #if 1
             i = 10;
             while (i > 0 and HGetPacket()) : (i -= 1) {
                 // Ignore our own copy, which comes back from node 0.
                 if (doomcom.remotenode != 0 and netbuffer.checksum & NCMD_SETUP != 0) {
                     I_Error("Another machine is also player 1. Give each a different -net number.", .{});
                 }
-                if (netbuffer.player & 0x7f < MAXNETNODES) {
-                    gotinfo[netbuffer.player & 0x7f] = true;
+                if (doomcom.remotenode == 0) continue;
+
+                const player = netbuffer.player & 0x7f;
+                if (player == 0 or player >= doomcom.numnodes) {
+                    I_Error("A machine joined as player {}, but this game has players 1 to {}.",
+                        .{ player + 1, doomcom.numnodes });
                 }
+                if (playernode[player] != 0 and playernode[player] != doomcom.remotenode) {
+                    I_Error("Two machines are both player {}. Give each a different -net number.", .{player + 1});
+                }
+                playernode[player] = doomcom.remotenode;
             }
-// #else
-//             while (HGetPacket()) {
-//                 gotinfo[netbuffer.player & 0x7f] = true;
-//             }
-// #endif
 
             i = 1;
             while (i < doomcom.numnodes) : (i += 1) {
-                if (!gotinfo[i]) {
+                if (playernode[i] == 0) {
                     break;
                 }
             }
