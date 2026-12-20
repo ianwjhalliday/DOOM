@@ -61,7 +61,7 @@ that are pertinent to game state. E.g. gamemode and demorecording, etc.
  - [x] Consider fixing sound (use raylib or SDL2 and run in process?)
     - used miniaudio library and hand rolled mixing
  - [x] Consider implementing MUS midi music
- - [ ] Consider making the code work cross platform (or at least MacOS + Windows)
+ - [x] Consider making the code work cross platform (or at least MacOS + Windows)
     - presumably should just work via GLFW, but might be some unix-isms
       since this is the linux port of the game I'm starting with (like ~/.doomrc)
  - [-] Consider joystick/gamepad input for completeness?
@@ -423,96 +423,65 @@ Consider using
 
 ### Local multiplayer testing
 
-[ ] Let several instances on one machine play a net game together, to test
+[x] Let several instances on one machine play a net game together, to test
     netplay and the multiplayer-only drawing (other players' translated
-    sprites) without a second computer
-  - Two things in i_net.zig stop it today:
-    - Every node binds DOOMPORT (or -port) and sends to that same port on
-      each host, so a second local instance fails with
-      `bind: EADDRINUSE`, and -port can't make them differ because it sets
-      both the listen and destination port
-    - PacketGet matches a packet to a node by source IP only
-      (`fromaddress.addr == sendaddress[i].addr`), so every 127.0.0.1
-      instance matches the first node
-    - Packets go out through sendsocket, which is never bound, so their
-      source port is ephemeral. Matching on port needs the source port to
-      be the sender's listen port: send through insocket (a UDP socket
-      can do both) and drop sendsocket
-  - Change: accept `host:port` in the -net host list (plain `host` still
-    means DOOMPORT), use -port only for this instance's listen port, and
-    match nodes on address and port. About 20-30 lines in I_InitNetwork
-    and PacketGet. Then, in two terminals:
-    `doomzig -net 1 .127.0.0.1:5030 -port 5029` and
-    `doomzig -net 2 .127.0.0.1:5029 -port 5030`, with the same -skill,
-    -warp etc.; they meet in D_ArbitrateNetStart
-  - Loopback aliases (`sudo ifconfig lo0 alias 127.0.0.2 up`) don't avoid
-    a code change: BindToLocalPort binds INADDR_ANY, so the ports still
-    collide
+    sprites) without a second computer (f9f563c)
+  - The -net host list accepts `host:port`. A plain `host` means -port's
+    value, or 5029 without it. In two terminals:
+    `doomzig -net 1 .127.0.0.1:5030 -port 5029 -warp 1` and
+    `doomzig -net 2 .127.0.0.1:5029 -port 5030 -warp 1`
+  - The number after -net is that machine's own player number. Player 1
+    sends the others the skill, map and game mode
+  - One socket sends and receives, so a packet's source port is the port
+    its sender listens on, and PacketGet matches nodes on address and port
+  - Player 1 exits with an error if two machines share a player number or
+    one is out of range, instead of hanging (ac2941d, 0a32877), and tells
+    the others to quit too (78bbc14)
+  - The others show a waiting screen until everyone has joined (5e373c2)
+[ ] Test more kinds of net game
   - Tested so far (December 2026): a two-player deathmatch between two
-    laptops. Moving around, collecting items and shooting all work. It first
-    panicked on a resend request, fixed in cbb5012.
-  - Not tested yet: 3-4 players, co-op, -altdeath
+    laptops, which first panicked on a resend request (fixed in cbb5012);
+    two local instances on macOS and on Windows; and a Mac against a
+    Windows PC. Three local instances on Windows start and keep in step,
+    but nobody has played that way
+  - Not tested yet: playing with 3-4 players, a longer co-op game, -altdeath
 
 ### Windows port
 
-Findings from a trial compile for `x86_64-windows-gnu` from the Mac
-(2026-12-19, cbb5012). These are the first errors reported, so more may appear
-once they're fixed.
+[x] Build and run on Windows, with video, input, sound, music and net games.
+    To set up a machine:
+  - Install Zig 0.17.0, to match mise.toml. Nothing else is needed: Zig
+    bundles a C compiler and the MinGW headers, and build.zig fetches GLFW
+  - Copy the WADs and soundfonts over, as they aren't in git. Run from
+    linuxdoom-1.10 so the relative soundfont path resolves
+  - Allow doomzig.exe through the Windows firewall for net games
 
-Suggested order: small fixes, then GLFW and OpenGL with networking stubbed out
-to get single player running, then networking.
+What changed, all on every platform unless it says Windows:
 
-Small fixes:
-
-- [ ] w_wad.zig: `LumpInfo.handle` is a `c_int` with -1 as the sentinel, but
-      Windows file handles are pointers (W_AddFile and the read path both fail
-      to compile)
-  - Storing a `?std.Io.File` per lump grows LumpInfo. A small index into a
-    table of open files avoids that.
-  - Worth doing on the Mac anyway
-- [ ] i_system.zig: I_InstallSigint uses `std.posix.sigaction`, which Windows
-      doesn't have. Skip it there or use `SetConsoleCtrlHandler`.
-- [ ] i_sound_device.c: add `#include <stdint.h>`. miniaudio supports Windows,
-      and tsf.c already compiles.
-- [ ] d_main.zig: IdentifyVersion exits if `HOME` isn't set, which is usual on
-      Windows. Fall back to `USERPROFILE`.
-
-Graphics:
-
-- [ ] build.zig: get a Windows GLFW, either prebuilt or built from source by
-      build.zig. The build currently finds Homebrew's Mac library. Also link
-      opengl32, gdi32, user32 and shell32 as needed.
-- [ ] i_video.zig: load the roughly 30 `gl*` functions with
-      `glfwGetProcAddress` after creating the context. Windows only exports
-      GL 1.1, and glcorearb.h doesn't declare the prototypes by default.
-
-Networking (i_net.zig):
-
-- [ ] Replace the POSIX socket code (`getaddrinfo`, `fcntl`, errno)
-  - Try `std.Io.net` first, for all platforms. 0.17 has UDP `bind`, `send` and
-    `receiveTimeout`. Not yet checked: whether a zero timeout works for Doom's
-    non-blocking polling, and how well it works on Windows.
-  - Otherwise Winsock: `WSAStartup`, `ioctlsocket`, `WSAGetLastError`
-  - If sendsocket is dropped for insocket (see Local multiplayer testing),
-    Windows can fail a receive with WSAECONNRESET when an earlier send reached
-    a machine that wasn't listening yet. Treat that as "no packet".
-- [ ] Test a net game between Windows and the Mac. It should work: the packet
-      structs have fixed layouts and multi-byte fields are byte-swapped.
-
-Windows dev environment (expected steps, not tried yet):
-
-- [ ] Install Zig 0.17.0, to match mise.toml: either mise or the zip from
-      ziglang.org, unpacked and added to PATH
-  - Visual Studio shouldn't be needed: Zig bundles its own C compiler and the
-    MinGW headers and libraries for the `windows-gnu` target
-- [ ] Get GLFW (see Graphics). If build.zig builds it from source, there's
-      nothing to install.
-- [ ] Copy the WADs and soundfonts over, as they aren't in git. Run from
-      linuxdoom-1.10 so the relative soundfont path resolves.
-- Alternative: cross-compile on the Mac with
-  `zig build -Dtarget=x86_64-windows-gnu` and copy over the exe, WADs and
-  soundfont. Windows then needs no tools until something has to be debugged
-  there.
+- [x] build.zig: on Windows, fetch GLFW's prebuilt 3.5.1 package as a lazy
+      dependency (24a0568)
+- [x] Small fixes (6234320): LumpInfo.handle indexes a table of open files,
+      as Windows file handles don't fit a c_int; IdentifyVersion falls back
+      to `USERPROFILE`; i_sound_device.c includes stdint.h; I_InstallSigint
+      skips sigaction on Windows
+- [x] i_video.zig: on Windows, load the OpenGL functions with
+      `glfwGetProcAddress` (1b65ccc)
+- [x] i_video.zig: upload the screen texture as GL_R8UI to match its
+      usampler2D. The mismatch drew a black screen with an NVIDIA card
+      (dc9202b)
+- [x] i_video.zig: keep a centered 4:3 image when the window is resized, and
+      scale the initial window for high-DPI displays (759b6f9)
+- [x] i_net.zig: std.Io.net in place of the POSIX socket calls (f9f563c)
+  - `receiveTimeout` always fails on Windows in 0.17 with
+    `error.ConcurrencyUnavailable`, so a concurrent task does blocking
+    receives into a queue, and PacketGet polls that. If a later Zig
+    implements it, a zero timeout could replace the task and the queue
+  - Windows fails a receive with `error.PortUnreachable` when an earlier
+    send reached a machine that wasn't listening yet. The task skips those
+- [x] i_system.zig: Ctrl+C and closing the terminal quit cleanly on Windows,
+      through `SetConsoleCtrlHandler` (6525404)
+  - With `zig build run`, the last line prints after the shell prompt: zig
+    gets the Ctrl+C too and exits before the game does
 
 ### Mute sound when the window isn't focused
 
@@ -735,8 +704,8 @@ Windows dev environment (expected steps, not tried yet):
     .awake clock (and d_main's "tics is negative" print is gone);
     I_WaitVBL uses io.sleep; SIGINT via std.posix.sigaction in
     I_InstallSigint; -net uses Ip4Address.parse and getaddrinfo.
-    cimport/doom.h and the "c" module are deleted. Not planned yet:
-    std.Io.net in place of the std.c socket calls
+    cimport/doom.h and the "c" module are deleted. i_net moved on to
+    std.Io.net later (f9f563c)
 [x] Type v_video.screens as five static [SCREENHEIGHT][SCREENWIDTH]
     arrays (8f3e2a3). Screen 4 (status bar background) is full size now.
     V_CopyScreen, V_TileFlat and V_DrawPatchCol were added; I_ReadScreen,
