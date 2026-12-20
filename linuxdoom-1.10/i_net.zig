@@ -1,6 +1,7 @@
 // NOTE: This file hasn't been tested. The original code hadn't been tested either.
 // It has only been translated more or less 1:1 and made to compile.
 
+const builtin = @import("builtin");
 const std = @import("std");
 const mem = std.mem;
 
@@ -194,6 +195,8 @@ pub fn I_InitNetwork() void {
         return;
     }
 
+    if (builtin.os.tag == .windows) I_Error("Net games are not supported on Windows yet", .{});
+
     g_game.netgame = true;
 
     // parse player number and host list
@@ -250,6 +253,8 @@ pub fn I_InitNetwork() void {
 
 
 pub fn I_NetCmd() void {
+    if (builtin.os.tag == .windows) I_Error("Net games are not supported on Windows yet", .{});
+
     if (d_net.doomcom.command == d_net.CMD_SEND) {
         PacketSend();
     } else if (d_net.doomcom.command == d_net.CMD_GET) {
