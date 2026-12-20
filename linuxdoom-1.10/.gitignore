@@ -3,4 +3,5 @@ linux/
 doomsav*.dsg
 .zig-cache/
 zig-out/
+zig-pkg/
 *.[sS][fF]2

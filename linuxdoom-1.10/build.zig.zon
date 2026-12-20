@@ -3,7 +3,13 @@
     .version = "0.0.0",
     .fingerprint = 0xf7960cd6662bb04f, // Changing this has security and trust implications.
     .minimum_zig_version = "0.17.0",
-    .dependencies = .{},
+    .dependencies = .{
+        .glfw_win64 = .{
+            .url = "https://github.com/glfw/glfw/releases/download/3.5.1/glfw-3.5.1.bin.WIN64.zip",
+            .hash = "N-V-__8AAJDWrACYP76jzRI-vwaHMiKv3KZyT49nVm2aNhSF",
+            .lazy = true,
+        },
+    },
     .paths = .{
         "build.zig",
         "build.zig.zon",

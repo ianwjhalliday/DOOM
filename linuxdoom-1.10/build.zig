@@ -20,7 +20,6 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
-    c_glfw.linkSystemLibrary("glfw3", .{});
 
     // One module holds both the Zig code (rooted at i_main.zig, which reaches
     // the rest through @import) and the C files that haven't been converted yet.
@@ -37,7 +36,21 @@ pub fn build(b: *std.Build) void {
     mod.addCMacro("LINUX", "");
     mod.addCSourceFiles(.{ .files = &c_files, .flags = &cflags });
     mod.addIncludePath(b.path("."));
-    mod.linkSystemLibrary("glfw3", .{});
+
+    if (target.result.os.tag == .windows) {
+        if (b.lazyDependency("glfw_win64", .{})) |glfw| {
+            c_glfw.addIncludePath(glfw.path("include"));
+            mod.addObjectFile(glfw.path("lib-mingw-w64/libglfw3.a"));
+        }
+        mod.linkSystemLibrary("opengl32", .{});
+        mod.linkSystemLibrary("gdi32", .{});
+        mod.linkSystemLibrary("user32", .{});
+        mod.linkSystemLibrary("shell32", .{});
+    } else {
+        c_glfw.linkSystemLibrary("glfw3", .{});
+        mod.linkSystemLibrary("glfw3", .{});
+    }
+
     if (target.result.os.tag == .macos) {
         mod.linkFramework("Cocoa", .{});
         mod.linkFramework("IOKit", .{});
