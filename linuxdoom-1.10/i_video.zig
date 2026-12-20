@@ -11,6 +11,54 @@ const v_video = @import("v_video.zig");
 const SCREENWIDTH = doomdef.SCREENWIDTH;
 const SCREENHEIGHT = doomdef.SCREENHEIGHT;
 
+// c.PFNGL...PROC are optional function pointers. This strips the optional.
+fn Proc(comptime T: type) type {
+    return @typeInfo(T).optional.child;
+}
+
+const GlProcs = struct {
+    glActiveTexture: Proc(c.PFNGLACTIVETEXTUREPROC),
+    glAttachShader: Proc(c.PFNGLATTACHSHADERPROC),
+    glBindBuffer: Proc(c.PFNGLBINDBUFFERPROC),
+    glBindTexture: Proc(c.PFNGLBINDTEXTUREPROC),
+    glBindVertexArray: Proc(c.PFNGLBINDVERTEXARRAYPROC),
+    glBufferData: Proc(c.PFNGLBUFFERDATAPROC),
+    glCompileShader: Proc(c.PFNGLCOMPILESHADERPROC),
+    glCreateProgram: Proc(c.PFNGLCREATEPROGRAMPROC),
+    glCreateShader: Proc(c.PFNGLCREATESHADERPROC),
+    glDeleteShader: Proc(c.PFNGLDELETESHADERPROC),
+    glDrawArrays: Proc(c.PFNGLDRAWARRAYSPROC),
+    glEnableVertexAttribArray: Proc(c.PFNGLENABLEVERTEXATTRIBARRAYPROC),
+    glGenBuffers: Proc(c.PFNGLGENBUFFERSPROC),
+    glGenTextures: Proc(c.PFNGLGENTEXTURESPROC),
+    glGenVertexArrays: Proc(c.PFNGLGENVERTEXARRAYSPROC),
+    glGetProgramInfoLog: Proc(c.PFNGLGETPROGRAMINFOLOGPROC),
+    glGetProgramiv: Proc(c.PFNGLGETPROGRAMIVPROC),
+    glGetShaderInfoLog: Proc(c.PFNGLGETSHADERINFOLOGPROC),
+    glGetShaderiv: Proc(c.PFNGLGETSHADERIVPROC),
+    glGetString: Proc(c.PFNGLGETSTRINGPROC),
+    glGetUniformLocation: Proc(c.PFNGLGETUNIFORMLOCATIONPROC),
+    glLinkProgram: Proc(c.PFNGLLINKPROGRAMPROC),
+    glShaderSource: Proc(c.PFNGLSHADERSOURCEPROC),
+    glTexImage1D: Proc(c.PFNGLTEXIMAGE1DPROC),
+    glTexImage2D: Proc(c.PFNGLTEXIMAGE2DPROC),
+    glTexParameteri: Proc(c.PFNGLTEXPARAMETERIPROC),
+    glUniform1i: Proc(c.PFNGLUNIFORM1IPROC),
+    glUniformMatrix4fv: Proc(c.PFNGLUNIFORMMATRIX4FVPROC),
+    glUseProgram: Proc(c.PFNGLUSEPROGRAMPROC),
+    glVertexAttribPointer: Proc(c.PFNGLVERTEXATTRIBPOINTERPROC),
+
+    fn load(self: *GlProcs) void {
+        inline for (comptime std.meta.fieldNames(GlProcs)) |name| {
+            @field(self, name) = @ptrCast(c.glfwGetProcAddress(name) orelse
+                i_system.I_Error("I_InitGraphics: OpenGL function {s} not found", .{name}));
+        }
+    }
+};
+
+var gl_procs: GlProcs = undefined;
+const gl = if (builtin.os.tag == .windows) &gl_procs else c;
+
 const screenVertexShaderSource = [1][*]const u8{
     \\#version 330 core
     \\layout (location = 0) in vec4 vertex;
@@ -158,6 +206,8 @@ pub fn I_InitGraphics() void {
 
     c.glfwMakeContextCurrent(window);
 
+    if (builtin.os.tag == .windows) gl_procs.load();
+
     const platform = switch (c.glfwGetPlatform()) {
         c.GLFW_PLATFORM_WIN32 => "Win32",
         c.GLFW_PLATFORM_COCOA => "Cocoa",
@@ -169,52 +219,52 @@ pub fn I_InitGraphics() void {
     stderr.print("I_InitGraphics: GLFW {s}\n", .{c.glfwGetVersionString()}) catch {};
     stderr.print("I_InitGraphics: GLFW platform {s}\n", .{platform}) catch {};
     stderr.print("I_InitGraphics: OpenGL {s}, renderer '{s}'\n", .{
-        c.glGetString(c.GL_VERSION),
-        c.glGetString(c.GL_RENDERER),
+        gl.glGetString(c.GL_VERSION),
+        gl.glGetString(c.GL_RENDERER),
     }) catch {};
 
     // Load and compile shaders
-    const vertexShader = c.glCreateShader(c.GL_VERTEX_SHADER);
-    c.glShaderSource(vertexShader, 1, &screenVertexShaderSource, null);
-    c.glCompileShader(vertexShader);
+    const vertexShader = gl.glCreateShader(c.GL_VERTEX_SHADER);
+    gl.glShaderSource(vertexShader, 1, &screenVertexShaderSource, null);
+    gl.glCompileShader(vertexShader);
 
     var success: c.GLint = undefined;
     var infoLog: [511:0]u8 = undefined;
-    c.glGetShaderiv(vertexShader, c.GL_COMPILE_STATUS, &success);
+    gl.glGetShaderiv(vertexShader, c.GL_COMPILE_STATUS, &success);
     if (success == c.GL_FALSE) {
-        c.glGetShaderInfoLog(vertexShader, 512, null, &infoLog);
+        gl.glGetShaderInfoLog(vertexShader, 512, null, &infoLog);
         stderr.print("I_InitGraphics: Failed to compile vertex shader\n\t{s}\n", .{infoLog}) catch {};
         c.glfwTerminate();
         I_Quit();
     }
 
-    const fragmentShader = c.glCreateShader(c.GL_FRAGMENT_SHADER);
-    c.glShaderSource(fragmentShader, 1, &screenFragmentShaderSource, null);
-    c.glCompileShader(fragmentShader);
+    const fragmentShader = gl.glCreateShader(c.GL_FRAGMENT_SHADER);
+    gl.glShaderSource(fragmentShader, 1, &screenFragmentShaderSource, null);
+    gl.glCompileShader(fragmentShader);
 
-    c.glGetShaderiv(fragmentShader, c.GL_COMPILE_STATUS, &success);
+    gl.glGetShaderiv(fragmentShader, c.GL_COMPILE_STATUS, &success);
     if (success == c.GL_FALSE) {
-        c.glGetShaderInfoLog(fragmentShader, 512, null, &infoLog);
+        gl.glGetShaderInfoLog(fragmentShader, 512, null, &infoLog);
         stderr.print("I_InitGraphics: Failed to compile fragment shader\n\t{s}\n", .{infoLog}) catch {};
         c.glfwTerminate();
         I_Quit();
     }
 
-    shaderProgram = c.glCreateProgram();
-    c.glAttachShader(shaderProgram, vertexShader);
-    c.glAttachShader(shaderProgram, fragmentShader);
-    c.glLinkProgram(shaderProgram);
+    shaderProgram = gl.glCreateProgram();
+    gl.glAttachShader(shaderProgram, vertexShader);
+    gl.glAttachShader(shaderProgram, fragmentShader);
+    gl.glLinkProgram(shaderProgram);
 
-    c.glGetProgramiv(shaderProgram, c.GL_LINK_STATUS, &success);
+    gl.glGetProgramiv(shaderProgram, c.GL_LINK_STATUS, &success);
     if (success == c.GL_FALSE) {
-        c.glGetProgramInfoLog(shaderProgram, 512, null, &infoLog);
+        gl.glGetProgramInfoLog(shaderProgram, 512, null, &infoLog);
         stderr.print("I_InitGraphics: Failed to link shader program\n\t{s}\n", .{infoLog}) catch {};
         c.glfwTerminate();
         I_Quit();
     }
 
-    c.glDeleteShader(vertexShader);
-    c.glDeleteShader(fragmentShader);
+    gl.glDeleteShader(vertexShader);
+    gl.glDeleteShader(fragmentShader);
 
     // Set up screen quad for rendering screen texture to ortho projected quad
     var VBO: c.GLuint = undefined;
@@ -229,34 +279,34 @@ pub fn I_InitGraphics() void {
         1.0, 0.0, 1.0, 0.0,
     };
 
-    c.glGenVertexArrays(1, &screenQuadVAO);
-    c.glGenBuffers(1, &VBO);
+    gl.glGenVertexArrays(1, &screenQuadVAO);
+    gl.glGenBuffers(1, &VBO);
 
-    c.glBindBuffer(c.GL_ARRAY_BUFFER, VBO);
-    c.glBufferData(c.GL_ARRAY_BUFFER, @sizeOf(@TypeOf(vertices)), &vertices, c.GL_STATIC_DRAW);
+    gl.glBindBuffer(c.GL_ARRAY_BUFFER, VBO);
+    gl.glBufferData(c.GL_ARRAY_BUFFER, @sizeOf(@TypeOf(vertices)), &vertices, c.GL_STATIC_DRAW);
 
-    c.glBindVertexArray(screenQuadVAO);
-    c.glEnableVertexAttribArray(0);
-    c.glVertexAttribPointer(0, 4, c.GL_FLOAT, c.GL_FALSE, 4 * @sizeOf(f32), null);
-    c.glBindBuffer(c.GL_ARRAY_BUFFER, 0);
-    c.glBindVertexArray(0);
+    gl.glBindVertexArray(screenQuadVAO);
+    gl.glEnableVertexAttribArray(0);
+    gl.glVertexAttribPointer(0, 4, c.GL_FLOAT, c.GL_FALSE, 4 * @sizeOf(f32), null);
+    gl.glBindBuffer(c.GL_ARRAY_BUFFER, 0);
+    gl.glBindVertexArray(0);
 
     // Set up screen and palette textures
-    c.glGenTextures(1, &screenTexture);
-    c.glBindTexture(c.GL_TEXTURE_2D, screenTexture);
-    c.glTexParameteri(c.GL_TEXTURE_2D, c.GL_TEXTURE_MIN_FILTER, c.GL_NEAREST);
-    c.glTexParameteri(c.GL_TEXTURE_2D, c.GL_TEXTURE_MAG_FILTER, c.GL_NEAREST);
+    gl.glGenTextures(1, &screenTexture);
+    gl.glBindTexture(c.GL_TEXTURE_2D, screenTexture);
+    gl.glTexParameteri(c.GL_TEXTURE_2D, c.GL_TEXTURE_MIN_FILTER, c.GL_NEAREST);
+    gl.glTexParameteri(c.GL_TEXTURE_2D, c.GL_TEXTURE_MAG_FILTER, c.GL_NEAREST);
 
-    c.glGenTextures(1, &paletteTexture);
-    c.glBindTexture(c.GL_TEXTURE_1D, paletteTexture);
-    c.glTexParameteri(c.GL_TEXTURE_1D, c.GL_TEXTURE_MIN_FILTER, c.GL_NEAREST);
-    c.glTexParameteri(c.GL_TEXTURE_1D, c.GL_TEXTURE_MAG_FILTER, c.GL_NEAREST);
+    gl.glGenTextures(1, &paletteTexture);
+    gl.glBindTexture(c.GL_TEXTURE_1D, paletteTexture);
+    gl.glTexParameteri(c.GL_TEXTURE_1D, c.GL_TEXTURE_MIN_FILTER, c.GL_NEAREST);
+    gl.glTexParameteri(c.GL_TEXTURE_1D, c.GL_TEXTURE_MAG_FILTER, c.GL_NEAREST);
 
     // Shader uses screen as texture 0 and palette as texture 1
-    c.glUseProgram(shaderProgram);
-    c.glUniform1i(c.glGetUniformLocation(shaderProgram, "screen"), 0);
-    c.glUniform1i(c.glGetUniformLocation(shaderProgram, "palette"), 1);
-    c.glUniformMatrix4fv(c.glGetUniformLocation(shaderProgram, "projection"), 1, c.GL_TRUE, &projectionMatrix);
+    gl.glUseProgram(shaderProgram);
+    gl.glUniform1i(gl.glGetUniformLocation(shaderProgram, "screen"), 0);
+    gl.glUniform1i(gl.glGetUniformLocation(shaderProgram, "palette"), 1);
+    gl.glUniformMatrix4fv(gl.glGetUniformLocation(shaderProgram, "projection"), 1, c.GL_TRUE, &projectionMatrix);
 }
 
 pub fn I_ShutdownGraphics() void {
@@ -310,17 +360,17 @@ pub fn I_UpdateNoBlit() void {
 // I_FinishUpdate
 //
 pub fn I_FinishUpdate() void {
-    c.glUseProgram(shaderProgram);
+    gl.glUseProgram(shaderProgram);
 
-    c.glActiveTexture(c.GL_TEXTURE0);
-    c.glBindTexture(c.GL_TEXTURE_2D, screenTexture);
-    c.glTexImage2D(c.GL_TEXTURE_2D, 0, c.GL_RED, SCREENWIDTH, SCREENHEIGHT, 0, c.GL_RED, c.GL_UNSIGNED_BYTE, &v_video.screens[0]);
-    c.glActiveTexture(c.GL_TEXTURE1);
-    c.glBindTexture(c.GL_TEXTURE_1D, paletteTexture);
+    gl.glActiveTexture(c.GL_TEXTURE0);
+    gl.glBindTexture(c.GL_TEXTURE_2D, screenTexture);
+    gl.glTexImage2D(c.GL_TEXTURE_2D, 0, c.GL_RED, SCREENWIDTH, SCREENHEIGHT, 0, c.GL_RED, c.GL_UNSIGNED_BYTE, &v_video.screens[0]);
+    gl.glActiveTexture(c.GL_TEXTURE1);
+    gl.glBindTexture(c.GL_TEXTURE_1D, paletteTexture);
 
-    c.glBindVertexArray(screenQuadVAO);
-    c.glDrawArrays(c.GL_TRIANGLES, 0, 6);
-    c.glBindVertexArray(0);
+    gl.glBindVertexArray(screenQuadVAO);
+    gl.glDrawArrays(c.GL_TRIANGLES, 0, 6);
+    gl.glBindVertexArray(0);
 
     c.glfwSwapBuffers(mainWindow);
 }
@@ -337,10 +387,10 @@ pub fn I_SetPalette(pal: [*]u8) void {
         palette[i+2] = v_video.gammatable[@intCast(v_video.usegamma)][pal[i+2]];
     }
 
-    c.glBindTexture(c.GL_TEXTURE_1D, paletteTexture);
-    c.glTexImage1D(c.GL_TEXTURE_1D, 0, c.GL_RGBA, 256, 0, c.GL_RGB, c.GL_UNSIGNED_BYTE, &palette);
-    c.glTexParameteri(c.GL_TEXTURE_1D, c.GL_TEXTURE_MIN_FILTER, c.GL_NEAREST);
-    c.glTexParameteri(c.GL_TEXTURE_1D, c.GL_TEXTURE_MAG_FILTER, c.GL_NEAREST);
+    gl.glBindTexture(c.GL_TEXTURE_1D, paletteTexture);
+    gl.glTexImage1D(c.GL_TEXTURE_1D, 0, c.GL_RGBA, 256, 0, c.GL_RGB, c.GL_UNSIGNED_BYTE, &palette);
+    gl.glTexParameteri(c.GL_TEXTURE_1D, c.GL_TEXTURE_MIN_FILTER, c.GL_NEAREST);
+    gl.glTexParameteri(c.GL_TEXTURE_1D, c.GL_TEXTURE_MAG_FILTER, c.GL_NEAREST);
 }
 
 fn translateKey(glfw_key: c_int) c_int {
