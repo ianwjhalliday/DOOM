@@ -84,17 +84,46 @@ pub fn I_GetTime() c_int {
     return @intCast(@divTrunc(ns * TICRATE, std.time.ns_per_s));
 }
 
+// These handlers ask the main thread to quit, as they interrupt it or run on
+// another thread. A second Ctrl+C ends the process, in case the main thread
+// is stuck.
 fn sigint_handler(_: std.posix.SIG) callconv(.c) void {
-    I_Quit();
+    i_video.I_RequestQuit();
+}
+
+extern "kernel32" fn SetConsoleCtrlHandler(
+    handler: ?*const fn (event: u32) callconv(.winapi) c_int,
+    add: c_int,
+) callconv(.winapi) c_int;
+
+fn consoleCtrlHandler(event: u32) callconv(.winapi) c_int {
+    const CTRL_C_EVENT = 0;
+    const CTRL_BREAK_EVENT = 1;
+
+    const S = struct { var asked = false; };
+    if (S.asked) return 0;
+    S.asked = true;
+
+    i_video.I_RequestQuit();
+
+    // When the terminal is closed, Windows ends the process as soon as this
+    // function returns, so wait for the main thread to exit first.
+    if (event != CTRL_C_EVENT and event != CTRL_BREAK_EVENT) {
+        io.sleep(.fromSeconds(5), .awake) catch {};
+    }
+    return 1;
 }
 
 pub fn I_InstallSigint() void {
-    if (@import("builtin").os.tag == .windows) return;
+    if (@import("builtin").os.tag == .windows) {
+        _ = SetConsoleCtrlHandler(consoleCtrlHandler, 1);
+        return;
+    }
 
     std.posix.sigaction(.INT, &.{
         .handler = .{ .handler = sigint_handler },
         .mask = std.posix.sigemptyset(),
-        .flags = 0,
+        .flags = std.posix.SA.RESETHAND,
     }, null);
 }
 

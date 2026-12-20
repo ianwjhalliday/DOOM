@@ -104,7 +104,7 @@ var screenTexture: c.GLuint = undefined;
 var paletteTexture: c.GLuint = undefined;
 var screenQuadVAO: c.GLuint = undefined;
 
-var mainWindow: ?*c.GLFWwindow = undefined;
+var mainWindow: ?*c.GLFWwindow = null;
 
 const GLFWCallback = struct {
     pub fn Error(err: c_int, description: [*c]const u8) callconv(.c) void {
@@ -345,6 +345,15 @@ pub fn I_ResumeMouseCapture() void {
 //
 pub fn I_StartFrame() void {
     // er?
+}
+
+//
+// I_RequestQuit
+// Like clicking the window's close button: the next I_StartTic quits.
+// Safe to call from any thread or a signal handler.
+//
+pub fn I_RequestQuit() void {
+    c.glfwSetWindowShouldClose(mainWindow, c.GLFW_TRUE);
 }
 
 //
