@@ -364,7 +364,7 @@ pub fn I_FinishUpdate() void {
 
     gl.glActiveTexture(c.GL_TEXTURE0);
     gl.glBindTexture(c.GL_TEXTURE_2D, screenTexture);
-    gl.glTexImage2D(c.GL_TEXTURE_2D, 0, c.GL_RED, SCREENWIDTH, SCREENHEIGHT, 0, c.GL_RED, c.GL_UNSIGNED_BYTE, &v_video.screens[0]);
+    gl.glTexImage2D(c.GL_TEXTURE_2D, 0, c.GL_R8UI, SCREENWIDTH, SCREENHEIGHT, 0, c.GL_RED_INTEGER, c.GL_UNSIGNED_BYTE, &v_video.screens[0]);
     gl.glActiveTexture(c.GL_TEXTURE1);
     gl.glBindTexture(c.GL_TEXTURE_1D, paletteTexture);
 
