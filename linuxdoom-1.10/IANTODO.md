@@ -507,7 +507,7 @@ Windows dev environment (expected steps, not tried yet):
     MinGW headers and libraries for the `windows-gnu` target
 - [ ] Get GLFW (see Graphics). If build.zig builds it from source, there's
       nothing to install.
-- [ ] Copy the WADs over, as they aren't in git. The soundfonts are. Run from
+- [ ] Copy the WADs and soundfonts over, as they aren't in git. Run from
       linuxdoom-1.10 so the relative soundfont path resolves.
 - Alternative: cross-compile on the Mac with
   `zig build -Dtarget=x86_64-windows-gnu` and copy over the exe, WADs and
