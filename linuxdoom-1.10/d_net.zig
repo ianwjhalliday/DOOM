@@ -377,7 +377,7 @@ fn GetPackets() void {
 
         // check for a remote game kill
         if (netbuffer.checksum & NCMD_KILL != 0) {
-            I_Error("Killed by network driver", .{});
+            I_Error("Player 1 stopped the game. Check the -net numbers.", .{});
         }
 
         nodeforplayer[netconsole] = netnode;
@@ -543,6 +543,24 @@ fn CheckAbort() void {
 
 
 //
+// AbortNetStart
+// Player 1 can't start the game, so tell the others to give up too.
+//
+fn AbortNetStart(comptime format: []const u8, args: anytype) noreturn {
+    netbuffer.player = 0;
+    netbuffer.numtics = 0;
+    // send a few in case some get lost
+    for (0..4) |_| {
+        for (1..@intCast(doomcom.numnodes)) |node| {
+            HSendPacket(node, NCMD_KILL);
+        }
+        I_WaitVBL(1);
+    }
+    I_Error(format, args);
+}
+
+
+//
 // D_ArbitrateNetStart
 //
 fn D_ArbitrateNetStart() void {
@@ -602,17 +620,17 @@ fn D_ArbitrateNetStart() void {
             while (i > 0 and HGetPacket()) : (i -= 1) {
                 // Ignore our own copy, which comes back from node 0.
                 if (doomcom.remotenode != 0 and netbuffer.checksum & NCMD_SETUP != 0) {
-                    I_Error("Another machine is also player 1. Give each a different -net number.", .{});
+                    AbortNetStart("Another machine is also player 1. Give each a different -net number.", .{});
                 }
                 if (doomcom.remotenode == 0) continue;
 
                 const player = netbuffer.player & 0x7f;
                 if (player == 0 or player >= doomcom.numnodes) {
-                    I_Error("A machine joined as player {}, but this game has players 1 to {}.",
+                    AbortNetStart("A machine joined as player {}, but this game has players 1 to {}.",
                         .{ player + 1, doomcom.numnodes });
                 }
                 if (playernode[player] != 0 and playernode[player] != doomcom.remotenode) {
-                    I_Error("Two machines are both player {}. Give each a different -net number.", .{player + 1});
+                    AbortNetStart("Two machines are both player {}. Give each a different -net number.", .{player + 1});
                 }
                 playernode[player] = doomcom.remotenode;
             }
