@@ -600,6 +600,10 @@ fn D_ArbitrateNetStart() void {
 // #if 1
             i = 10;
             while (i > 0 and HGetPacket()) : (i -= 1) {
+                // Ignore our own copy, which comes back from node 0.
+                if (doomcom.remotenode != 0 and netbuffer.checksum & NCMD_SETUP != 0) {
+                    I_Error("Another machine is also player 1. Give each a different -net number.", .{});
+                }
                 if (netbuffer.player & 0x7f < MAXNETNODES) {
                     gotinfo[netbuffer.player & 0x7f] = true;
                 }
