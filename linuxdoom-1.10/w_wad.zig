@@ -30,6 +30,7 @@ const LumpInfo = extern struct {
 // Location of each lump on disk.
 pub var lumpinfo: []LumpInfo = undefined;
 var lumpcache: []?*anyopaque = undefined;
+var openfiles: std.ArrayList(std.Io.File) = .empty;
 
 var reloadlump: usize = 0;
 var reloadname: ?[]const u8 = null;
@@ -148,7 +149,10 @@ pub fn W_AddFile(_filename: []const u8) void {
         I_Error("Couldn't realloc lumpinfo", .{});
     };
 
-    const storehandle = if (reloadname != null) -1 else file.handle;
+    const storehandle: c_int = if (reloadname != null) -1 else blk: {
+        openfiles.append(std.heap.c_allocator, file) catch I_Error("Couldn't grow openfiles", .{});
+        break :blk @intCast(openfiles.items.len - 1);
+    };
 
     for (startlump..lumpinfo.len) |i| {
         lumpinfo[i].handle = storehandle;
@@ -323,7 +327,7 @@ pub fn W_ReadLump(lump: c_int, dest: *anyopaque) void {
             const reloadnameZ = std.heap.c_allocator.dupeSentinel(u8, reloadname.?, 0) catch unreachable;
             I_Error("W_ReadLump: couldn't open {s}", .{ reloadnameZ });
         };
-    } else .{ .handle = l.handle, .flags = .{ .nonblocking = false } };
+    } else openfiles.items[@intCast(l.handle)];
     defer if (l.handle == -1) file.close(i_system.io);
 
     // TODO: Change `dest` to a slice and fix callers to W_ReadLump to pass length of buffer (as slice)

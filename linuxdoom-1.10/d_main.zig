@@ -511,9 +511,11 @@ fn IdentifyVersion() void {
     // French stuff.
     const doom2fwad = fmt.allocPrint(allocator, "{s}/doom2f.wad", .{doomwaddir}) catch unreachable;
 
-    const home = i_system.environ_map.get("HOME") orelse {
-        I_Error("Please set $HOME to your home directory", .{});
-    };
+    const home =
+        i_system.environ_map.get("HOME") orelse
+        i_system.environ_map.get("USERPROFILE") orelse {
+            I_Error("Please set $HOME to your home directory", .{});
+        };
     basedefault = fmt.bufPrint(&basedefault_buf, "{s}/.doomrc", .{home}) catch unreachable;
 
     if (m_argv.M_CheckParm("-shdev") != 0) {

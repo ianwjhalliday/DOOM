@@ -89,6 +89,8 @@ fn sigint_handler(_: std.posix.SIG) callconv(.c) void {
 }
 
 pub fn I_InstallSigint() void {
+    if (@import("builtin").os.tag == .windows) return;
+
     std.posix.sigaction(.INT, &.{
         .handler = .{ .handler = sigint_handler },
         .mask = std.posix.sigemptyset(),
