@@ -1087,7 +1087,7 @@ fn M_StopMessage() void {
 //
 // Find string width from hu_font chars
 //
-fn M_StringWidth(string: [*:0]const u8) u16 {
+pub fn M_StringWidth(string: [*:0]const u8) u16 {
     var w: u16 = 0;
 
     for (mem.span(string)) |ch| {
@@ -1124,7 +1124,7 @@ fn M_StringHeight(string: [*:0]const u8) c_int {
 //
 //      Write a string using the hu_font
 //
-fn M_WriteText(x: u16, y: u16, string: [*:0]const u8) void {
+pub fn M_WriteText(x: u16, y: u16, string: [*:0]const u8) void {
     var cx = x;
     var cy = y;
 

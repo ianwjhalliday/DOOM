@@ -171,6 +171,19 @@ pub fn D_ProcessEvents() void {
     }
 }
 
+fn D_DrawWaiting() void {
+    // The status bar normally sets the palette, but it hasn't been drawn yet.
+    I_SetPalette(W_CacheLumpName([*]u8, "PLAYPAL", .Cache));
+    @memset(std.mem.asBytes(&v_video.screens[0]), 0);
+
+    if (!m_menu.menuactive) {
+        const text = "Waiting for the other players";
+        m_menu.M_WriteText(160 - m_menu.M_StringWidth(text) / 2, 96, text);
+    }
+    M_Drawer();
+    I_FinishUpdate();
+}
+
 //
 // D_Display
 //  draw current display, possibly wiping it from the previous
@@ -191,6 +204,12 @@ fn D_Display() void {
 
     if (g_game.nodrawers) {
         return; // for comparative timing / profiling
+    }
+
+    // A net game can't run its first tic until every player has joined.
+    if (g_game.gamestate == .Level and g_game.gametic == 0) {
+        D_DrawWaiting();
+        return;
     }
 
     // change the view size if needed
