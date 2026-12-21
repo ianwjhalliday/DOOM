@@ -909,6 +909,8 @@ pub fn D_DoomMain() noreturn {
 
     p = m_argv.M_CheckParm("-loadgame");
     if (p != 0 and p < m_argv.myargs.len - 1) {
+        if (m_argv.M_CheckParm("-record") != 0)
+            I_Error("Can't record a demo from a saved game.", .{});
         const dir = if (m_argv.M_CheckParm("-cdrom") != 0) "c:\\doomdata\\" else "";
         const file = fmt.bufPrintSentinel(&filebuf, "{s}{s}{c}.dsg", .{ dir, d_strings.SAVEGAMENAME, m_argv.myargs[p + 1][0] }, 0) catch unreachable;
         G_LoadGame(file);

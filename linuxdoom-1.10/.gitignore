@@ -5,3 +5,4 @@ doomsav*.dsg
 zig-out/
 zig-pkg/
 *.[sS][fF]2
+*.[lL][mM][pP]
