@@ -212,14 +212,16 @@ pub fn M_LoadDefaults() void {
 
         while (true) {
             // Grab a line at at time and split it into the name and the value
-            const line = st.takeDelimiter('\n') catch {
+            const raw = st.takeDelimiter('\n') catch {
                 stderr.print("M_LoadDefaults: error reading file: {s}\n", .{defaultfile}) catch {};
                 break;
             } orelse break;
+            const line = mem.trimEnd(u8, raw, "\r"); // eliminate \r on windows edited doomrc
             var it = mem.tokenizeAny(u8, line, " \t");
 
-            const name = it.next() orelse { break; };
+            const name = it.next() orelse continue;
             const value = it.rest();
+            if (value.len == 0) continue;
 
             const default = for (&defaults) |*d| {
                 if (mem.eql(u8, mem.span(d.name), name)) break d;
