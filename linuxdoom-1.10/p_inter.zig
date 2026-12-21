@@ -287,13 +287,14 @@ pub fn P_TouchSpecialThing(special: *MObj, toucher: *MObj) void {
     }
 
     var sound = Sfx.itemup;
-    const player = toucher.player.?;
 
     // Dead thing touching.
     // Can happen with a sliding player corpse.
     if (toucher.health <= 0) {
         return;
     }
+
+    const player = toucher.player.?;
 
     // Identify by sprite.
     switch (special.sprite) {
