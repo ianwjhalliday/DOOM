@@ -1244,52 +1244,15 @@ pub fn G_InitNew(skill: Skill, episode: c_int, map: c_int) void {
         S_ResumeSound();
     }
 
-    var _episode = episode;
-
-
-    // This was quite messy with SPECIAL and commented parts.
-    // Supposedly hacks to make the latest edition work.
-    // It might not work properly.
-    if (_episode < 1) {
-        _episode = 1;
-    }
-
-    if (doomstat.gamemode == .Retail) {
-        if (_episode > 4) {
-            _episode = 4;
-        }
-    } else if (doomstat.gamemode == .Shareware) {
-        if (_episode > 1) {
-            _episode = 1; // only start episode 1 on shareware
-        }
-    } else {
-        if (_episode > 3) {
-            _episode = 3;
-        }
-    }
-
-
-    var _map = map;
-
-
-    if (_map < 1) {
-        _map = 1;
-    }
-
-    if (_map > 9 and doomstat.gamemode != .Commercial) {
-        _map = 9;
-    }
-
     M_ClearRandom();
 
-    if (skill == .Nightmare or d_main.respawnparm) {
-        respawnmonsters = true;
-    } else {
-        respawnmonsters = false;
-    }
+    respawnmonsters = skill == .Nightmare or d_main.respawnparm;
 
     // BUG: with -fast this runs on every G_InitNew, so each new game or loaded
     // save halves the demon tics again until they reach 0 or 1.
+    // TODO: Fix this bug and also see about making MObjInfo immutable and
+    // modifying these speeds as some kind of override when fastparm or
+    // .Nightmare.
     if (d_main.fastparm or (skill == .Nightmare and gameskill != .Nightmare)) {
         for (@backingInt(StateNum.SARG_RUN1)..@backingInt(StateNum.SARG_PAIN2)+1) |i| {
             d_info.states[i].tics >>= 1;
@@ -1306,41 +1269,38 @@ pub fn G_InitNew(skill: Skill, episode: c_int, map: c_int) void {
         MObjType.TROOPSHOT.info().speed = 10*FRACUNIT;
     }
 
+    const is_commercial = doomstat.gamemode == .Commercial;
+    const num_episodes: c_int = switch (doomstat.gamemode) {
+        .Retail => 4,
+        .Shareware => 1,
+        else => 3, // Vanilla chooses 3 for .Commercial as well
+    };
 
     // force players to be initialized upon first level load
-    for (&players) |*p| {
-        p.playerstate = .Reborn;
-    }
+    for (&players) |*p| p.playerstate = .Reborn;
 
-    usergame = true;                // will be set false if a demo
+    usergame = true; // will be set false if a demo
     paused = false;
     demoplayback = false;
     am_map.automapactive = false;
     viewactive = true;
-    gameepisode = episode;
-    gamemap = _map;
+    gameepisode = std.math.clamp(episode, 1, num_episodes);
+    gamemap = if (is_commercial) @max(map, 1) else std.math.clamp(map, 1, 9);
     gameskill = skill;
 
     viewactive = true;
 
     // set the sky map for the episode
-    if (doomstat.gamemode == .Commercial) {
-        if (gamemap < 12) {
-            r_sky.skytexture = r_data.R_TextureNumForName("SKY1");
-        } else if (gamemap < 21) {
-            r_sky.skytexture = r_data.R_TextureNumForName("SKY2");
-        } else {
-            r_sky.skytexture = r_data.R_TextureNumForName("SKY3");
-        }
-    } else {
-        switch (episode) {
-            1 => r_sky.skytexture = r_data.R_TextureNumForName("SKY1"),
-            2 => r_sky.skytexture = r_data.R_TextureNumForName("SKY2"),
-            3 => r_sky.skytexture = r_data.R_TextureNumForName("SKY3"),
-            4 => r_sky.skytexture = r_data.R_TextureNumForName("SKY4"),
-            else => {},
-        }
-    }
+    const sky = if (is_commercial)
+        if (gamemap < 12) "SKY1" else if (gamemap < 21) "SKY2" else "SKY3"
+    else switch (gameepisode) {
+        1 => "SKY1",
+        2 => "SKY2",
+        3 => "SKY3",
+        4 => "SKY4",
+        else => unreachable,
+    };
+    r_sky.skytexture = r_data.R_TextureNumForName(sky);
 
     G_DoLoadLevel();
 }
